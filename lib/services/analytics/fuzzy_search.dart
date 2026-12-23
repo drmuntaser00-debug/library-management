@@ -60,6 +60,15 @@ List<T> filterByFuzzy<T>(
   return scored.map((e) => e.item).toList();
 }
 
+/// اسم بديل متوافق مع الشاشات التي تستدعي filtetByFuzzy بالخطأ الإملائي.
+List<T> filtetByFuzzy<T>(
+  List<T> items,
+  String query,
+  String Function(T item) textOf, {
+  int threshold = 40,
+}) =>
+    filterByFuzzy<T>(items, query, textOf, threshold: threshold);
+
 class _Scored<T> {
   _Scored(this.item, this.score);
   final T item;
