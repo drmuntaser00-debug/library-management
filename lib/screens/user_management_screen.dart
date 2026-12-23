@@ -1,1 +1,290 @@
-PLACEHOLDER
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../data/repositories/auth_repository.dart';
+import '../l10n/app_strings.dart';
+import '../models/models.dart';
+import '../state/auth_state.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+import '../widgets/app_card.dart';
+import '../widgets/app_snackbar.dart';
+import '../widgets/app_text_field.dart';
+import '../widgets/confirm_dialog.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/loading_state.dart';
+import '../widgets/primary_button.dart';
+import '../widgets/status_badge.dart';
+
+class UserManagementScreen extends StatefulWidget {
+  const UserManagementScreen({super.key});
+
+  @override
+  State<UserManagementScreen> createState() => _UserManagementScreenState();
+}
+
+class _UserManagementScreenState extends State<UserManagementScreen> {
+  bool _loading = true;
+  List<User> _users = <User>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    setState(() => _loading = true);
+    try {
+      final users = await context.read<AuthRepository>().listUsers();
+      if (!mounted) return;
+      setState(() {
+        _users = users;
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  String _roleLabel(AppStrings strings, UserRole role) {
+    switch (role) {
+      case UserRole.superAdmin:
+        return strings.t('role_super_admin');
+      case UserRole.admin:
+        return strings.t('role_admin');
+      case UserRole.employee:
+        return strings.t('role_employee');
+    }
+  }
+
+  Future<void> _addUser() async {
+    final strings = context.s;
+    final usernameController = TextEditingController();
+    final fullNameController = TextEditingController();
+    final emailController = TextEditingController();
+    final passwordController = TextEditingController();
+    UserRole role = UserRole.employee;
+    final formKey = GlobalKey<FormState>();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text(strings.t('add_user')),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    AppTextField(
+                      controller: usernameController,
+                      label: strings.t('username'),
+                      icon: Icons.badge_outlined,
+                      validator: (v) => (v == null || v.trim().length < 3) ? strings.t('username_min_length') : null,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    AppTextField(controller: fullNameController, label: strings.t('full_name'), icon: Icons.person_outline),
+                    const SizedBox(height: AppSpacing.md),
+                    AppTextField(controller: emailController, label: strings.t('email_optional'), icon: Icons.email_outlined),
+                    const SizedBox(height: AppSpacing.md),
+                    AppTextField(
+                      controller: passwordController,
+                      label: strings.t('password'),
+                      icon: Icons.lock_outline,
+                      obscure: true,
+                      validator: (v) => (v == null || v.length < 6) ? strings.t('password_min_length') : null,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    DropdownButtonFormField<UserRole>(
+                      value: role,
+                      items: <DropdownMenuItem<UserRole>>[
+                        for (final r in UserRole.values)
+                          DropdownMenuItem<UserRole>(value: r, child: Text(_roleLabel(strings, r))),
+                      ],
+                      onChanged: (value) => setDialogState(() => role = value ?? UserRole.employee),
+                      decoration: InputDecoration(labelText: strings.t('user_role')),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          actions: <Widget>[
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(strings.t('cancel'))),
+            ElevatedButton(
+              onPressed: () {
+                if (formKey.currentState!.validate()) Navigator.pop(dialogContext, true);
+              },
+              child: Text(strings.t('save')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (saved != true || !mounted) return;
+    try {
+      await context.read<AuthRepository>().createUser(
+            username: usernameController.text.trim(),
+            password: passwordController.text,
+            email: emailController.text.trim().isEmpty ? null : emailController.text.trim(),
+            fullName: fullNameController.text.trim().isEmpty ? null : fullNameController.text.trim(),
+            role: role,
+          );
+      if (!mounted) return;
+      showAppSnackBar(context, strings.t('user_saved'), type: AppSnackType.success);
+      await _load();
+    } catch (error) {
+      if (mounted) showAppSnackBar(context, '$error', type: AppSnackType.error);
+    }
+  }
+
+  Future<void> _resetPassword(User user) async {
+    final strings = context.s;
+    final controller = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(strings.t('reset_password')),
+        content: TextField(
+          controller: controller,
+          obscureText: true,
+          decoration: InputDecoration(labelText: strings.t('new_password')),
+        ),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(strings.t('cancel'))),
+          ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(strings.t('confirm'))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await context.read<AuthRepository>().updatePassword(user.id!, controller.text);
+      if (!mounted) return;
+      showAppSnackBar(context, strings.t('password_reset_done'), type: AppSnackType.success);
+    } catch (error) {
+      if (mounted) showAppSnackBar(context, '$error', type: AppSnackType.error);
+    }
+  }
+
+  Future<void> _deleteUser(User user) async {
+    final strings = context.s;
+    final confirmed = await showConfirmDialog(
+      context,
+      title: strings.t('delete'),
+      message: strings.f('delete_user_confirm', <String, Object>{'name': user.displayName}),
+      confirmLabel: strings.t('delete'),
+      cancelLabel: strings.t('cancel'),
+      danger: true,
+    );
+    if (!confirmed || !mounted) return;
+    await context.read<AuthRepository>().softDelete(user.id!);
+    if (!mounted) return;
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.s;
+    final colors = AppColors.of(context);
+    final currentUser = context.watch<AuthState>().currentUser;
+    return Column(
+      children: <Widget>[
+        Padding(
+          padding: AppSpacing.pagePadding,
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(strings.t('users_title'),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+              ),
+              AppPrimaryButton(label: strings.t('add_user'), icon: Icons.person_add_alt_1, onPressed: _addUser),
+            ],
+          ),
+        ),
+        Expanded(
+          child: _loading
+              ? LoadingState(message: strings.t('loading'))
+              : _users.isEmpty
+                  ? EmptyState(icon: Icons.manage_accounts_outlined, title: strings.t('no_users'))
+                  : ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                      itemCount: _users.length,
+                      itemBuilder: (context, index) {
+                        final user = _users[index];
+                        return AppCard(
+                          margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          child: Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text(user.displayName,
+                                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                                    Text(
+                                      '@${user.username}${(user.email ?? '').isNotEmpty ? ' • ${user.email}' : ''}',
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.muted),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      children: <Widget>[
+                                        StatusBadge(label: _roleLabel(strings, user.role), color: colors.info),
+                                        const SizedBox(width: 6),
+                                        StatusBadge(
+                                          label: strings.t(user.isActive ? 'user_active' : 'user_inactive'),
+                                          color: user.isActive ? colors.success : colors.muted,
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              PopupMenuButton<String>(
+                                onSelected: (action) async {
+                                  final repo = context.read<AuthRepository>();
+                                  if (action == 'password') {
+                                    _resetPassword(user);
+                                  } else if (action == 'delete') {
+                                    _deleteUser(user);
+                                  } else if (action == 'toggle') {
+                                    await repo.setActive(user.id!, !user.isActive);
+                                    await _load();
+                                  } else if (action.startsWith('role:')) {
+                                    final role = UserRole.fromString(action.substring(5));
+                                    await repo.updateRole(user.id!, role);
+                                    if (mounted) {
+                                      showAppSnackBar(context, strings.t('role_changed'), type: AppSnackType.success);
+                                    }
+                                    await _load();
+                                  }
+                                },
+                                itemBuilder: (context) => <PopupMenuEntry<String>>[
+                                  PopupMenuItem<String>(
+                                    value: 'toggle',
+                                    child: Text(strings.t(user.isActive ? 'user_inactive' : 'user_active')),
+                                  ),
+                                  for (final r in UserRole.values)
+                                    PopupMenuItem<String>(
+                                      value: 'role:${r.value}',
+                                      child: Text(_roleLabel(strings, r)),
+                                    ),
+                                  PopupMenuItem<String>(value: 'password', child: Text(strings.t('reset_password'))),
+                                  if (currentUser?.id != user.id)
+                                    PopupMenuItem<String>(value: 'delete', child: Text(strings.t('delete'))),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+        ),
+      ],
+    );
+  }
+}
