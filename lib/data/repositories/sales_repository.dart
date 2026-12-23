@@ -1,1 +1,497 @@
-PLACEHOLDER_WILL_FAIL
+import 'dart:math' as math;
+
+import 'package:sqflite/sqflite.dart';
+
+import '../../models/models.dart';
+import '../../utils/formatters.dart';
+import '../../utils/type_parsers.dart';
+import '../data_exception.dart';
+import '../database/app_database.dart';
+import 'product_repository.dart';
+
+class SalesRepository {
+  SalesRepository(this._appDatabase);
+
+  final AppDatabase _appDatabase;
+
+  Database get _db => _appDatabase.db;
+
+  Future<Sale> createSale({
+    int? subscriberId,
+    String? customerName,
+    required List<SaleItemDraft> items,
+    double discount = 0,
+    double taxRate = 0,
+    bool includeTax = true,
+    String paymentMethod = 'cash',
+    required double paidAmount,
+    String? notes,
+    DateTime? saleDate,
+    int? branchId,
+    int? tableId,
+    String orderType = 'dine_in',
+  }) async {
+    if (items.isEmpty) throw const DataException('السلة فارغة');
+    for (final item in items) {
+      if (item.quantity <= 0) throw const DataException('الكمية يجب أن تكون أكبر من صفر');
+      if (item.unitPrice < 0) throw const DataException('السعر لا يمكن أن يكون سالباً');
+    }
+    if (paymentMethod == 'credit' && subscriberId == null) {
+      throw const DataException('يجب اختيار مشترك للبيع الآجل');
+    }
+
+    final nowDate = saleDate ?? DateTime.now();
+    final now = nowDate.toIso8601String();
+
+    return _db.transaction<Sale>((txn) async {
+      Subscriber? subscriber;
+      if (subscriberId != null) {
+        final rows = await txn.query(
+          'subscribers',
+          where: 'id = ? AND deleted_at IS NULL',
+          whereArgs: <Object?>[subscriberId],
+          limit: 1,
+        );
+        if (rows.isEmpty) throw const DataException('المشترك غير موجود');
+        subscriber = Subscriber.fromMap(rows.first);
+      }
+
+      // تجميع الكمية المطلوبة لكل منتج (نفس المنتج قد يتكرر في أكثر من بند).
+      final requiredByProduct = <int, double>{};
+      for (final item in items) {
+        requiredByProduct[item.productId] =
+            (requiredByProduct[item.productId] ?? 0) + item.quantity;
+      }
+
+      final productsById = <int, Product>{};
+      final branchByProduct = <int, int>{};
+      final availableByProduct = <int, double>{};
+      for (final productId in requiredByProduct.keys) {
+        final rows = await txn.query(
+          'products',
+          where: 'id = ? AND deleted_at IS NULL',
+          whereArgs: <Object?>[productId],
+          limit: 1,
+        );
+        if (rows.isEmpty) {
+          final requested = items.firstWhere((i) => i.productId == productId);
+          throw DataException('المنتج "${requested.productName}" غير موجود');
+        }
+        final product = Product.fromMap(rows.first);
+        final itemBranch = branchId ?? product.branchId ?? await ProductRepository.defaultBranchId(txn);
+        final available = await _stockInTxn(txn, productId, itemBranch, fallback: product.stock);
+        if (available < requiredByProduct[productId]!) {
+          throw DataException('الكمية المطلوبة من "${product.name}" غير متوفرة في مخزون الفرع');
+        }
+        productsById[productId] = product;
+        branchByProduct[productId] = itemBranch;
+        availableByProduct[productId] = available;
+      }
+
+      final subtotal = items.fold<double>(0, (sum, item) => sum + item.total);
+      final safeDiscount = discount <= 0 ? 0.0 : math.min(discount, subtotal);
+      final taxable = subtotal - safeDiscount;
+      final taxAmount = includeTax ? taxable * (taxRate / 100) : 0.0;
+      final total = taxable + taxAmount;
+      final safePaid = math.max(0.0, paidAmount);
+      final remaining = math.max(0.0, total - safePaid);
+
+      final countRows = await txn.rawQuery('SELECT COALESCE(MAX(id), 0) AS c FROM sales');
+      final nextNumber = ((countRows.first['c'] as int?) ?? 0) + 1;
+      final stamp = '${nowDate.year}'
+          '${nowDate.month.toString().padLeft(2, '0')}'
+          '${nowDate.day.toString().padLeft(2, '0')}';
+      final invoiceNumber = 'INV-$stamp-${nextNumber.toString().padLeft(4, '0')}';
+      final resolvedCustomer = (customerName == null || customerName.trim().isEmpty)
+          ? (subscriber?.name ?? 'عميل نقدي')
+          : customerName.trim();
+      final resolvedBranchId = branchId ?? (branchByProduct.values.isNotEmpty ? branchByProduct.values.first : null);
+
+      final saleId = await txn.insert('sales', <String, Object?>{
+        'invoice_number': invoiceNumber,
+        'subscriber_id': subscriberId,
+        'customer_name': resolvedCustomer,
+        'subtotal': subtotal,
+        'discount': safeDiscount,
+        'tax_amount': taxAmount,
+        'total_amount': total,
+        'paid_amount': safePaid,
+        'remaining_amount': remaining,
+        'payment_method': paymentMethod,
+        'status': 'completed',
+        'table_id': tableId,
+        'order_type': orderType,
+        'order_status': 'completed',
+        'notes': notes,
+        'sale_date': now,
+        'branch_id': resolvedBranchId,
+        'created_at': now,
+        'updated_at': now,
+      });
+
+      for (final item in items) {
+        final itemBranch = branchByProduct[item.productId]!;
+        final oldStock = availableByProduct[item.productId]!;
+        final newStock = math.max(0.0, oldStock - item.quantity);
+        availableByProduct[item.productId] = newStock;
+        await txn.insert('sale_items', <String, Object?>{
+          'sale_id': saleId,
+          'product_id': item.productId,
+          'product_name': item.productName,
+          'quantity': item.quantity,
+          'unit_price': item.unitPrice,
+          'total': item.total,
+          'created_at': now,
+        });
+        await txn.update(
+          'product_stock',
+          <String, Object?>{'quantity': newStock, 'updated_at': now},
+          where: 'product_id = ? AND branch_id = ?',
+          whereArgs: <Object?>[item.productId, itemBranch],
+        );
+        await _recomputeTotalStock(txn, item.productId, now);
+        await _consumeBatches(txn, item.productId, itemBranch, item.quantity);
+        await txn.insert('inventory_movements', <String, Object?>{
+          'product_id': item.productId,
+          'type': 'sale',
+          'quantity': -item.quantity,
+          'old_stock': oldStock,
+          'new_stock': newStock,
+          'cost': 0,
+          'notes': 'بيع - فاتورة $invoiceNumber',
+          'branch_id': itemBranch,
+          'created_at': now,
+        });
+      }
+
+      final currentSubscriber = subscriber;
+      if (currentSubscriber != null) {
+        var currentDebt = currentSubscriber.debts;
+        if (remaining > 0) {
+          final newDebt = currentDebt + remaining;
+          await txn.update(
+            'subscribers',
+            <String, Object?>{'debts': newDebt, 'updated_at': now},
+            where: 'id = ?',
+            whereArgs: <Object?>[subscriberId],
+          );
+          await txn.insert('debts', <String, Object?>{
+            'subscriber_id': subscriberId,
+            'sale_id': saleId,
+            'type': 'charge',
+            'amount': remaining,
+            'balance_after': newDebt,
+            'notes': 'بيع آجل - $invoiceNumber',
+            'created_at': now,
+            'updated_at': now,
+          });
+          await txn.insert('payments', <String, Object?>{
+            'subscriber_id': subscriberId,
+            'sale_id': saleId,
+            'type': 'debt_charge',
+            'amount': remaining,
+            'previous_debt': currentDebt,
+            'new_debt': newDebt,
+            'notes': 'بيع آجل - $invoiceNumber',
+            'paid_at': now,
+            'created_at': now,
+          });
+          currentDebt = newDebt;
+        }
+        if (safePaid > 0) {
+          await txn.insert('payments', <String, Object?>{
+            'subscriber_id': subscriberId,
+            'sale_id': saleId,
+            'type': 'sale',
+            'amount': safePaid,
+            'payment_method': paymentMethod,
+            'previous_debt': currentDebt,
+            'new_debt': currentDebt,
+            'notes': 'فاتورة $invoiceNumber',
+            'paid_at': now,
+            'created_at': now,
+          });
+        }
+      } else if (safePaid > 0) {
+        await txn.insert('payments', <String, Object?>{
+          'sale_id': saleId,
+          'type': 'sale',
+          'amount': safePaid,
+          'payment_method': paymentMethod,
+          'notes': 'فاتورة $invoiceNumber',
+          'paid_at': now,
+          'created_at': now,
+        });
+      }
+
+      return Sale(
+        id: saleId,
+        invoiceNumber: invoiceNumber,
+        subscriberId: subscriberId,
+        customerName: resolvedCustomer,
+        subtotal: subtotal,
+        discount: safeDiscount,
+        taxAmount: taxAmount,
+        totalAmount: total,
+        paidAmount: safePaid,
+        remainingAmount: remaining,
+        paymentMethod: paymentMethod,
+        status: 'completed',
+        tableId: tableId,
+        orderType: orderType,
+        orderStatus: 'completed',
+        notes: notes,
+        saleDate: nowDate,
+        createdAt: nowDate,
+        updatedAt: nowDate,
+      );
+    });
+  }
+
+  /// تغيير حالة الطلب (للمطاعم): pending / preparing / ready / completed / cancelled.
+  Future<void> updateOrderStatus(int saleId, String status) async {
+    await _db.update(
+      'sales',
+      <String, Object?>{'order_status': status, 'updated_at': isoNow()},
+      where: 'id = ?',
+      whereArgs: <Object?>[saleId],
+    );
+  }
+
+  /// قراءة كمية المنتج في فرع، وإنشاء الصف من إجمالي المنتج لو كانت قاعدة بيانات قديمة.
+  static Future<double> _stockInTxn(
+    Transaction txn,
+    int productId,
+    int branchId, {
+    double fallback = 0,
+  }) async {
+    final rows = await txn.query(
+      'product_stock',
+      columns: <String>['quantity'],
+      where: 'product_id = ? AND branch_id = ?',
+      whereArgs: <Object?>[productId, branchId],
+      limit: 1,
+    );
+    if (rows.isNotEmpty) return parseDouble(rows.first['quantity']);
+    final any = await txn.query(
+      'product_stock',
+      columns: <String>['id'],
+      where: 'product_id = ?',
+      whereArgs: <Object?>[productId],
+      limit: 1,
+    );
+    final initial = any.isEmpty ? fallback : 0.0;
+    await txn.insert(
+      'product_stock',
+      <String, Object?>{
+        'product_id': productId,
+        'branch_id': branchId,
+        'quantity': initial,
+        'updated_at': isoNow(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+    return initial;
+  }
+
+  static Future<void> _recomputeTotalStock(
+    Transaction txn,
+    int productId,
+    String now,
+  ) async {
+    final rows = await txn.rawQuery(
+      'SELECT COALESCE(SUM(quantity), 0) AS total FROM product_stock WHERE product_id = ?',
+      <Object?>[productId],
+    );
+    final total = parseDouble(rows.first['total']);
+    await txn.update(
+      'products',
+      <String, Object?>{'stock': total, 'updated_at': now},
+      where: 'id = ?',
+      whereArgs: <Object?>[productId],
+    );
+  }
+
+  /// خفض كميات الدفعات (FIFO حسب أقرب صلاحية) بعد البيع.
+  static Future<void> _consumeBatches(
+    Transaction txn,
+    int productId,
+    int branchId,
+    double quantity,
+  ) async {
+    final rows = await txn.query(
+      'product_batches',
+      where: 'product_id = ? AND (branch_id = ? OR branch_id IS NULL) AND quantity > 0',
+      whereArgs: <Object?>[productId, branchId],
+      orderBy: 'expiry_date IS NULL, expiry_date ASC, id ASC',
+    );
+    var remaining = quantity;
+    for (final row in rows) {
+      if (remaining <= 0) break;
+      final available = parseDouble(row['quantity']);
+      final take = math.min(available, remaining);
+      final left = available - take;
+      await txn.update(
+        'product_batches',
+        <String, Object?>{'quantity': left < 0.0001 ? 0.0 : left, 'updated_at': isoNow()},
+        where: 'id = ?',
+        whereArgs: <Object?>[row['id']],
+      );
+      remaining -= take;
+    }
+  }
+
+  Future<List<Sale>> listSales({
+    DateTime? from,
+    DateTime? to,
+    int? subscriberId,
+    int? branchId,
+    int? limit,
+  }) async {
+    final where = <String>['deleted_at IS NULL'];
+    final args = <Object?>[];
+    if (from != null) {
+      where.add('sale_date >= ?');
+      args.add(from.toIso8601String());
+    }
+    if (to != null) {
+      where.add('sale_date <= ?');
+      args.add(to.toIso8601String());
+    }
+    if (subscriberId != null) {
+      where.add('subscriber_id = ?');
+      args.add(subscriberId);
+    }
+    if (branchId != null) {
+      where.add('(branch_id = ? OR branch_id IS NULL)');
+      args.add(branchId);
+    }
+    final rows = await _db.query(
+      'sales',
+      where: where.join(' AND '),
+      whereArgs: args,
+      orderBy: 'sale_date DESC',
+      limit: limit,
+    );
+    return rows.map(Sale.fromMap).toList();
+  }
+
+  Future<List<SaleItem>> itemsForSale(int saleId) async {
+    final rows = await _db.query(
+      'sale_items',
+      where: 'sale_id = ?',
+      whereArgs: <Object?>[saleId],
+      orderBy: 'id ASC',
+    );
+    return rows.map(SaleItem.fromMap).toList();
+  }
+
+  Future<List<SaleItem>> listAllItems({DateTime? from, DateTime? to}) async {
+    final where = <String>['s.deleted_at IS NULL'];
+    final args = <Object?>[];
+    if (from != null) {
+      where.add('s.sale_date >= ?');
+      args.add(from.toIso8601String());
+    }
+    if (to != null) {
+      where.add('s.sale_date <= ?');
+      args.add(to.toIso8601String());
+    }
+    final rows = await _db.rawQuery(
+      'SELECT si.* FROM sale_items si INNER JOIN sales s ON s.id = si.sale_id '
+      'WHERE ${where.join(' AND ')} ORDER BY si.id DESC',
+      args,
+    );
+    return rows.map(SaleItem.fromMap).toList();
+  }
+
+  Future<Map<String, dynamic>> salesStats({DateTime? startDate, DateTime? endDate}) async {
+    final where = <String>['deleted_at IS NULL'];
+    final args = <Object?>[];
+    if (startDate != null) {
+      where.add('sale_date >= ?');
+      args.add(startDate.toIso8601String());
+    }
+    if (endDate != null) {
+      where.add('sale_date <= ?');
+      args.add(endDate.toIso8601String());
+    }
+    final rows = await _db.query(
+      'sales',
+      columns: <String>['total_amount', 'sale_date'],
+      where: where.join(' AND '),
+      whereArgs: args,
+      orderBy: 'sale_date DESC',
+    );
+
+    var total = 0.0;
+    var today = 0.0;
+    var month = 0.0;
+    final now = DateTime.now();
+
+    for (final row in rows) {
+      final amount = parseDouble(row['total_amount']);
+      total += amount;
+      final date = parseDate(row['sale_date']);
+      if (date != null) {
+        if (date.year == now.year && date.month == now.month && date.day == now.day) {
+          today += amount;
+        }
+        if (date.year == now.year && date.month == now.month) {
+          month += amount;
+        }
+      }
+    }
+
+    final count = rows.length;
+    return <String, dynamic>{
+      'success': true,
+      'totalSales': total,
+      'todaySales': today,
+      'monthSales': month,
+      'totalTransactions': count,
+      'averageSale': count > 0 ? total / count : 0.0,
+    };
+  }
+
+  Future<Map<String, double>> monthlyRevenue({int months = 6}) async {
+    final now = DateTime.now();
+    final keys = <String>[];
+    final totals = <String, double>{};
+    for (var i = months - 1; i >= 0; i--) {
+      final d = DateTime(now.year, now.month - i, 1);
+      final key = '${d.year}-${d.month.toString().padLeft(2, '0')}';
+      keys.add(key);
+      totals[key] = 0;
+    }
+    final start = DateTime(now.year, now.month - (months - 1), 1);
+    final rows = await _db.query(
+      'sales',
+      columns: <String>['total_amount', 'sale_date'],
+      where: 'deleted_at IS NULL AND sale_date >= ?',
+      whereArgs: <Object?>[start.toIso8601String()],
+    );
+    for (final row in rows) {
+      final date = parseDate(row['sale_date']);
+      if (date == null) continue;
+      final key = '${date.year}-${date.month.toString().padLeft(2, '0')}';
+      if (totals.containsKey(key)) {
+        totals[key] = (totals[key] ?? 0) + parseDouble(row['total_amount']);
+      }
+    }
+
+    final result = <String, double>{};
+    for (final key in keys) {
+      final month = int.parse(key.split('-')[1]);
+      result[Formatters.monthLabel(month)] = totals[key] ?? 0;
+    }
+    return result;
+  }
+
+  Future<double> totalPurchasesCost() async {
+    final rows = await _db.rawQuery(
+      "SELECT COALESCE(SUM(cost), 0) AS total FROM inventory_movements WHERE type = 'purchase'",
+    );
+    return parseDouble(rows.first['total']);
+  }
+}
