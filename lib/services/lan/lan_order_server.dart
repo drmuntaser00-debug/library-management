@@ -1,0 +1,305 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import '../../data/repositories/order_repository.dart';
+import '../../data/repositories/product_repository.dart';
+import '../../data/repositories/restaurant_table_repository.dart';
+import '../../data/repositories/settings_repository.dart';
+import '../../models/models.dart';
+import 'lan_menu_html.dart';
+
+/// سيرفر HTTP محلي خفيف (dart:io) لطلبات الزبائن عبر QR على نفس الواي فاي.
+/// يعمل بدون إنترنت تماماً ومقيد بالشبكة المحلية.
+class LanOrderServer {
+  LanOrderServer({
+    required this.productRepository,
+    required this.tableRepository,
+    required this.orderRepository,
+    required this.settingsRepository,
+  });
+
+  final ProductRepository productRepository;
+  final RestaurantTableRepository tableRepository;
+  final OrderRepository orderRepository;
+  final SettingsRepository settingsRepository;
+
+  HttpServer? _server;
+  String? _ip;
+  int _port = 8080;
+  String _token = '';
+  bool _requireToken = true;
+
+  bool get isRunning => _server != null;
+  String? get ip => _ip;
+  int get port => _port;
+  String get token => _token;
+  bool get requireToken => _requireToken;
+
+  /// عنوان المنيو الكامل (مع رقم الطاولة إن وجد).
+  String? menuUrl({int? tableId}) {
+    if (!isRunning || _ip == null) return null;
+    final query = <String>[];
+    if (tableId != null) query.add('t=$tableId');
+    if (_requireToken && _token.isNotEmpty) query.add('k=$_token');
+    final qs = query.isEmpty ? '' : '?${query.join('&')}';
+    return 'http://$_ip:$_port/menu$qs';
+  }
+
+  Future<bool> start({required int port, required bool requireToken}) async {
+    await stop();
+    final safePort = port <= 0 || port > 65535 ? 8080 : port;
+    final detected = await detectLanIp();
+    try {
+      final server = await HttpServer.bind(InternetAddress.anyIPv4, safePort, shared: false);
+      _server = server;
+      _port = safePort;
+      _ip = detected ?? '127.0.0.1';
+      _requireToken = requireToken;
+      _token = _generateToken();
+      server.listen(
+        (HttpRequest request) {
+          _handle(request);
+        },
+        onError: (Object error, StackTrace stack) {},
+        cancelOnError: false,
+      );
+      return true;
+    } catch (_) {
+      _server = null;
+      return false;
+    }
+  }
+
+  Future<void> stop() async {
+    final server = _server;
+    _server = null;
+    if (server != null) {
+      try {
+        await server.close(force: true);
+      } catch (_) {}
+    }
+  }
+
+  static Future<String?> detectLanIp() async {
+    try {
+      final interfaces = await NetworkInterface.list(
+        type: InternetAddressType.IPv4,
+        includeLoopback: false,
+      );
+      String? fallback;
+      for (final iface in interfaces) {
+        for (final addr in iface.addresses) {
+          if (addr.isLoopback) continue;
+          fallback ??= addr.address;
+          if (addr.address.startsWith('192.168.') ||
+              addr.address.startsWith('10.') ||
+              addr.address.startsWith('172.')) {
+            return addr.address;
+          }
+        }
+      }
+      return fallback;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String _generateToken() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(12, (_) => random.nextInt(256));
+    final buffer = StringBuffer();
+    for (final b in bytes) {
+      buffer.write(b.toRadixString(16).padLeft(2, '0'));
+    }
+    return buffer.toString();
+  }
+
+  bool _authorized(HttpRequest request) {
+    if (!_requireToken) return true;
+    return request.uri.queryParameters['k'] == _token;
+  }
+
+  Future<void> _handle(HttpRequest request) async {
+    try {
+      final path = request.uri.path;
+      if (path == '/' || path.isEmpty) {
+        await _redirect(request, '/menu${request.uri.hasQuery ? '?${request.uri.query}' : ''}');
+        return;
+      }
+      if (!_authorized(request)) {
+        await _writeJson(request, 403, <String, dynamic>{'error': 'FORBIDDEN'});
+        return;
+      }
+      if (path == '/menu') {
+        await _serveMenu(request);
+        return;
+      }
+      if (path == '/api/menu' && request.method == 'GET') {
+        await _serveMenuJson(request);
+        return;
+      }
+      if (path == '/api/orders' && request.method == 'POST') {
+        await _createOrder(request);
+        return;
+      }
+      if (path.startsWith('/api/orders/') && request.method == 'GET') {
+        final rawId = path.substring('/api/orders/'.length);
+        final id = int.tryParse(rawId);
+        if (id == null) {
+          await _writeJson(request, 404, <String, dynamic>{'error': 'NOT_FOUND'});
+          return;
+        }
+        final order = await orderRepository.getOrder(id);
+        if (order == null) {
+          await _writeJson(request, 404, <String, dynamic>{'error': 'NOT_FOUND'});
+          return;
+        }
+        await _writeJson(request, 200, <String, dynamic>{
+          'id': order.id,
+          'invoiceNumber': order.invoiceNumber,
+          'status': order.orderStatus,
+          'total': order.totalAmount,
+          'createdAt': order.saleDate.toIso8601String(),
+        });
+        return;
+      }
+      await _writeJson(request, 404, <String, dynamic>{'error': 'NOT_FOUND'});
+    } catch (_) {
+      try {
+        await _writeJson(request, 500, <String, dynamic>{'error': 'SERVER_ERROR'});
+      } catch (_) {}
+    }
+  }
+
+  Future<String> _storeName() async {
+    return settingsRepository.getString('app_name', fallback: 'المنيو');
+  }
+
+  RestaurantTable? _tableById(List<RestaurantTable> tables, int? id) {
+    if (id == null) return null;
+    for (final table in tables) {
+      if (table.id == id) return table;
+    }
+    return null;
+  }
+
+  Future<void> _serveMenu(HttpRequest request) async {
+    final tableId = int.tryParse(request.uri.queryParameters['t'] ?? '');
+    final tables = await tableRepository.list();
+    final table = _tableById(tables, tableId);
+    final html = buildMenuHtml(
+      storeName: await _storeName(),
+      token: _requireToken ? _token : '',
+      tableId: tableId,
+      tableName: table?.displayName,
+    );
+    request.response.statusCode = 200;
+    request.response.headers.contentType = ContentType('text', 'html', charset: 'utf-8');
+    request.response.headers.set('Cache-Control', 'no-store');
+    request.response.write(html);
+    await request.response.close();
+  }
+
+  Future<void> _serveMenuJson(HttpRequest request) async {
+    final products = await productRepository.list();
+    final tableId = int.tryParse(request.uri.queryParameters['t'] ?? '');
+    final tables = await tableRepository.list();
+    final table = _tableById(tables, tableId);
+    final grouped = <String, List<Map<String, dynamic>>>{};
+    for (final product in products) {
+      if (product.id == null) continue;
+      final category = (product.category ?? '').trim().isEmpty ? 'عام' : product.category!.trim();
+      grouped.putIfAbsent(category, () => <Map<String, dynamic>>[]).add(<String, dynamic>{
+        'id': product.id,
+        'name': product.name,
+        'price': product.sellPrice,
+        'unit': product.unit,
+        'description': product.description ?? '',
+      });
+    }
+    final categoryNames = grouped.keys.toList()..sort();
+    await _writeJson(request, 200, <String, dynamic>{
+      'storeName': await _storeName(),
+      'tableId': tableId,
+      'tableName': table?.displayName,
+      'categories': <Map<String, dynamic>>[
+        for (final name in categoryNames)
+          <String, dynamic>{'name': name, 'items': grouped[name]},
+      ],
+    });
+  }
+
+  Future<void> _createOrder(HttpRequest request) async {
+    final body = await utf8.decoder.bind(request).join();
+    dynamic decoded;
+    try {
+      decoded = jsonDecode(body);
+    } catch (_) {
+      await _writeJson(request, 400, <String, dynamic>{'error': 'INVALID_JSON'});
+      return;
+    }
+    if (decoded is! Map) {
+      await _writeJson(request, 400, <String, dynamic>{'error': 'INVALID_BODY'});
+      return;
+    }
+    final data = Map<String, dynamic>.from(decoded);
+    final tableId = data['tableId'] is num ? (data['tableId'] as num).toInt() : int.tryParse('${data['tableId'] ?? ''}');
+    final rawItems = data['items'];
+    if (rawItems is! List || rawItems.isEmpty) {
+      await _writeJson(request, 400, <String, dynamic>{'error': 'ORDER_EMPTY'});
+      return;
+    }
+    final inputs = <OrderItemInput>[];
+    for (final raw in rawItems) {
+      if (raw is! Map) continue;
+      final productId = raw['productId'] is num
+          ? (raw['productId'] as num).toInt()
+          : int.tryParse('${raw['productId'] ?? ''}');
+      final qtyRaw = raw['quantity'];
+      final qty = qtyRaw is num ? qtyRaw.toDouble() : double.tryParse('${qtyRaw ?? ''}') ?? 0;
+      if (productId != null && qty > 0) {
+        inputs.add(OrderItemInput(productId: productId, quantity: qty));
+      }
+    }
+    if (inputs.isEmpty) {
+      await _writeJson(request, 400, <String, dynamic>{'error': 'ORDER_EMPTY'});
+      return;
+    }
+    final tables = await tableRepository.list();
+    final table = _tableById(tables, tableId);
+    try {
+      final order = await orderRepository.createCustomerOrder(
+        tableId: table?.id ?? tableId,
+        branchId: table?.branchId,
+        customerName: data['customerName']?.toString(),
+        notes: data['notes']?.toString(),
+        items: inputs,
+        orderType: 'dine_in',
+      );
+      await _writeJson(request, 201, <String, dynamic>{
+        'id': order.id,
+        'invoiceNumber': order.invoiceNumber,
+        'status': order.orderStatus,
+        'total': order.totalAmount,
+      });
+    } catch (error) {
+      await _writeJson(request, 400, <String, dynamic>{'error': '$error'});
+    }
+  }
+
+  Future<void> _redirect(HttpRequest request, String location) async {
+    request.response.statusCode = 302;
+    request.response.headers.set(HttpHeaders.locationHeader, location);
+    await request.response.close();
+  }
+
+  Future<void> _writeJson(HttpRequest request, int status, Map<String, dynamic> body) async {
+    request.response.statusCode = status;
+    request.response.headers.contentType = ContentType('application', 'json', charset: 'utf-8');
+    request.response.headers.set('Cache-Control', 'no-store');
+    request.response.write(jsonEncode(body));
+    await request.response.close();
+  }
+}
