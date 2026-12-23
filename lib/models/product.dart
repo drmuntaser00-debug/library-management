@@ -1,0 +1,165 @@
+import '../utils/type_parsers.dart';
+
+class Product {
+  const Product({
+    this.id,
+    required this.name,
+    this.barcode,
+    this.category,
+    this.buyPrice = 0,
+    this.sellPrice = 0,
+    this.stock = 0,
+    this.minStock = 0,
+    this.unit = 'قطعة',
+    this.description,
+    this.branchId,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+
+  final int? id;
+  final String name;
+  final String? barcode;
+  final String? category;
+  final double buyPrice;
+  final double sellPrice;
+
+  /// إجمالي المخزون على كل الفروع (مجموع product_stock).
+  /// وعند التحميل لفرع محدد يُستبدل بمخزون ذلك الفرع.
+  final double stock;
+  final double minStock;
+  final String unit;
+  final String? description;
+  final int? branchId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+
+  bool get isOutOfStock => stock <= 0;
+  bool get isLowStock => stock > 0 && stock <= minStock;
+
+  factory Product.fromMap(Map<String, dynamic> map) {
+    final createdAt = parseDate(map['created_at']) ?? DateTime.now();
+    return Product(
+      id: parseIntOrNull(map['id']),
+      name: (map['name'] as String?) ?? '',
+      barcode: map['barcode'] as String?,
+      category: map['category'] as String?,
+      buyPrice: parseDouble(map['buy_price']),
+      sellPrice: parseDouble(map['sell_price']),
+      stock: parseDouble(map['stock']),
+      minStock: parseDouble(map['min_stock']),
+      unit: (map['unit'] as String?) ?? 'قطعة',
+      description: map['description'] as String?,
+      branchId: parseIntOrNull(map['branch_id']),
+      createdAt: createdAt,
+      updatedAt: parseDate(map['updated_at']) ?? createdAt,
+      deletedAt: parseDate(map['deleted_at']),
+    );
+  }
+
+  Map<String, dynamic> toMap() => <String, dynamic>{
+        if (id != null) 'id': id,
+        'name': name,
+        'barcode': barcode,
+        'category': category,
+        'buy_price': buyPrice,
+        'sell_price': sellPrice,
+        'stock': stock,
+        'min_stock': minStock,
+        'unit': unit,
+        'description': description,
+        'branch_id': branchId,
+        'created_at': createdAt.toIso8601String(),
+        'updated_at': updatedAt.toIso8601String(),
+        'deleted_at': isoOrNull(deletedAt),
+      };
+
+  Product copyWith({
+    String? name,
+    String? barcode,
+    String? category,
+    double? buyPrice,
+    double? sellPrice,
+    double? stock,
+    double? minStock,
+    String? unit,
+    String? description,
+    int? branchId,
+    DateTime? updatedAt,
+  }) {
+    return Product(
+      id: id,
+      name: name ?? this.name,
+      barcode: barcode ?? this.barcode,
+      category: category ?? this.category,
+      buyPrice: buyPrice ?? this.buyPrice,
+      sellPrice: sellPrice ?? this.sellPrice,
+      stock: stock ?? this.stock,
+      minStock: minStock ?? this.minStock,
+      unit: unit ?? this.unit,
+      description: description ?? this.description,
+      branchId: branchId ?? this.branchId,
+      createdAt: createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt,
+    );
+  }
+}
+
+class InventoryMovement {
+  const InventoryMovement({
+    this.id,
+    required this.productId,
+    required this.type,
+    required this.quantity,
+    required this.oldStock,
+    required this.newStock,
+    this.cost = 0,
+    this.notes,
+    this.branchId,
+    required this.createdAt,
+  });
+
+  final int? id;
+  final int productId;
+  final String type;
+  final double quantity;
+  final double oldStock;
+  final double newStock;
+  final double cost;
+  final String? notes;
+  final int? branchId;
+  final DateTime createdAt;
+
+  String get typeLabel {
+    switch (type) {
+      case 'purchase':
+        return 'مشتريات';
+      case 'sale':
+        return 'بيع';
+      case 'adjustment':
+        return 'تعديل يدوي';
+      case 'damage':
+        return 'تالف';
+      default:
+        return type;
+    }
+  }
+
+  factory InventoryMovement.fromMap(Map<String, dynamic> map) {
+    return InventoryMovement(
+      id: parseIntOrNull(map['id']),
+      productId: parseInteger(map['product_id']),
+      type: (map['type'] as String?) ?? '',
+      quantity: parseDouble(map['quantity']),
+      oldStock: parseDouble(map['old_stock']),
+      newStock: parseDouble(map['new_stock']),
+      cost: parseDouble(map['cost']),
+      notes: map['notes'] as String?,
+      branchId: parseIntOrNull(map['branch_id']),
+      createdAt: parseDate(map['created_at']) ?? DateTime.now(),
+    );
+  }
+}
