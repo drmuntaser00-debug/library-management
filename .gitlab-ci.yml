@@ -1,0 +1,74 @@
+# CI/CD: فحص واختبار وبناء تطبيق Flutter (Android) على مشغّلات GitLab المشتركة.
+# مفيش أي أسرار مطلوبة: كل الخطوات بتشتغل على نسخة الكود المرفوعة فقط.
+#
+# ملاحظات:
+# - بناء iOS محتاج macOS + Xcode، مش متاح على المشغّلات المشتركة؛ بيتعمل على جهاز Mac (راجع README).
+# - بناء الويب مش مفعّل لأن الكود بيستخدم dart:io (طباعة الشبكة) و sqflite.
+# - الـ APK بيظهر في Artifacts لأي pipeline (تابع: Build > Pipelines > Jobs > build_android_apk).
+
+stages:
+  - test
+  - build
+  - secret-detection
+
+default:
+  image: ghcr.io/cirruslabs/flutter:stable
+  cache:
+    key: flutter-pub-cache
+    paths:
+      - .pub-cache/
+
+variables:
+  PUB_CACHE: "$CI_PROJECT_DIR/.pub-cache"
+  FLUTTER_SUPPRESS_ANALYTICS: "true"
+
+# فحص الكود — مسموح يفشل مؤقتاً لحد ما كل التحذيرات تتظبط، من غير ما يوقف الـ APK.
+flutter_analyze:
+  stage: test
+  script:
+    - flutter --version
+    - flutter pub get
+    - flutter analyze
+  allow_failure: true
+
+# الاختبارات + تقرير JUnit لصفحة الـ MR + تقرير التغطية.
+flutter_test:
+  stage: test
+  script:
+    - flutter pub get
+    - |
+      set +e
+      flutter test --machine --coverage > test-report.json
+      test_status=$?
+      dart tool/ci/flutter_test_to_junit.dart test-report.json test-report.xml
+      exit $test_status
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - test-report.json
+      - test-report.xml
+      - coverage/lcov.info
+    reports:
+      junit: test-report.xml
+
+# بناء APK للإصدار (موقّع بمفاتيح الـ debug الافتراضية في android/app/build.gradle.kts،
+# فبيتثبت على أي موبايل أندرويد مباشرة).
+build_android_apk:
+  stage: build
+  needs: []
+  script:
+    - flutter pub get
+    - flutter build apk --release
+  artifacts:
+    name: "library-management-apk-$CI_COMMIT_SHORT_SHA"
+    expire_in: 1 week
+    paths:
+      - build/app/outputs/flutter-apk/app-release.apk
+
+# كشف الأسرار — القالب الرسمي من GitLab (محتاجش أي أسرار).
+include:
+  - template: Security/Secret-Detection.gitlab-ci.yml
+
+secret_detection:
+  stage: secret-detection

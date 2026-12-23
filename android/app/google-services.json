@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "362443753897",
+    "project_id": "library-management-ededf",
+    "storage_bucket": "library-management-ededf.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:362443753897:android:46f8503d06137881dddcb8",
+        "android_client_info": {
+          "package_name": "com.example.library_management"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCpYzutHSX7lLg22tcP5i21FNfOPKzagP0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
