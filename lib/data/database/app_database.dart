@@ -1,0 +1,65 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart'
+    show databaseFactoryFfi, sqfliteFfiInit;
+
+import 'audit_triggers.dart';
+import 'database_schema.dart';
+import 'schema_v4.dart';
+import 'sync_triggers.dart';
+
+/// الغلاف الرئيسي لاتصال SQLite المحلي.
+class AppDatabase {
+  AppDatabase._(this.db);
+
+  /// اتصال قاعدة البيانات. كل المستودعات تستخدمه ولا يوجد أي استعلام شبكي.
+  final Database db;
+
+  static Future<AppDatabase> open({String? path, DatabaseFactory? factory}) async {
+    final dbFactory = factory ?? await _defaultFactory();
+    final dbPath = path ?? await _defaultPath();
+    final database = await dbFactory.openDatabase(
+      dbPath,
+      options: OpenDatabaseOptions(
+        version: DatabaseSchema.version,
+        onConfigure: (db) async {
+          await db.execute('PRAGMA foreign_keys = ON');
+        },
+        onCreate: DatabaseSchema.onCreate,
+        onUpgrade: DatabaseSchema.onUpgrade,
+        onOpen: DatabaseSchema.onOpen,
+      ),
+    );
+    // مشغلات sync_outbox تُنشأ عند كل فتح (IF NOT EXISTS) حتى تعمل على قواعد
+    // البيانات القديمة كذلك بدون ترقية إصدار المخطط.
+    await SyncTriggers.ensure(database);
+    // إضافات الإصدار 4 (اشتراك المنصة، التدقيق، المشتريات، الولاء) — IF NOT EXISTS.
+    await SchemaV4.ensure(database);
+    // مشغلات سجل التدقيق تُنشأ أيضاً بـ IF NOT EXISTS لكل قاعدة قائمة.
+    await AuditTriggers.ensure(database);
+    return AppDatabase._(database);
+  }
+
+  static Future<DatabaseFactory> _defaultFactory() async {
+    if (kIsWeb) {
+      return databaseFactory;
+    }
+    if (defaultTargetPlatform == TargetPlatform.linux ||
+        defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.macOS) {
+      sqfliteFfiInit();
+      return databaseFactoryFfi;
+    }
+    return databaseFactory;
+  }
+
+  static Future<String> _defaultPath() async {
+    final dir = await getApplicationDocumentsDirectory();
+    return p.join(dir.path, 'library_management.db');
+  }
+
+  Future<void> close() => db.close();
+}
