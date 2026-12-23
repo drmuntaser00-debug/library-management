@@ -1,0 +1,75 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../data/repositories/order_repository.dart';
+import '../data/repositories/product_batch_repository.dart';
+import '../data/repositories/product_repository.dart';
+import '../data/repositories/subscriber_repository.dart';
+import '../data/repositories/tenant_subscription_repository.dart';
+import '../l10n/app_strings.dart';
+import '../l10n/saas_strings.dart';
+import '../screens/notifications_screen.dart';
+import '../services/backup/backup_service.dart';
+import '../services/notifications/notification_center.dart';
+import '../services/notifications/notification_loader.dart';
+import '../state/app_settings_state.dart';
+import '../state/branch_state.dart';
+
+/// أيقونة التنبيهات مع شارة بعدد التنبيهات المهمة.
+class NotificationsButton extends StatefulWidget {
+  const NotificationsButton({super.key});
+
+  @override
+  State<NotificationsButton> createState() => _NotificationsButtonState();
+}
+
+class _NotificationsButtonState extends State<NotificationsButton> {
+  int _count = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final branchId = context.read<BranchState>().currentBranchId;
+      final tracksExpiry = context.read<AppSettingsState>().business.tracksExpiry;
+      final loader = NotificationLoader(
+        backupService: context.read<BackupService>(),
+        tenantSubscriptionRepository: context.read<TenantSubscriptionRepository>(),
+        subscriberRepository: context.read<SubscriberRepository>(),
+        productRepository: context.read<ProductRepository>(),
+        productBatchRepository: context.read<ProductBatchRepository>(),
+        orderRepository: context.read<OrderRepository>(),
+      );
+      final items = await loader.load(branchId: branchId, tracksExpiry: tracksExpiry);
+      if (!mounted) return;
+      setState(() => _count = urgentNotificationCount(items));
+    } catch (_) {
+      if (mounted) setState(() => _count = 0);
+    }
+  }
+
+  Future<void> _open() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const NotificationsScreen()),
+    );
+    if (mounted) _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.s;
+    return IconButton(
+      tooltip: saasText(strings, 'notifications_title'),
+      onPressed: _open,
+      icon: Badge(
+        isLabelVisible: _count > 0,
+        label: Text('$_count'),
+        child: const Icon(Icons.notifications_none),
+      ),
+    );
+  }
+}
