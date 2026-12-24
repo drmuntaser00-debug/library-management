@@ -1,0 +1,17 @@
+# إعدادات سيرفر مكتبة المذاكرة المحلي — انسخه إلى config.toml وعدّل القيم.
+
+[server]
+# المنفذ الذي يسمع عليه السيرفر داخل الشبكة المحلية
+port = 8090
+# مسار قاعدة بيانات التطبيق (library_management.db). نسبي لمجلد تشغيل السيرفر أو مسار مطلق.
+db_path = "library_management.db"
+# مسار ffmpeg (للتقاط لقطة من كاميرا RTSP)
+ffmpeg_path = "ffmpeg"
+
+[ai]
+# none = معطّل | openai = أي مسوّد متوافق مع OpenAI | gemini = Google Gemini
+# ماحظة: تاطبيق Flutter يستطيع أيضاً الاتصال بالمعدال السحابي مباشرة دون المرور بالسيرفر.
+provider = "none"
+base_url = ""
+api_key = ""
+model = ""

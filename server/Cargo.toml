@@ -1,0 +1,17 @@
+[package]
+name = "study-server"
+version = "0.1.0"
+edition = "2021"
+description = "Local LAN server for the study cafe feature (library_management)"
+
+[dependencies]
+tiny_http = "0.12"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+rusqlite = { version = "0.31", features = ["bundled"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+
+[profile.release]
+opt-level = "s"
+strip = true
