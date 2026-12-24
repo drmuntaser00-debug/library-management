@@ -37,7 +37,7 @@ import 'purchases_screen.dart';
 import 'sales_history_screen.dart';
 import 'subscription_plans_screen.dart';
 import 'super_admin_dashboard.dart';
-import 'system_settings_screen.dart';
+import 'settings/settings_hub_screen.dart';
 import 'tables_screen.dart';
 import 'tenant_subscription_screen.dart';
 import 'tools_screen.dart';
@@ -154,7 +154,7 @@ class _HomeShellState extends State<HomeShell> {
       case HomeSection.tools:
         return const ToolsScreen();
       case HomeSection.settings:
-        return const SystemSettingsScreen();
+        return const SettingsHubScreen();
       case HomeSection.data:
         return const DataOverviewScreen();
       case HomeSection.kitchen:
