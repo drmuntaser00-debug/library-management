@@ -24,6 +24,7 @@ import 'debts_screen.dart';
 import 'employee_dashboard.dart';
 import 'employees_screen.dart';
 import 'erp_settings_screen.dart';
+import 'extras/extras_hub_screen.dart';
 import 'financial_reports_screen.dart';
 import 'global_search_screen.dart';
 import 'inventory_screen.dart';
@@ -183,6 +184,12 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  Future<void> _openHub() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const ExtrasHubScreen()),
+    );
+  }
+
   void _open(HomeSection section) {
     if (!mounted) return;
     setState(() => _current = section);
@@ -233,6 +240,11 @@ class _HomeShellState extends State<HomeShell> {
           tooltip: context.s.t('search'),
           icon: const Icon(Icons.search),
           onPressed: _openSearch,
+        ),
+        IconButton(
+          tooltip: 'المزايا',
+          icon: const Icon(Icons.apps),
+          onPressed: _openHub,
         ),
         IconButton(
           tooltip: 'إضافات التشغيل',
@@ -348,6 +360,14 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ),
               const Divider(),
+              ListTile(
+                leading: const Icon(Icons.apps),
+                title: const Text('المزايا'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _openHub();
+                },
+              ),
               ListTile(
                 leading: const Icon(Icons.tune),
                 title: const Text('إضافات التشغيل'),

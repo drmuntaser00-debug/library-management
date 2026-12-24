@@ -14,9 +14,9 @@ import '../../utils/type_parsers.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/app_snackbar.dart';
+import '../../widgets/app_search_field.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/loading_state.dart';
-import '../../widgets/search_field.dart';
 
 /// إدارة صور المنتجات (رابط صورة أو Data URI) التي تظهر في منيو الشبكة المحلية.
 class ProductImagesScreen extends StatefulWidget {
@@ -77,7 +77,7 @@ class _ProductImagesScreenState extends State<ProductImagesScreen> {
     await _load();
   }
 
-  Widget? _preview(BuildContext context, String? url, double size) {
+  Widget? _preview(String? url, double size) {
     if (url == null || url.isEmpty) return null;
     if (url.startsWith('data:image')) {
       final index = url.indexOf(',');
@@ -109,8 +109,10 @@ class _ProductImagesScreenState extends State<ProductImagesScreen> {
     final filtered = query.isEmpty
         ? _products
         : _products
-            .where((p) => p.name.toLowerCase().contains(query) || (p.barcode ?? '').toLowerCase().contains(query))
+            .where((p) =>
+                p.name.toLowerCase().contains(query) || (p.barcode ?? '').toLowerCase().contains(query))
             .toList();
+    final previewSize = width >= 700 ? 96.0 : 72.0;
     return AppPage(
       title: v5Text(strings, 'x5_images_title'),
       body: _loading
@@ -136,8 +138,8 @@ class _ProductImagesScreenState extends State<ProductImagesScreen> {
                     _ProductImageCard(
                       key: ValueKey<int?>(product.id),
                       product: product,
-                      previewSize: width >= 700 ? 96 : 72,
-                      preview: _preview(context, product.imageUrl, width >= 700 ? 96 : 72),
+                      previewSize: previewSize,
+                      preview: _preview(product.imageUrl, previewSize),
                       onSave: (value) => _saveImage(product, value),
                     ),
               ],
@@ -146,7 +148,7 @@ class _ProductImagesScreenState extends State<ProductImagesScreen> {
   }
 }
 
-hir class _ProductImageCard extends StatefulWidget {
+class _ProductImageCard extends StatefulWidget {
   const _ProductImageCard({
     super.key,
     required this.product,

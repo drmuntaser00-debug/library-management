@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/repositories/settings_repository.dart';
 import '../l10n/app_strings.dart';
+import '../services/security/app_lock_service.dart';
 import '../state/auth_state.dart';
+import 'extras/app_lock_screen.dart';
 import 'home_shell.dart';
 
-/// شاشة البداية: تستعيد الجلسة ثم تنتقل إلى الهيكل الرئيسي.
+/// شاشة البداية: تستعيد الجلسة ثم تنتقل إلى الهيكل الرئيسي أو شاشة القفل.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -29,10 +32,17 @@ class _SplashScreenState extends State<SplashScreen>
 
   Future<void> _bootstrap() async {
     await context.read<AuthState>().restoreSession();
+    var locked = false;
+    try {
+      final lock = AppLockService(context.read<SettingsRepository>());
+      locked = await lock.isEnabled();
+    } catch (_) {
+      locked = false;
+    }
     await Future<void>.delayed(const Duration(milliseconds: 500));
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => const HomeShell()),
+      MaterialPageRoute<void>(builder: (_) => locked ? const AppLockScreen() : const HomeShell()),
     );
   }
 

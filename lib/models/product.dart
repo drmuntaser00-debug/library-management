@@ -12,6 +12,7 @@ class Product {
     this.minStock = 0,
     this.unit = 'قطعة',
     this.description,
+    this.imageUrl,
     this.branchId,
     required this.createdAt,
     required this.updatedAt,
@@ -31,6 +32,9 @@ class Product {
   final double minStock;
   final String unit;
   final String? description;
+
+  /// رابط صورة المنتج أو Data URI يظهر في منيو الشبكة المحلية.
+  final String? imageUrl;
   final int? branchId;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -52,6 +56,7 @@ class Product {
       minStock: parseDouble(map['min_stock']),
       unit: (map['unit'] as String?) ?? 'قطعة',
       description: map['description'] as String?,
+      imageUrl: map['image_url'] as String?,
       branchId: parseIntOrNull(map['branch_id']),
       createdAt: createdAt,
       updatedAt: parseDate(map['updated_at']) ?? createdAt,
@@ -70,6 +75,7 @@ class Product {
         'min_stock': minStock,
         'unit': unit,
         'description': description,
+        'image_url': imageUrl,
         'branch_id': branchId,
         'created_at': createdAt.toIso8601String(),
         'updated_at': updatedAt.toIso8601String(),
@@ -86,6 +92,7 @@ class Product {
     double? minStock,
     String? unit,
     String? description,
+    String? imageUrl,
     int? branchId,
     DateTime? updatedAt,
   }) {
@@ -100,6 +107,7 @@ class Product {
       minStock: minStock ?? this.minStock,
       unit: unit ?? this.unit,
       description: description ?? this.description,
+      imageUrl: imageUrl ?? this.imageUrl,
       branchId: branchId ?? this.branchId,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
