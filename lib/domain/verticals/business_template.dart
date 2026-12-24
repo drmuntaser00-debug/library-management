@@ -168,6 +168,33 @@ class BusinessTemplate {
     defaultUnit: 'اشتراك',
   );
 
+  static const BusinessTemplate studyCafe = BusinessTemplate(
+    id: 'study_cafe',
+    labelAr: 'مكتبة مذاكرة / كافيه دراسة',
+    labelEn: 'Study Café',
+    descriptionAr: 'كراسي وزيارات بالساعة، اشتراكات، بوفيه بتاب مفتوح، كاميرات وتقارير.',
+    descriptionEn: 'Seats, hourly visits, memberships, buffet tabs, cameras and reports.',
+    icon: Icons.local_library_outlined,
+    termOverrides: <String, String>{
+      'nav_clients': 'المشتركون',
+      'nav_products': 'البوفيه والأصناف',
+      'nav_pos': 'الكاشير / الطلبات',
+      'nav_debts': 'حسابات المشتركين',
+      'nav_sales': 'سجل المبيعات',
+      'kpi_products': 'عدد أصناف البوفيه',
+      'kpi_subscribers': 'المشتركون',
+      'add_product': 'إضافة صنف',
+      'product_name': 'اسم الصنف',
+      'pos_cart': 'الطلب',
+      'pos_complete_sale': 'إتمام الطلب',
+      'pos_new_sale': 'طلب جديد',
+      'pos_receipt_title': 'فاتورة الطلب',
+      'recent_sales_title': 'أحدث المبيعات',
+    },
+    sampleCategories: <String>['مشروبات ساخنة', 'مشروبات باردة', 'ساندوتشات', 'حلويات', 'قرطاسية'],
+    defaultUnit: 'قطعة',
+  );
+
   static const List<BusinessTemplate> all = <BusinessTemplate>[
     library,
     pharmacy,
@@ -175,6 +202,7 @@ class BusinessTemplate {
     restaurant,
     retail,
     gym,
+    studyCafe,
   ];
 
   static BusinessTemplate byId(String? id) {
@@ -225,6 +253,10 @@ Map<AppModule, bool> modulesForTemplate(BusinessTemplate template) {
     map[AppModule.kitchen] = false;
     map[AppModule.purchases] = false;
     map[AppModule.plans] = true;
+  }
+  if (template.id == BusinessTemplate.studyCafe.id) {
+    map[AppModule.kitchen] = false;
+    map[AppModule.tables] = false;
   }
   if (template.id == BusinessTemplate.pharmacy.id) {
     map[AppModule.kitchen] = false;
