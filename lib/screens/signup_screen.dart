@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/repositories/auth_repository.dart';
 import '../l10n/app_strings.dart';
+import '../l10n/feature_strings.dart';
+import '../services/sync/hub_client_mode.dart';
+import '../services/sync/hub_login_flow.dart';
 import '../state/auth_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -27,6 +31,34 @@ class _SignupScreenState extends State<SignupScreen> {
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmPasswordController = TextEditingController();
   bool _isLoading = false;
+  bool _checking = true;
+  bool _allowed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkPolicy();
+  }
+
+  Future<void> _checkPolicy() async {
+    var count = 0;
+    var hubClient = false;
+    try {
+      count = await context.read<AuthRepository>().countUsers();
+    } catch (_) {}
+    try {
+      final config = await context.read<HubClientService>().loadConfig();
+      hubClient = config.isClient && config.isConfigured;
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _checking = false;
+      _allowed = LocalAuthPolicy.allowLocalSignup(
+        hubClientConfigured: hubClient,
+        localUserCount: count,
+      );
+    });
+  }
 
   @override
   void dispose() {
@@ -73,6 +105,35 @@ class _SignupScreenState extends State<SignupScreen> {
   Widget build(BuildContext context) {
     final strings = context.s;
     final colors = AppColors.of(context);
+    if (_checking) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (!_allowed) {
+      return AppPage(
+        title: strings.t('signup_title'),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: AppCard(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Icon(Icons.lock_outline, color: colors.warning),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      featureText(strings, 'signup_blocked_note'),
+                      style: TextStyle(color: colors.muted),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return AppPage(
       title: strings.t('signup_title'),
       body: SingleChildScrollView(
