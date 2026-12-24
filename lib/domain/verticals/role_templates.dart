@@ -36,6 +36,13 @@ const Map<UserRole, RoleTemplate> _registry = <UserRole, RoleTemplate>{
     descriptionAr: 'كل الصلاحيات عدا إدارة المستخدمين',
     descriptionEn: 'All permissions except user management',
   ),
+  UserRole.branch_manager: RoleTemplate(
+    role: UserRole.branch_manager,
+    labelAr: 'مدير فرع',
+    labelEn: 'Branch manager',
+    descriptionAr: 'إدارة كاملة لفرعه فقط: بيع، مخزون، عملاء، موظفين وتقارير بدون فروع أخرى',
+    descriptionEn: 'Full management of their own branch only (no other branches)',
+  ),
   UserRole.employee: RoleTemplate(
     role: UserRole.employee,
     labelAr: 'موظف عام',

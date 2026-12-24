@@ -16,6 +16,13 @@ class AuthState extends ChangeNotifier {
   User? currentUser;
   bool isRestoring = false;
 
+  /// يُنادى عند تغيّر المستخدم الحالي حتى يضبط BranchState نطاق الفروع.
+  void Function(User? user)? onUserChanged;
+
+  void _notifyUserChanged() {
+    onUserChanged?.call(currentUser);
+  }
+
   Future<void> restoreSession() async {
     isRestoring = true;
     notifyListeners();
@@ -32,6 +39,7 @@ class AuthState extends ChangeNotifier {
       currentUser = null;
     } finally {
       isRestoring = false;
+      _notifyUserChanged();
       notifyListeners();
     }
   }
@@ -44,6 +52,7 @@ class AuthState extends ChangeNotifier {
     currentUser = user;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_sessionKey, user.id!);
+    _notifyUserChanged();
     notifyListeners();
     return user;
   }
@@ -67,6 +76,7 @@ class AuthState extends ChangeNotifier {
     currentUser = user;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_sessionKey, user.id!);
+    _notifyUserChanged();
     notifyListeners();
     return user;
   }
@@ -77,6 +87,7 @@ class AuthState extends ChangeNotifier {
     currentUser = user;
     final prefs = await SharedPreferences.getInstance();
     if (user.id != null) await prefs.setInt(_sessionKey, user.id!);
+    _notifyUserChanged();
     notifyListeners();
   }
 
@@ -84,6 +95,7 @@ class AuthState extends ChangeNotifier {
     currentUser = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_sessionKey);
+    _notifyUserChanged();
     notifyListeners();
   }
 
@@ -94,6 +106,7 @@ class AuthState extends ChangeNotifier {
     final user = await _repository.getById(id);
     if (user != null) {
       currentUser = user;
+      _notifyUserChanged();
       notifyListeners();
     }
   }

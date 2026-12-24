@@ -36,6 +36,10 @@ Set<AppPermission> permissionsForRole(UserRole role) {
     case UserRole.admin:
       return Set<AppPermission>.from(AppPermission.values)
         ..remove(AppPermission.manageUsers);
+    case UserRole.branch_manager:
+      return Set<AppPermission>.from(AppPermission.values)
+        ..remove(AppPermission.manageUsers)
+        ..remove(AppPermission.manageBranches);
     case UserRole.employee:
       return <AppPermission>{
         AppPermission.viewDashboard,
@@ -233,6 +237,7 @@ HomeSection? preferredSectionForRole(UserRole role) {
       return HomeSection.reports;
     case UserRole.coach:
     case UserRole.admin:
+    case UserRole.branch_manager:
     case UserRole.superAdmin:
       return HomeSection.dashboard;
   }
