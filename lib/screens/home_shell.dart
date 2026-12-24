@@ -5,14 +5,15 @@ import '../domain/verticals/business_template.dart';
 import '../domain/verticals/role_templates.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/saas_strings.dart';
-import '../l10n/update_strings.dart';
 import '../models/user.dart';
+import '../navigation/app_nav.dart';
 import '../navigation/home_section.dart';
 import '../services/security/permissions.dart';
 import '../state/app_settings_state.dart';
 import '../state/auth_state.dart';
 import '../state/branch_state.dart';
 import '../state/license_controller.dart';
+import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/backup_reminder_banner.dart';
 import '../widgets/confirm_dialog.dart';
@@ -26,8 +27,6 @@ import 'data_overview_screen.dart';
 import 'debts_screen.dart';
 import 'employee_dashboard.dart';
 import 'employees_screen.dart';
-import 'erp_settings_screen.dart';
-import 'extras/extras_hub_screen.dart';
 import 'financial_reports_screen.dart';
 import 'global_search_screen.dart';
 import 'inventory_screen.dart';
@@ -35,20 +34,16 @@ import 'kitchen_display_screen.dart';
 import 'licensing/plan_license_screen.dart';
 import 'login_screen.dart';
 import 'loyalty_screen.dart';
-import 'notifications_screen.dart';
 import 'pos_screen.dart';
 import 'products_screen.dart';
 import 'purchases_screen.dart';
 import 'sales_history_screen.dart';
-import 'settings/about_app_screen.dart';
 import 'settings/settings_hub_screen.dart';
-import 'study_cafe/study_cafe_home_screen.dart';
 import 'subscription_plans_screen.dart';
 import 'super_admin_dashboard.dart';
 import 'tables_screen.dart';
 import 'tenant_subscription_screen.dart';
 import 'tools_screen.dart';
-import 'update_screen.dart';
 import 'user_management_screen.dart';
 
 class HomeShell extends StatefulWidget {
@@ -84,31 +79,6 @@ class _HomeShellState extends State<HomeShell> {
     HomeSection.audit: 'nav_audit',
     HomeSection.subscription: 'nav_subscription',
     HomeSection.backup: 'nav_backup',
-  };
-
-  static const Map<HomeSection, IconData> _iconOf = <HomeSection, IconData>{
-    HomeSection.dashboard: Icons.dashboard_outlined,
-    HomeSection.clients: Icons.people_alt_outlined,
-    HomeSection.pos: Icons.point_of_sale_outlined,
-    HomeSection.products: Icons.inventory_2_outlined,
-    HomeSection.debts: Icons.account_balance_wallet_outlined,
-    HomeSection.employees: Icons.badge_outlined,
-    HomeSection.reports: Icons.insert_chart_outlined,
-    HomeSection.plans: Icons.card_membership_outlined,
-    HomeSection.users: Icons.manage_accounts_outlined,
-    HomeSection.branches: Icons.store_mall_directory_outlined,
-    HomeSection.inventory: Icons.swap_vert_circle_outlined,
-    HomeSection.sales: Icons.receipt_long_outlined,
-    HomeSection.tables: Icons.table_restaurant_outlined,
-    HomeSection.tools: Icons.build_outlined,
-    HomeSection.settings: Icons.settings_outlined,
-    HomeSection.data: Icons.storage_outlined,
-    HomeSection.kitchen: Icons.soup_kitchen_outlined,
-    HomeSection.purchases: Icons.local_shipping_outlined,
-    HomeSection.loyalty: Icons.card_giftcard_outlined,
-    HomeSection.audit: Icons.fact_check_outlined,
-    HomeSection.subscription: Icons.workspace_premium_outlined,
-    HomeSection.backup: Icons.backup_outlined,
   };
 
   static const Set<HomeSection> _saasSections = <HomeSection>{
@@ -198,45 +168,19 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  Future<void> _openExtras() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => const ErpSettingsScreen()),
-    );
-  }
-
-  Future<void> _openHub() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => const ExtrasHubScreen()),
-    );
-  }
-
-  Future<void> _openNotifications(int tab) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => NotificationsScreen(initialTab: tab)),
-    );
-  }
-
-  Future<void> _openStudyCafe() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => const StudyCafeHomeScreen()),
-    );
-  }
-
-  Future<void> _openUpdate() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => const UpdateScreen()),
-    );
-  }
-
-  Future<void> _openAbout() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => const AboutAppScreen()),
-    );
-  }
-
   void _open(HomeSection section) {
     if (!mounted) return;
     setState(() => _current = section);
+  }
+
+  void _openEntry(AppNavEntry entry) {
+    if (entry.section != null) {
+      _open(entry.section!);
+      return;
+    }
+    final builder = entry.builder;
+    if (builder == null || !mounted) return;
+    Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: builder));
   }
 
   Future<void> _logout() async {
@@ -259,7 +203,6 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   /// اختيار الفرع كقائمة منسدلة مختصرة (أيقونة فقط حتى لا يزدحم الشريط العلوي).
-  /// تظهر الفروع المسموح بها فقط، وتُخفى تماماً لو الفرع الوحيد أو المستخدم مربوط بفرع.
   Widget _branchMenu(BuildContext context) {
     final strings = context.s;
     final branchState = context.watch<BranchState>();
@@ -281,11 +224,9 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  /// الشريط العلوي للموبايل: بحث + إشعارات + اختيار الفرع (لو متاح).
-  /// والمداخل الثانية كلها في القائمة الجانبية.
-  List<Widget> _actions(BuildContext context, List<HomeSection> sections, {bool showMore = false}) {
+  /// الشريط العلوي: بحث + إشعارات + اختيار الفرع فقط.
+  List<Widget> _actions(BuildContext context) {
     final strings = context.s;
-    final isStudyCafe = context.watch<AppSettingsState>().business.id == BusinessTemplate.studyCafe.id;
     return <Widget>[
       IconButton(
         tooltip: strings.t('search'),
@@ -294,96 +235,6 @@ class _HomeShellState extends State<HomeShell> {
       ),
       const NotificationsButton(),
       _branchMenu(context),
-      if (showMore)
-        PopupMenuButton<String>(
-          tooltip: Localizations.localeOf(context).languageCode == 'en' ? 'More' : 'المزيد',
-          icon: const Icon(Icons.more_vert),
-          onSelected: (value) {
-            if (value == 'study') {
-              _openStudyCafe();
-            } else if (value == 'hub') {
-              _openHub();
-            } else if (value == 'extras') {
-              _openExtras();
-            } else if (value == 'settings') {
-              _open(HomeSection.settings);
-            } else if (value == 'update') {
-              _openUpdate();
-            } else if (value == 'about') {
-              _openAbout();
-            } else if (value == 'logout') {
-              _logout();
-            }
-          },
-          itemBuilder: (context) => <PopupMenuEntry<String>>[
-            if (isStudyCafe)
-              const PopupMenuItem<String>(
-                value: 'study',
-                child: ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.local_library_outlined),
-                  title: Text('مكتبة الذاكرة'),
-                ),
-              ),
-            const PopupMenuItem<String>(
-              value: 'hub',
-              child: ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.apps),
-                title: Text('المزايا'),
-              ),
-            ),
-            const PopupMenuItem<String>(
-              value: 'extras',
-              child: ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.tune),
-                title: Text('إضافات التشغيل'),
-              ),
-            ),
-            PopupMenuItem<String>(
-              value: 'update',
-              child: ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.system_update_alt),
-                title: Text(updateText(strings, 'drawer_update')),
-              ),
-            ),
-            if (sections.contains(HomeSection.settings))
-              PopupMenuItem<String>(
-                value: 'settings',
-                child: ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.settings_outlined),
-                  title: Text(strings.t('nav_settings')),
-                ),
-              ),
-            PopupMenuItem<String>(
-              value: 'about',
-              child: ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.info_outline),
-                title: Text(updateText(strings, 'drawer_about')),
-              ),
-            ),
-            const PopupMenuDivider(),
-            PopupMenuItem<String>(
-              value: 'logout',
-              child: ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.logout),
-                title: Text(strings.t('logout')),
-              ),
-            ),
-          ],
-        ),
     ];
   }
 
@@ -394,6 +245,8 @@ class _HomeShellState extends State<HomeShell> {
     final strings = context.s;
     final settings = context.watch<AppSettingsState>();
     final branchState = context.watch<BranchState>();
+    final colors = AppColors.of(context);
+
     if (branchState.scopeDenied) {
       return Scaffold(
         appBar: AppBar(
@@ -433,14 +286,17 @@ class _HomeShellState extends State<HomeShell> {
     final wide = MediaQuery.of(context).size.width >= AppSpacing.wideBreakpoint;
     final body = _buildSection(active);
     final roleText = roleLabel(user.role, settings.languageCode);
+    final groups = visibleAppNavGroups(user, sections, settings.business);
 
     if (wide) {
-      final extended = MediaQuery.of(context).size.width >= AppSpacing.railExtendedBreakpoint;
+      final navWidth = MediaQuery.of(context).size.width >= AppSpacing.railExtendedBreakpoint
+          ? 272.0
+          : 232.0;
       return Scaffold(
         appBar: AppBar(
           title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-          titleSpacing: 4,
-          actions: _actions(context, sections, showMore: true),
+          titleSpacing: 16,
+          actions: _actions(context),
         ),
         body: Column(
           children: <Widget>[
@@ -448,21 +304,21 @@ class _HomeShellState extends State<HomeShell> {
             Expanded(
               child: Row(
                 children: <Widget>[
-                  NavigationRail(
-                    extended: extended,
-                    selectedIndex: sections.indexOf(active),
-                    onDestinationSelected: (index) => _open(sections[index]),
-                    labelType: extended ? NavigationRailLabelType.none : NavigationRailLabelType.all,
-                    destinations: <NavigationRailDestination>[
-                      for (final section in sections)
-                        NavigationRailDestination(
-                          icon: Icon(_iconOf[section]),
-                          selectedIcon: Icon(_iconOf[section]),
-                          label: Text(_sectionLabel(settings, strings, section)),
-                        ),
-                    ],
+                  SizedBox(
+                    width: navWidth,
+                    child: Material(
+                      color: Theme.of(context).colorScheme.surface,
+                      child: _NavList(
+                        groups: groups,
+                        active: active,
+                        settings: settings,
+                        strings: strings,
+                        onTapSection: _open,
+                        onTapEntry: _openEntry,
+                      ),
+                    ),
                   ),
-                  const VerticalDivider(width: 1),
+                  VerticalDivider(width: 1, color: colors.border),
                   Expanded(
                     child: KeyedSubtree(
                       key: ValueKey<int?>(branchState.currentBranchId),
@@ -477,11 +333,13 @@ class _HomeShellState extends State<HomeShell> {
       );
     }
 
+    final currentBranchName = branchState.currentBranch?.name ??
+        (branchState.currentBranchId == null ? strings.t('all_branches') : '');
     return Scaffold(
       appBar: AppBar(
         title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
         titleSpacing: 4,
-        actions: _actions(context, sections),
+        actions: _actions(context),
       ),
       drawer: Drawer(
         child: SafeArea(
@@ -490,116 +348,70 @@ class _HomeShellState extends State<HomeShell> {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(AppSpacing.lg),
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                  border: Border(bottom: BorderSide(color: colors.border)),
+                ),
+                child: Row(
                   children: <Widget>[
-                    Text(
-                      user.displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                    CircleAvatar(
+                      radius: 22,
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                      foregroundColor: Colors.white,
+                      child: Text(
+                        user.displayName.trim().isEmpty ? '؟' : user.displayName.trim().substring(0, 1),
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
                     ),
-                    Text(
-                      roleText,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall,
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            user.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            currentBranchName.isEmpty ? roleText : '$roleText • $currentBranchName',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
               Expanded(
-                child: ListView(
-                  children: <Widget>[
-                    for (final section in sections)
-                      ListTile(
-                        leading: Icon(_iconOf[section]),
-                        title: Text(_sectionLabel(settings, strings, section)),
-                        selected: section == active,
-                        onTap: () {
-                          Navigator.pop(context);
-                          _open(section);
-                        },
-                      ),
-                    if (settings.business.id == BusinessTemplate.studyCafe.id)
-                      ListTile(
-                        leading: const Icon(Icons.local_library_outlined),
-                        title: const Text('مكتبة المذاكرة'),
-                        onTap: () {
-                          Navigator.pop(context);
-                          _openStudyCafe();
-                        },
-                      ),
-                    const Divider(),
-                    ListTile(
-                      leading: const Icon(Icons.notifications_none),
-                      title: Text(updateText(strings, 'drawer_notifications')),
-                      onTap: () {
-                        Navigator.pop(context);
-                        _openNotifications(0);
-                      },
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.alarm),
-                      title: Text(updateText(strings, 'drawer_reminders')),
-                      onTap: () {
-                        Navigator.pop(context);
-                        _openNotifications(1);
-                      },
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.system_update_alt),
-                      title: Text(updateText(strings, 'drawer_update')),
-                      onTap: () {
-                        Navigator.pop(context);
-                        _openUpdate();
-                      },
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.apps),
-                      title: const Text('المزايا'),
-                      onTap: () {
-                        Navigator.pop(context);
-                        _openHub();
-                      },
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.tune),
-                      title: const Text('إضافات التشغيل'),
-                      onTap: () {
-                        Navigator.pop(context);
-                        _openExtras();
-                      },
-                    ),
-                    if (sections.contains(HomeSection.settings))
-                      ListTile(
-                        leading: const Icon(Icons.settings_outlined),
-                        title: Text(strings.t('nav_settings')),
-                        onTap: () {
-                          Navigator.pop(context);
-                          _open(HomeSection.settings);
-                        },
-                      ),
-                    ListTile(
-                      leading: const Icon(Icons.info_outline),
-                      title: Text(updateText(strings, 'drawer_about')),
-                      onTap: () {
-                        Navigator.pop(context);
-                        _openAbout();
-                      },
-                    ),
-                    const Divider(),
-                    ListTile(
-                      leading: const Icon(Icons.logout),
-                      title: Text(strings.t('logout')),
-                      onTap: () {
-                        Navigator.pop(context);
-                        _logout();
-                      },
-                    ),
-                  ],
+                child: _NavList(
+                  groups: groups,
+                  active: active,
+                  settings: settings,
+                  strings: strings,
+                  inDrawer: true,
+                  onTapSection: (section) {
+                    Navigator.of(context).pop();
+                    _open(section);
+                  },
+                  onTapEntry: (entry) {
+                    Navigator.of(context).pop();
+                    _openEntry(entry);
+                  },
                 ),
+              ),
+              Divider(height: 1, color: colors.border),
+              ListTile(
+                leading: Icon(Icons.logout, color: colors.danger),
+                title: Text(strings.t('nav_logout'), style: TextStyle(color: colors.danger)),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _logout();
+                },
               ),
             ],
           ),
@@ -616,6 +428,114 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _NavList extends StatelessWidget {
+  const _NavList({
+    required this.groups,
+    required this.active,
+    required this.settings,
+    required this.strings,
+    required this.onTapSection,
+    required this.onTapEntry,
+    this.inDrawer = false,
+  });
+
+  final List<AppNavGroupData> groups;
+  final HomeSection active;
+  final AppSettingsState settings;
+  final AppStrings strings;
+  final void Function(HomeSection section) onTapSection;
+  final void Function(AppNavEntry entry) onTapEntry;
+  final bool inDrawer;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final children = <Widget>[];
+    for (var i = 0; i < groups.length; i++) {
+      final group = groups[i];
+      if (i > 0) {
+        children.add(Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+          child: Divider(height: 1, color: colors.border),
+        ));
+      }
+      children.add(Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          i == 0 ? AppSpacing.sm : AppSpacing.sm,
+          AppSpacing.md,
+          AppSpacing.xs,
+        ),
+        child: Row(
+          children: <Widget>[
+            Icon(group.group.icon, size: 15, color: scheme.primary),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                strings.t(group.group.titleKey),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: scheme.primary,
+                  letterSpacing: 0.2,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ));
+      for (final entry in group.entries) {
+        final selected = entry.section != null && entry.section == active;
+        final label = appNavEntryLabel(entry, settings, strings);
+        children.add(Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+          child: ListTile(
+            dense: true,
+            visualDensity: VisualDensity.compact,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+            minLeadingWidth: 24,
+            leading: Icon(
+              entry.icon,
+              size: 20,
+              color: selected ? scheme.primary : colors.muted,
+            ),
+            title: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                color: selected ? scheme.primary : scheme.onSurface,
+              ),
+            ),
+            trailing: entry.section == null
+                ? Icon(Icons.chevron_left, size: 18, color: colors.muted)
+                : null,
+            selected: selected,
+            selectedTileColor: scheme.primary.withValues(alpha: 0.10),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+            ),
+            onTap: () {
+              if (entry.section != null) {
+                onTapSection(entry.section!);
+              } else {
+                onTapEntry(entry);
+              }
+            },
+          ),
+        ));
+      }
+    }
+    return ListView(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      children: children,
     );
   }
 }
