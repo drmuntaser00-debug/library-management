@@ -8,6 +8,7 @@ import '../screens/accounting/accounting_screen.dart';
 import '../screens/attendance_screen.dart';
 import '../screens/backup_center_screen.dart';
 import '../screens/customer_display_screen.dart';
+import '../screens/daily_summary_screen.dart';
 import '../screens/erp_settings_screen.dart';
 import '../screens/extras/app_lock_settings_screen.dart';
 import '../screens/extras/cheques_installments_screen.dart';
@@ -153,11 +154,19 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       section: HomeSection.pos,
     ),
     AppNavEntry.page(
+      id: 'daily_summary',
+      titleKey: 'nav_daily_summary',
+      icon: Icons.summarize_outlined,
+      permission: AppPermission.manageSales,
+      gatedBySection: HomeSection.pos,
+      builder: (_) => const DailySummaryScreen(),
+    ),
+    AppNavEntry.page(
       id: 'orders',
       titleKey: 'nav_orders',
       icon: Icons.receipt_long_outlined,
       permission: AppPermission.manageSales,
-      gatedBySection: HomeSection.pos,
+      gatedBySection: HomeSection.tables,
       builder: (_) => const OrdersScreen(),
     ),
     AppNavEntry.section(
@@ -270,7 +279,7 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       id: 'kiosk',
       titleKey: 'nav_kiosk',
       icon: Icons.point_of_sale_outlined,
-      permission: AppPermission.manageSales,
+      permission: AppPermission.manageSettings,
       gatedBySection: HomeSection.pos,
       builder: (_) => const KioskScreen(),
     ),
@@ -286,7 +295,7 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       id: 'customer_display',
       titleKey: 'nav_customer_display',
       icon: Icons.desktop_windows_outlined,
-      permission: AppPermission.manageSales,
+      permission: AppPermission.manageSettings,
       gatedBySection: HomeSection.pos,
       builder: (_) => const CustomerDisplayScreen(),
     ),
@@ -388,18 +397,21 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       id: 'notifications',
       titleKey: 'nav_notifications',
       icon: Icons.notifications_active_outlined,
+      permission: AppPermission.manageSettings,
       builder: (_) => const NotificationsScreen(initialTab: 0),
     ),
     AppNavEntry.page(
       id: 'reminders',
       titleKey: 'nav_reminders',
       icon: Icons.alarm,
+      permission: AppPermission.manageSettings,
       builder: (_) => const NotificationsScreen(initialTab: 1),
     ),
     AppNavEntry.page(
       id: 'study_cafe',
       titleKey: 'nav_study_cafe',
       icon: Icons.local_library_outlined,
+      permission: AppPermission.manageSales,
       when: (template) => template.id == BusinessTemplate.studyCafe.id,
       builder: (_) => const StudyCafeHomeScreen(),
     ),
@@ -407,7 +419,7 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       id: 'tv',
       titleKey: 'nav_tv',
       icon: Icons.tv_outlined,
-      permission: AppPermission.viewReports,
+      permission: AppPermission.manageSettings,
       gatedBySection: HomeSection.reports,
       builder: (_) => const TvDashboardScreen(),
     ),
@@ -469,12 +481,14 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       id: 'about',
       titleKey: 'nav_about_app',
       icon: Icons.info_outline,
+      permission: AppPermission.manageSettings,
       builder: (_) => const AboutAppScreen(),
     ),
     AppNavEntry.page(
       id: 'update',
       titleKey: 'nav_update_app',
       icon: Icons.system_update_alt,
+      permission: AppPermission.manageSettings,
       builder: (_) => const UpdateScreen(),
     ),
   ]),

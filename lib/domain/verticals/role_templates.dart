@@ -68,8 +68,8 @@ const Map<UserRole, RoleTemplate> _registry = <UserRole, RoleTemplate>{
     role: UserRole.waiter,
     labelAr: 'ويتر',
     labelEn: 'Waiter',
-    descriptionAr: 'الطاولات والطلبات وشاشة المطبخ',
-    descriptionEn: 'Tables, orders and kitchen display',
+    descriptionAr: 'الطاولات والطلبات فقط',
+    descriptionEn: 'Tables and orders only',
   ),
   UserRole.pharmacist: RoleTemplate(
     role: UserRole.pharmacist,
@@ -103,8 +103,8 @@ const Map<UserRole, RoleTemplate> _registry = <UserRole, RoleTemplate>{
     role: UserRole.accountant,
     labelAr: 'محاسب',
     labelEn: 'Accountant',
-    descriptionAr: 'التقارير والديون ولوحة المتابعة',
-    descriptionEn: 'Reports, debts and dashboard',
+    descriptionAr: 'المحاسبة والتقارير والديون فقط',
+    descriptionEn: 'Accounting, reports and debts only',
   ),
 };
 
@@ -143,6 +143,20 @@ List<UserRole> rolesForTemplate(BusinessTemplate template) {
         UserRole.admin,
         UserRole.receptionist,
         UserRole.coach,
+        UserRole.accountant,
+      ];
+    case 'retail':
+      return <UserRole>[
+        UserRole.admin,
+        UserRole.cashier,
+        UserRole.stockkeeper,
+        UserRole.accountant,
+      ];
+    case 'study_cafe':
+      return <UserRole>[
+        UserRole.admin,
+        UserRole.cashier,
+        UserRole.employee,
         UserRole.accountant,
       ];
     case 'library':
