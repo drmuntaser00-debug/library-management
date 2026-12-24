@@ -58,6 +58,17 @@ const Map<String, String> _lanAr = <String, String>{
   'lan_wifi_ssid_label': 'الشبكة',
   'lan_wifi_password_label': 'الباسوورد',
   'lan_wifi_open': 'شبكة مفتوحة بدون باسوورد',
+  'lan_captive_portal': 'تشغيل البوابة (Captive Portal)',
+  'lan_captive_portal_hint': 'أول ما الزبون يتصل بالواي فاي، الموبايل يفتح المنيو تلقائياً (يحتاج إعداد DNS في الراوتر).',
+  'lan_portal_url': 'رابط البوابة (يُستخدم في إعداد الراوتر)',
+  'lan_router_guide': 'دليل إعداد الراوتر',
+  'lan_router_guide_title': 'إعداد الراوتر لفتح المنيو تلقائياً',
+  'lan_router_guide_step1': 'وصّل الموبايل/الجهاز اللي عليه السيرفر بالراوتر بالواي فاي أو الكابل، واعرف عنوانه في الشبكة من أعلى البطاقة (مثلاً 192.168.1.50).',
+  'lan_router_guide_step2': 'من إعدادات الراوتر فعّل الواي فاي (شبكة مفتوحة أو WPA2) وفعّل DHCP لخدمة الأجهزة تلقائياً.',
+  'lan_router_guide_step3': 'ثبّت عنوان IP ثابت للجهاز اللي عليه السيرفر (Static IP / DHCP Reservation) عشان العنوان ما يتغيرش بعد إعادة التشغيل.',
+  'lan_router_guide_step4': 'اقفل AP/Client Isolation (عزل الأجهزة) عشان الزبون يقدر يوصل لسيرفر الطلبات على نفس الشبكة.',
+  'lan_router_guide_step5': 'اضبط DNS في الراوتر (أو dnsmasq) يوجّه كل النطاقات لعنوان الجهاز: address=/#/192.168.1.50 — مع تشغيل البوابة في التطبيق.',
+  'lan_router_guide_step6': 'لو الراوتر OpenWrt: استخدم nodogsplash بـ GatewayAddress 192.168.1.50:8080 وRedirectURL http://192.168.1.50:8080/portal (التفاصيل في docs/CAPTIVE_PORTAL_AR.md).',
 };
 
 const Map<String, String> _lanEn = <String, String>{
@@ -116,6 +127,17 @@ const Map<String, String> _lanEn = <String, String>{
   'lan_wifi_ssid_label': 'Network',
   'lan_wifi_password_label': 'Password',
   'lan_wifi_open': 'Open network (no password)',
+  'lan_captive_portal': 'Enable captive portal',
+  'lan_captive_portal_hint': 'As soon as a customer joins the Wi-Fi, the phone opens the menu automatically (needs DNS setup on the router).',
+  'lan_portal_url': 'Portal URL (use this in the router setup)',
+  'lan_router_guide': 'Router setup guide',
+  'lan_router_guide_title': 'Router setup for automatic menu opening',
+  'lan_router_guide_step1': 'Connect the phone/device running the server to the router over Wi-Fi or Ethernet and note its LAN IP shown at the top of this card (e.g. 192.168.1.50).',
+  'lan_router_guide_step2': 'In the router settings enable Wi-Fi (open network or WPA2) and enable DHCP so devices get addresses automatically.',
+  'lan_router_guide_step3': 'Reserve a static IP for the server device (Static IP / DHCP Reservation) so the address does not change after a reboot.',
+  'lan_router_guide_step4': 'Turn off AP/Client Isolation so customers can reach the order server on the same network.',
+  'lan_router_guide_step5': 'Set DNS on the router (or dnsmasq) to point every domain to the server IP: address=/#/192.168.1.50 — with the captive portal enabled in the app.',
+  'lan_router_guide_step6': 'On OpenWrt use nodogsplash with GatewayAddress 192.168.1.50:8080 and RedirectURL http://192.168.1.50:8080/portal (details in docs/CAPTIVE_PORTAL_AR.md).',
 };
 
 String lanText(AppStrings strings, String key) {
