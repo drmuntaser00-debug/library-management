@@ -77,7 +77,7 @@ class WhatsAppInvoiceMessage {
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'messaging_product': 'whatsapp',
-        'to': phone.replaceAll(RegExp(r'[^0-9+]'), ''),
+        'to': phone.replaceAll(RegExp(r'[^0-9]'), ''),
         'type': 'template',
         'template': <String, dynamic>{
           'name': 'invoice_ready',

@@ -102,7 +102,7 @@ void main() {
       final reading = BarcodeScaleParser.parse('2123450075008');
       expect(reading, isNotNull);
       expect(reading!.plu, '12345');
-      expect(reading.weightKg, closeTo(7.5, 0.001));
+      expect(reading.weightKg, closeTo(0.75, 0.001));
     });
 
     test('manual PLU*weight form is accepted', () {

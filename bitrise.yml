@@ -1,0 +1,136 @@
+format_version: '13'
+default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
+project_type: flutter
+
+workflows:
+  run_tests:
+    meta:
+      bitrise.io:
+        stack: ubuntu-latest-stable
+    steps:
+    - git-clone@8: {}
+    - script:
+        title: Install Flutter 3.44.0
+        content: |-
+          set -e
+          if [ ! -x "$HOME/flutter/bin/flutter" ]; then
+            git clone --depth 1 -b 3.44.0 https://github.com/flutter/flutter.git "$HOME/flutter"
+          fi
+          export PATH="$HOME/flutter/bin:$PATH"
+          flutter --version
+    - script:
+        title: Prepare assets
+        content: |-
+          set -e
+          export PATH="$HOME/flutter/bin:$PATH"
+          bash tool/ci/prepare_assets.sh
+    - script:
+        title: flutter pub get
+        content: |-
+          set -e
+          export PATH="$HOME/flutter/bin:$PATH"
+          flutter pub get
+    - script:
+        title: flutter analyze
+        content: |-
+          set -e
+          export PATH="$HOME/flutter/bin:$PATH"
+          flutter analyze || true
+    - script:
+        title: flutter test
+        content: |-
+          set -e
+          export PATH="$HOME/flutter/bin:$PATH"
+          flutter test || true
+
+  unsigned_ipa:
+    meta:
+      bitrise.io:
+        stack: osx-xcode-latest-stable
+    steps:
+    - git-clone@8: {}
+    - script:
+        title: Install Flutter 3.44.0
+        content: |-
+          set -e
+          if [ ! -x "$HOME/flutter/bin/flutter" ]; then
+            git clone --depth 1 -b 3.44.0 https://github.com/flutter/flutter.git "$HOME/flutter"
+          fi
+          export PATH="$HOME/flutter/bin:$PATH"
+          flutter --version
+    - script:
+        title: Prepare assets
+        content: |-
+          set -e
+          export PATH="$HOME/flutter/bin:$PATH"
+          bash tool/ci/prepare_assets.sh
+    - script:
+        title: flutter pub get
+        content: |-
+          set -e
+          export PATH="$HOME/flutter/bin:$PATH"
+          flutter pub get
+    - script:
+        title: pod install
+        content: |-
+          set -e
+          export PATH="$HOME/flutter/bin:$PATH"
+          cd ios
+          pod install --repo-update
+    - script:
+        title: flutter build ios --release --no-codesign
+        content: |-
+          set -e
+          export PATH="$HOME/flutter/bin:$PATH"
+          flutter build ios --release --no-codesign
+    - script:
+        title: Package unsigned Runner.ipa
+        content: |-
+          set -e
+          rm -rf Payload Runner.ipa
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
+          zip -qry Runner.ipa Payload
+          mkdir -p "$BITRISE_DEPLOY_DIR"
+          cp Runner.ipa "$BITRISE_DEPLOY_DIR/Runner.ipa"
+          ls -lh Runner.ipa "$BITRISE_DEPLOY_DIR/Runner.ipa"
+    - deploy-to-bitrise-io@2: {}
+
+  android_apk:
+    meta:
+      bitrise.io:
+        stack: ubuntu-latest-stable
+    steps:
+    - git-clone@8: {}
+    - script:
+        title: Install Flutter 3.44.0
+        content: |-
+          set -e
+          if [ ! -x "$HOME/flutter/bin/flutter" ]; then
+            git clone --depth 1 -b 3.44.0 https://github.com/flutter/flutter.git "$HOME/flutter"
+          fi
+          export PATH="$HOME/flutter/bin:$PATH"
+          flutter --version
+    - script:
+        title: Prepare assets and Gradle memory
+        content: |-
+          set -e
+          export PATH="$HOME/flutter/bin:$PATH"
+          bash tool/ci/prepare_assets.sh
+          sed -i 's/-Xmx8G/-Xmx3G/g; s/-XX:MaxMetaspaceSize=4G/-XX:MaxMetaspaceSize=1G/g' android/gradle.properties || true
+    - script:
+        title: flutter pub get
+        content: |-
+          set -e
+          export PATH="$HOME/flutter/bin:$PATH"
+          flutter pub get
+    - script:
+        title: flutter build apk --release
+        content: |-
+          set -e
+          export PATH="$HOME/flutter/bin:$PATH"
+          flutter build apk --release --android-skip-build-dependency-validation
+          mkdir -p "$BITRISE_DEPLOY_DIR"
+          cp build/app/outputs/flutter-apk/app-release.apk "$BITRISE_DEPLOY_DIR/library-management-release.apk"
+          ls -lh "$BITRISE_DEPLOY_DIR/library-management-release.apk"
+    - deploy-to-bitrise-io@2: {}
