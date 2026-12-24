@@ -68,7 +68,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
 
   List<Subscriber> get _filtered {
     if (_query.trim().isEmpty) return _subscribers;
-    return filtetByFuzzy<Subscriber>(
+    return filterByFuzzy<Subscriber>(
       _subscribers,
       _query,
       (s) => '${s.name} ${s.phone ?? ''}',
