@@ -1,0 +1,67 @@
+name: Mirror source archive
+
+on:
+  workflow_dispatch:
+    inputs:
+      archive_url:
+        description: Direct HTTPS URL of a tar.gz source archive (single top-level folder)
+        required: true
+      source_label:
+        description: What goes in the commit message
+        required: false
+        default: feat/offline-sqlite
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch archive
+        env:
+          ARCHIVE_URL: ${{ inputs.archive_url }}
+        run: |
+          set -euo pipefail
+          case "$ARCHIVE_URL" in
+            https://*) ;;
+            *) echo "archive_url must be an https URL"; exit 1;;
+          esac
+          rm -rf /tmp/src /tmp/src.tar.gz
+          curl -fsSL --retry 3 --max-time 300 -o /tmp/src.tar.gz "$ARCHIVE_URL"
+          ls -lh /tmp/src.tar.gz
+          mkdir -p /tmp/src
+          tar xzf /tmp/src.tar.gz -C /tmp/src
+          ls -d /tmp/src/*/ | head -1
+
+      - name: Replace tree with archive contents
+        run: |
+          set -euo pipefail
+          top=$(ls -d /tmp/src/*/ | head -1)
+          test -n "$top"
+          test -f "${top}pubspec.yaml"
+          cp tool/ci/prepare_assets.sh /tmp/prepare_assets.sh
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github -exec rm -rf {} +
+          cp -a "$top". .
+          mkdir -p tool/ci
+          cp /tmp/prepare_assets.sh tool/ci/prepare_assets.sh
+          chmod +x tool/ci/prepare_assets.sh
+          echo "files after replace: $(git ls-files --others --exclude-standard | wc -l) untracked, $(git ls-files | wc -l) tracked"
+          ls
+
+      - name: Commit and push to main
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "no changes"
+            exit 0
+          fi
+          git commit -m "Mirror source from GitLab ${{ inputs.source_label }}"
+          git push origin HEAD:main
