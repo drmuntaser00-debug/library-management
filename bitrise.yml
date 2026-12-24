@@ -6,7 +6,8 @@ workflows:
   run_tests:
     meta:
       bitrise.io:
-        stack: ubuntu-latest-stable
+        stack: osx-xcode-27.3.x
+        machine_type_id: g2.mac.large
     steps:
     - git-clone@8: {}
     - script:
@@ -46,7 +47,8 @@ workflows:
   unsigned_ipa:
     meta:
       bitrise.io:
-        stack: osx-xcode-latest-stable
+        stack: osx-xcode-27.3.x
+        machine_type_id: g2.mac.large
     steps:
     - git-clone@8: {}
     - script:
@@ -99,7 +101,8 @@ workflows:
   android_apk:
     meta:
       bitrise.io:
-        stack: ubuntu-latest-stable
+        stack: osx-xcode-27.3.x
+        machine_type_id: g2.mac.large
     steps:
     - git-clone@8: {}
     - script:
