@@ -34,6 +34,7 @@ import 'services/notifications/notification_navigation.dart';
 import 'services/reminders/reminder_coordinator.dart';
 import 'services/printing/printer_service.dart';
 import 'services/sync/outbox_sync_service.dart';
+import 'services/sync/sync_realtime.dart';
 import 'services/sync/sync_service.dart';
 import 'state/app_settings_state.dart';
 import 'state/auth_state.dart';
@@ -89,7 +90,11 @@ Future<void> main() async {
   await lanState.load();
 
   final lanSyncHub = LanSyncHub(appDatabase: database, settingsRepository: settingsRepository);
-  final lanSyncState = LanSyncState(hub: lanSyncHub, settingsRepository: settingsRepository, appDatabase: database);
+  final lanSyncState = LanSyncState(
+    hub: lanSyncHub,
+    settingsRepository: settingsRepository,
+    appDatabase: database,
+  );
   await lanSyncState.load();
 
   final prefs = await SharedPreferences.getInstance();
@@ -104,6 +109,7 @@ Future<void> main() async {
     appDatabase: database,
     settingsRepository: settingsRepository,
   );
+  final syncRealtime = SyncRealtime(service: hubClientService);
   final licenseController = LicenseController(settingsRepository);
   await licenseController.load();
 
@@ -142,6 +148,7 @@ Future<void> main() async {
         Provider<BackupService>.value(value: backupService),
         Provider<PublicBackupService>.value(value: publicBackupService),
         Provider<HubClientService>.value(value: hubClientService),
+        Provider<SyncRealtime>.value(value: syncRealtime),
         ChangeNotifierProvider<LicenseController>.value(value: licenseController),
         Provider<ExportFileService>.value(value: ExportFileService()),
         Provider<PrinterService>.value(value: PrinterService(settingsRepository)),
@@ -169,17 +176,18 @@ Future<void> main() async {
 
   hubClientService.loadConfig().then((config) {
     if (!config.isClient || !config.isConfigured) return;
-    hubClientService
-        .syncNow(
+    // مزامنة لحظية: بث WebSocket + دفع/سحب فوري، وإعادة اتصال تلقائية.
+    syncRealtime
+        .start(
           deviceId: lanSyncState.deviceId,
           deviceName: lanSyncState.deviceName,
         )
-        .then((result) {
-          if (result.error == 'HUB_AUTH_REQUIRED' && authState.isHubSession) {
-            authState.logout();
-          }
-        })
         .catchError((_) {});
+    syncRealtime.state.addListener(() {
+      if (syncRealtime.state.value == SyncLinkState.revoked && authState.isHubSession) {
+        authState.logout();
+      }
+    });
     hubClientService.startHeartbeat(
       deviceId: lanSyncState.deviceId,
       deviceName: lanSyncState.deviceName,

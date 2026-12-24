@@ -6,6 +6,7 @@ import 'l10n/app_strings.dart';
 import 'screens/splash_screen.dart';
 import 'services/notifications/local_notification_service.dart';
 import 'services/notifications/notification_navigation.dart';
+import 'services/sync/sync_realtime.dart';
 import 'state/app_settings_state.dart';
 import 'theme/app_theme.dart';
 
@@ -17,12 +18,29 @@ class LibraryApp extends StatefulWidget {
   State<LibraryApp> createState() => _LibraryAppState();
 }
 
-class _LibraryAppState extends State<LibraryApp> {
+class _LibraryAppState extends State<LibraryApp> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // إشعار النظام الذي فتح التطبيق (تشغيل بارد) يفتح شاشته بعد أول إطار.
     WidgetsBinding.instance.addPostFrameCallback((_) => _openPendingNotification());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    // عند رجوع التطبيق للمقدمة: مزامنة فورية والتأكد من اتصال البث.
+    try {
+      final sync = Provider.of<SyncRealtime>(context, listen: false);
+      sync.onAppResumed();
+    } catch (_) {}
   }
 
   void _openPendingNotification() {
