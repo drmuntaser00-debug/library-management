@@ -7,6 +7,7 @@ import '../data/repositories/sales_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../data/repositories/subscriber_repository.dart';
 import '../l10n/app_strings.dart';
+import '../l10n/lan_strings.dart';
 import '../models/models.dart';
 import '../services/analytics/debt_risk.dart';
 import '../services/analytics/report_summary.dart';
@@ -30,6 +31,7 @@ import '../widgets/app_card.dart';
 import '../widgets/app_dropdown.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/confirm_dialog.dart';
+import '../widgets/lan_settings_card.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/printer_settings_card.dart';
 import '../widgets/qr_view.dart';
@@ -365,6 +367,10 @@ class _ToolsScreenState extends State<ToolsScreen> {
     return ListView(
       padding: AppSpacing.pagePadding,
       children: <Widget>[
+        SectionHeader(title: lanText(strings, 'lan_title'), icon: Icons.wifi_tethering),
+        const SizedBox(height: AppSpacing.sm),
+        const LanSettingsCard(),
+        const SizedBox(height: AppSpacing.xl),
         SectionHeader(title: strings.t('tools_backup_title'), icon: Icons.backup_outlined),
         const SizedBox(height: AppSpacing.sm),
         AppCard(
