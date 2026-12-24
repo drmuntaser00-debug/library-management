@@ -4,6 +4,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../models/models.dart';
 import '../../services/analytics/sale_math.dart';
+import '../../services/security/branch_scope.dart';
 import '../../state/app_events.dart';
 import '../../utils/formatters.dart';
 import '../../utils/type_parsers.dart';
@@ -41,6 +42,8 @@ class SalesRepository {
     if (paymentMethod == 'credit' && subscriberId == null) {
       throw const DataException('يجب اختيار مشترك للبيع الآجل');
     }
+    // نطاق الفرع: غير المدير العام لا يبيع في فرع آخر، ويُثبَّت على فرعه.
+    final scopedBranchId = BranchScope.resolveWritableBranch(branchId);
 
     final nowDate = saleDate ?? DateTime.now();
     final now = nowDate.toIso8601String();
@@ -79,7 +82,7 @@ class SalesRepository {
           throw DataException('المنتج "${requested.productName}" غير موجود');
         }
         final product = Product.fromMap(rows.first);
-        final itemBranch = branchId ?? product.branchId ?? await ProductRepository.defaultBranchId(txn);
+        final itemBranch = scopedBranchId ?? product.branchId ?? await ProductRepository.defaultBranchId(txn);
         final available = await _stockInTxn(txn, productId, itemBranch, fallback: product.stock);
         if (available < requiredByProduct[productId]!) {
           throw DataException('الكمية المطلوبة من "${product.name}" غير متوفرة في مخزون الفرع');
@@ -112,8 +115,8 @@ class SalesRepository {
       final resolvedCustomer = (customerName == null || customerName.trim().isEmpty)
           ? (subscriber?.name ?? 'عميل نقدي')
           : customerName.trim();
-      final resolvedBranchId =
-          branchId ?? (branchByProduct.values.isNotEmpty ? branchByProduct.values.first : null);
+      final resolvedBranchId = scopedBranchId ??
+          (branchByProduct.values.isNotEmpty ? branchByProduct.values.first : null);
 
       final saleId = await txn.insert('sales', <String, Object?>{
         'invoice_number': invoiceNumber,
@@ -372,9 +375,10 @@ class SalesRepository {
       where.add('subscriber_id = ?');
       args.add(subscriberId);
     }
-    if (branchId != null) {
+    final effectiveBranch = BranchScope.effectiveBranchId(branchId);
+    if (effectiveBranch != null) {
       where.add('(branch_id = ? OR branch_id IS NULL)');
-      args.add(branchId);
+      args.add(effectiveBranch);
     }
     final rows = await _db.query(
       'sales',
@@ -413,9 +417,10 @@ class SalesRepository {
       where.add('s.sale_date <= ?');
       args.add(to.toIso8601String());
     }
-    if (branchId != null) {
+    final effectiveBranch = BranchScope.effectiveBranchId(branchId);
+    if (effectiveBranch != null) {
       where.add('(s.branch_id = ? OR s.branch_id IS NULL)');
-      args.add(branchId);
+      args.add(effectiveBranch);
     }
     final rows = await _db.rawQuery(
       'SELECT si.* FROM sale_items si INNER JOIN sales s ON s.id = si.sale_id '
@@ -432,9 +437,10 @@ class SalesRepository {
   }) async {
     final where = <String>['deleted_at IS NULL', "status = 'completed'"];
     final args = <Object?>[];
-    if (branchId != null) {
+    final effectiveBranch = BranchScope.effectiveBranchId(branchId);
+    if (effectiveBranch != null) {
       where.add('(branch_id = ? OR branch_id IS NULL)');
-      args.add(branchId);
+      args.add(effectiveBranch);
     }
     if (startDate != null) {
       where.add('sale_date >= ?');
@@ -499,9 +505,10 @@ class SalesRepository {
       'sale_date < ?',
     ];
     final args = <Object?>[start.toIso8601String(), end.toIso8601String()];
-    if (branchId != null) {
+    final effectiveBranch = BranchScope.effectiveBranchId(branchId);
+    if (effectiveBranch != null) {
       where.add('(branch_id = ? OR branch_id IS NULL)');
-      args.add(branchId);
+      args.add(effectiveBranch);
     }
     final rows = await _db.query(
       'sales',
