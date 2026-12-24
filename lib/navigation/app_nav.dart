@@ -121,7 +121,8 @@ class AppNavEntry {
   bool isVisible(User? user, List<HomeSection> sections, BusinessTemplate template) {
     if (section != null) return sections.contains(section);
     if (gatedBySection != null && !sections.contains(gatedBySection)) return false;
-    if (permission != null && !can(user, permission)) return false;
+    final requiredPermission = permission;
+    if (requiredPermission != null && !can(user, requiredPermission)) return false;
     if (when != null && !when!(template)) return false;
     return true;
   }
