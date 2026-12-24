@@ -120,7 +120,13 @@ class _TablesScreenState extends State<TablesScreen> {
       return;
     }
     try {
-      final bytes = await buildTableQrSheetPdf(strings: strings, storeName: storeName, entries: entries);
+      final bytes = await buildTableQrSheetPdf(
+        strings: strings,
+        storeName: storeName,
+        entries: entries,
+        wifiSsid: state.wifiSsid,
+        wifiPassword: state.wifiPassword,
+      );
       await Printing.layoutPdf(onLayout: (format) async => bytes);
     } catch (error) {
       if (mounted) showAppSnackBar(context, '$error', type: AppSnackType.error);
