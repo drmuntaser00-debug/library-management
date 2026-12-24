@@ -325,7 +325,7 @@ final class BlePrinterChannel: NSObject {
   }
 
   private func writeType(for characteristic: CBCharacteristic) -> CBCharacteristicWriteType {
-    return characteristic.properties.contains(.writeWithoutResponse) ? .withoutResponse : .write
+    return characteristic.properties.contains(.writeWithoutResponse) ? .withoutResponse : .withResponse
   }
 
   // MARK: - Writing
@@ -534,7 +534,7 @@ extension BlePrinterChannel: CBCentralManagerDelegate, CBPeripheralDelegate {
     didWriteValueFor characteristic: CBCharacteristic,
     error: Error?
   ) {
-    guard let job = writeJob, job.type == .write else { return }
+    guard let job = writeJob, job.type == .withResponse else { return }
     if error != nil {
       failWrite("BLUETOOTH_FAILED")
       return
