@@ -5,7 +5,9 @@ import '../data/repositories/subscriber_repository.dart';
 import '../l10n/app_strings.dart';
 import '../models/models.dart';
 import '../services/analytics/debt_risk.dart';
+import '../state/app_events.dart';
 import '../state/branch_state.dart';
+import '../state/live_refresh.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../utils/formatters.dart';
@@ -25,19 +27,29 @@ class DebtsScreen extends StatefulWidget {
   State<DebtsScreen> createState() => _DebtsScreenState();
 }
 
-class _DebtsScreenState extends State<DebtsScreen> {
+class _DebtsScreenState extends State<DebtsScreen> with LiveRefresh<DebtsScreen> {
   bool _loading = true;
   List<DebtRisk> _debtors = <DebtRisk>[];
 
   @override
   void initState() {
     super.initState();
+    startLiveRefresh();
     _load();
   }
 
-  Future<void> _load() async {
+  @override
+  void dispose() {
+    stopLiveRefresh();
+    super.dispose();
+  }
+
+  @override
+  void onLiveDataChanged() => _load(silent: true);
+
+  Future<void> _load({bool silent = false}) async {
     if (!mounted) return;
-    setState(() => _loading = true);
+    if (!silent) setState(() => _loading = true);
     try {
       final branchId = context.read<BranchState>().currentBranchId;
       final subscribers = await context.read<SubscriberRepository>().list(branchId: branchId);
@@ -78,9 +90,10 @@ class _DebtsScreenState extends State<DebtsScreen> {
             subscriberId: subscriber.id!,
             amount: double.tryParse(controller.text.trim()) ?? 0,
           );
+      AppEvents.instance.notifyDataChanged('debts');
       if (!mounted) return;
       showAppSnackBar(context, strings.t('pay_done'), type: AppSnackType.success);
-      await _load();
+      await _load(silent: true);
     } catch (error) {
       if (mounted) showAppSnackBar(context, '$error', type: AppSnackType.error);
     }
@@ -102,9 +115,10 @@ class _DebtsScreenState extends State<DebtsScreen> {
     if (!confirmed || !mounted) return;
     try {
       await context.read<SubscriberRepository>().clearDebt(subscriberId: subscriber.id!);
+      AppEvents.instance.notifyDataChanged('debts');
       if (!mounted) return;
       showAppSnackBar(context, strings.t('clear_debt_done'), type: AppSnackType.success);
-      await _load();
+      await _load(silent: true);
     } catch (error) {
       if (mounted) showAppSnackBar(context, '$error', type: AppSnackType.error);
     }
@@ -123,95 +137,100 @@ class _DebtsScreenState extends State<DebtsScreen> {
       );
     }
     final average = _debtors.isEmpty ? 0.0 : _totalDebt / _debtors.length;
-    return ListView(
-      padding: AppSpacing.pagePadding,
-      children: <Widget>[
-        Wrap(
-          spacing: AppSpacing.md,
-          runSpacing: AppSpacing.md,
-          children: <Widget>[
-            SizedBox(
-              width: 200,
-              height: 112,
-              child: StatCard(
-                title: strings.t('debts_total'),
-                value: Formatters.money(_totalDebt),
-                icon: Icons.account_balance_wallet_outlined,
-                color: colors.danger,
-              ),
-            ),
-            SizedBox(
-              width: 200,
-              height: 112,
-              child: StatCard(
-                title: strings.t('debts_debtors'),
-                value: '${_debtors.length}',
-                icon: Icons.people_outline,
-                color: colors.warning,
-              ),
-            ),
-            SizedBox(
-              width: 200,
-              height: 112,
-              child: StatCard(
-                title: strings.t('debts_average'),
-                value: Formatters.money(average),
-                icon: Icons.calculate_outlined,
-                color: colors.info,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.xl),
-        SectionHeader(title: strings.t('debts_desc'), icon: Icons.sort),
-        const SizedBox(height: AppSpacing.sm),
-        for (final item in _debtors)
-          AppCard(
-            margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(item.subscriber.name,
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                      const SizedBox(height: 2),
-                      Text(
-                        <String>[
-                          if ((item.subscriber.phone ?? '').isNotEmpty) item.subscriber.phone!,
-                          Formatters.money(item.subscriber.debts),
-                          '${item.overdueDays}d',
-                        ].join(' • '),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.muted),
-                      ),
-                      const SizedBox(height: 6),
-                      StatusBadge(
-                        label: item.score >= 70
-                            ? strings.t('risk_high')
-                            : (item.score >= 40 ? strings.t('risk_medium') : strings.t('risk_low')),
-                        color: item.score >= 70
-                            ? colors.danger
-                            : (item.score >= 40 ? colors.warning : colors.success),
-                      ),
-                    ],
-                  ),
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: AppSpacing.pagePadding,
+        children: <Widget>[
+          Wrap(
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.md,
+            children: <Widget>[
+              SizedBox(
+                width: 200,
+                height: 112,
+                child: StatCard(
+                  title: strings.t('debts_total'),
+                  value: Formatters.money(_totalDebt),
+                  icon: Icons.account_balance_wallet_outlined,
+                  color: colors.danger,
                 ),
-                IconButton(
-                  tooltip: strings.t('pay_debt'),
-                  icon: const Icon(Icons.payments_outlined),
-                  onPressed: () => _pay(item.subscriber),
+              ),
+              SizedBox(
+                width: 200,
+                height: 112,
+                child: StatCard(
+                  title: strings.t('debts_debtors'),
+                  value: '${_debtors.length}',
+                  icon: Icons.people_outline,
+                  color: colors.warning,
                 ),
-                IconButton(
-                  tooltip: strings.t('clear_debt'),
-                  icon: const Icon(Icons.done_all),
-                  onPressed: () => _clear(item.subscriber),
+              ),
+              SizedBox(
+                width: 200,
+                height: 112,
+                child: StatCard(
+                  title: strings.t('debts_average'),
+                  value: Formatters.money(average),
+                  icon: Icons.calculate_outlined,
+                  color: colors.info,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-      ],
+          const SizedBox(height: AppSpacing.xl),
+          SectionHeader(title: strings.t('debts_desc'), icon: Icons.sort),
+          const SizedBox(height: AppSpacing.sm),
+          for (final item in _debtors)
+            AppCard(
+              margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          item.subscriber.name,
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          <String>[
+                            if ((item.subscriber.phone ?? '').isNotEmpty) item.subscriber.phone!,
+                            Formatters.money(item.subscriber.debts),
+                            '${item.overdueDays}d',
+                          ].join(' • '),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.muted),
+                        ),
+                        const SizedBox(height: 6),
+                        StatusBadge(
+                          label: item.score >= 70
+                              ? strings.t('risk_high')
+                              : (item.score >= 40 ? strings.t('risk_medium') : strings.t('risk_low')),
+                          color: item.score >= 70
+                              ? colors.danger
+                              : (item.score >= 40 ? colors.warning : colors.success),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: strings.t('pay_debt'),
+                    icon: const Icon(Icons.payments_outlined),
+                    onPressed: () => _pay(item.subscriber),
+                  ),
+                  IconButton(
+                    tooltip: strings.t('clear_debt'),
+                    icon: const Icon(Icons.done_all),
+                    onPressed: () => _clear(item.subscriber),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

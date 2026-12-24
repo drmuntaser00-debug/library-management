@@ -1,0 +1,68 @@
+import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+
+import '../l10n/app_strings.dart';
+import '../l10n/erp_strings.dart';
+import '../theme/app_spacing.dart';
+
+/// نافذة مسح باركود بالكاميرا للهاتف. ترجع النص الممسوح.
+class BarcodeScannerSheet extends StatefulWidget {
+  const BarcodeScannerSheet({super.key});
+
+  @override
+  State<BarcodeScannerSheet> createState() => _BarcodeScannerSheetState();
+}
+
+class _BarcodeScannerSheetState extends State<BarcodeScannerSheet> {
+  bool _handled = false;
+
+  void _onDetect(BarcodeCapture capture) {
+    if (_handled) return;
+    for (final barcode in capture.barcodes) {
+      final raw = barcode.rawValue;
+      if (raw != null && raw.trim().isNotEmpty) {
+        _handled = true;
+        Navigator.of(context).pop<String>(raw.trim());
+        return;
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.s;
+    return SafeArea(
+      child: Column(
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    erpText(strings, 'scan_barcode'),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: MobileScanner(onDetect: _onDetect),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Text(
+              erpText(strings, 'scan_barcode_hint'),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

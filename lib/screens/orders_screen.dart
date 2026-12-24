@@ -9,6 +9,7 @@ import '../l10n/app_strings.dart';
 import '../l10n/lan_strings.dart';
 import '../models/models.dart';
 import '../state/branch_state.dart';
+import '../state/live_refresh.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../utils/formatters.dart';
@@ -20,7 +21,7 @@ import '../widgets/loading_state.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/status_badge.dart';
 
-/// الطلبات الواردة من منيو الشبكة المحلية — تحديث تلقائي كل 3 ثوانٍ.
+/// الطلبات الواردة من منيو الشبكة المحلية — تحديث تلقائي كل 3 ثوانٍ + لحظي.
 class OrdersScreen extends StatefulWidget {
   const OrdersScreen({super.key});
 
@@ -28,15 +29,17 @@ class OrdersScreen extends StatefulWidget {
   State<OrdersScreen> createState() => _OrdersScreenState();
 }
 
-class _OrdersScreenState extends State<OrdersScreen> {
+class _OrdersScreenState extends State<OrdersScreen> with LiveRefresh<OrdersScreen> {
   Timer? _timer;
   bool _loading = true;
+  bool _fetching = false;
   List<Sale> _orders = <Sale>[];
   Map<int, RestaurantTable> _tables = <int, RestaurantTable>{};
 
   @override
   void initState() {
     super.initState();
+    startLiveRefresh();
     _load();
     _timer = Timer.periodic(const Duration(seconds: 3), (_) => _load(silent: true));
   }
@@ -44,10 +47,16 @@ class _OrdersScreenState extends State<OrdersScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    stopLiveRefresh();
     super.dispose();
   }
 
+  @override
+  void onLiveDataChanged() => _load(silent: true);
+
   Future<void> _load({bool silent = false}) async {
+    if (_fetching) return;
+    _fetching = true;
     try {
       final branchId = context.read<BranchState>().currentBranchId;
       final orderRepo = context.read<OrderRepository>();
@@ -65,6 +74,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
       });
     } catch (_) {
       if (!silent && mounted) setState(() => _loading = false);
+    } finally {
+      _fetching = false;
     }
   }
 
@@ -120,7 +131,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     try {
       await context.read<OrderRepository>().updateOrderStatus(order.id!, status);
       if (!mounted) return;
-      await _load();
+      await _load(silent: true);
     } catch (error) {
       if (mounted) showAppSnackBar(context, '$error', type: AppSnackType.error);
     }
@@ -165,10 +176,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             Row(
                               children: <Widget>[
                                 Expanded(
-                                  child: Text(
-                                    order.invoiceNumber,
-                                    style: const TextStyle(fontWeight: FontWeight.w700),
-                                  ),
+                                  child: Text(order.invoiceNumber, style: const TextStyle(fontWeight: FontWeight.w700)),
                                 ),
                                 StatusBadge(
                                   label: _statusLabel(strings, order.orderStatus),

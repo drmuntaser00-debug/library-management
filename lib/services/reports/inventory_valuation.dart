@@ -1,6 +1,6 @@
 import '../../models/models.dart';
+import '../analytics/money_math.dart';
 
-/// سطر تقييم مخزون لمنتج: الكمية × متوسط تكلفة الشراء.
 class InventoryValuationRow {
   const InventoryValuationRow({
     required this.product,
@@ -12,12 +12,11 @@ class InventoryValuationRow {
   final double quantity;
   final double unitCost;
 
-  double get totalCost => quantity * unitCost;
-  double get potentialRevenue => quantity * product.sellPrice;
-  double get potentialProfit => potentialRevenue - totalCost;
+  double get totalCost => round2(quantity * unitCost);
+  double get potentialRevenue => round2(quantity * product.sellPrice);
+  double get potentialProfit => round2(potentialRevenue - totalCost);
 }
 
-/// تقييم المخزون الحالي كله مرتباً من الأعلى قيمة للأقل.
 class InventoryValuation {
   const InventoryValuation({required this.rows, required this.totalCost});
 
@@ -29,28 +28,27 @@ class InventoryValuation {
     for (final row in rows) {
       total += row.potentialRevenue;
     }
-    return total;
+    return round2(total);
   }
 
-  double get totalPotentialProfit => totalPotentialRevenue - totalCost;
+  double get totalPotentialProfit => round2(totalPotentialRevenue - totalCost);
 }
 
 InventoryValuation buildInventoryValuation(List<Product> products, {bool includeZero = false}) {
   final rows = <InventoryValuationRow>[];
   for (final product in products) {
-    if (!includeZero && product.stock <= 0) continue;
-    rows.add(
-      InventoryValuationRow(
-        product: product,
-        quantity: product.stock,
-        unitCost: product.buyPrice,
-      ),
-    );
+    if (product.stock <= 0) {
+      if (includeZero) {
+        rows.add(InventoryValuationRow(product: product, quantity: 0, unitCost: product.buyPrice));
+      }
+      continue;
+    }
+    rows.add(InventoryValuationRow(product: product, quantity: product.stock, unitCost: product.buyPrice));
   }
   rows.sort((a, b) => b.totalCost.compareTo(a.totalCost));
   var total = 0.0;
   for (final row in rows) {
     total += row.totalCost;
   }
-  return InventoryValuation(rows: rows, totalCost: total);
+  return InventoryValuation(rows: rows, totalCost: round2(total));
 }

@@ -1,6 +1,6 @@
 import '../../models/models.dart';
+import '../analytics/money_math.dart';
 
-/// سطر في كشف حساب عميل (مدين/دائن).
 class StatementLine {
   const StatementLine({
     required this.date,
@@ -15,7 +15,6 @@ class StatementLine {
   final double credit;
 }
 
-/// كشف حساب مشترك: كل الفواتير والمدفوعات مرتبة بالتاريخ مع الرصيد الختامي.
 class CustomerStatement {
   const CustomerStatement({
     required this.subscriber,
@@ -29,17 +28,12 @@ class CustomerStatement {
   final double totalDebit;
   final double totalCredit;
 
-  double get closingBalance => totalDebit - totalCredit;
+  double get closingBalance => round2(totalDebit - totalCredit);
 
   bool get isEmpty => lines.isEmpty;
 }
 
-/// بناء كشف حساب من فواتير المشترك وقيود دفتر الديون.
-///
-/// - كل فاتورة: مدين بإجماليها، ودائن بما تم سداده منها.
-/// - أي قيد دين يدوي بدون فاتورة (type=charge و saleId=null): مدين بالمبلغ.
-/// - أي دفعة دين أو مسح دين (type=payment/clear): دائن بالمبلغ.
-/// - قيود "charge" المرتبطة بفاتورة تُتجاهل لأن الفاتورة نفسها مسجلة كمدين.
+/// كشف حساب مشترك: الفواتير المكتملة فقط + قيود دفتر الديون.
 CustomerStatement buildCustomerStatement({
   required Subscriber subscriber,
   List<Sale> sales = const <Sale>[],
@@ -49,6 +43,7 @@ CustomerStatement buildCustomerStatement({
   final subscriberId = subscriber.id;
 
   for (final sale in sales) {
+    if (sale.deletedAt != null || sale.status != 'completed') continue;
     if (subscriberId != null && sale.subscriberId != subscriberId) continue;
     if (subscriberId == null && sale.subscriberId != null) continue;
     lines.add(
@@ -66,36 +61,15 @@ CustomerStatement buildCustomerStatement({
     switch (entry.type) {
       case 'payment':
       case 'clear':
-        lines.add(
-          StatementLine(
-            date: entry.createdAt,
-            label: entry.notes ?? entry.type,
-            debit: 0,
-            credit: entry.amount,
-          ),
-        );
+        lines.add(StatementLine(date: entry.createdAt, label: entry.notes ?? entry.type, debit: 0, credit: entry.amount));
         break;
       case 'charge':
         if (entry.saleId == null) {
-          lines.add(
-            StatementLine(
-              date: entry.createdAt,
-              label: entry.notes ?? entry.type,
-              debit: entry.amount,
-              credit: 0,
-            ),
-          );
+          lines.add(StatementLine(date: entry.createdAt, label: entry.notes ?? entry.type, debit: entry.amount, credit: 0));
         }
         break;
       case 'adjustment':
-        lines.add(
-          StatementLine(
-            date: entry.createdAt,
-            label: entry.notes ?? entry.type,
-            debit: 0,
-            credit: entry.amount,
-          ),
-        );
+        lines.add(StatementLine(date: entry.createdAt, label: entry.notes ?? entry.type, debit: 0, credit: entry.amount));
         break;
       default:
         break;
@@ -112,7 +86,7 @@ CustomerStatement buildCustomerStatement({
   return CustomerStatement(
     subscriber: subscriber,
     lines: lines,
-    totalDebit: totalDebit,
-    totalCredit: totalCredit,
+    totalDebit: round2(totalDebit),
+    totalCredit: round2(totalCredit),
   );
 }

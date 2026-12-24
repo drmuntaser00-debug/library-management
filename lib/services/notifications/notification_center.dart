@@ -15,7 +15,6 @@ enum NotificationKind {
 
 enum NotificationSeverity { info, warning, danger }
 
-/// تنبيه داخل التطبيق (يحسب من البيانات الحالية، بدون تخزين أو إزعاج).
 class AppNotification {
   const AppNotification({
     required this.kind,
@@ -34,7 +33,17 @@ class AppNotification {
   final HomeSection? section;
 }
 
-/// كل المدخلات التي تبنى منها التنبيهات.
+/// معرّف ثابت للتنبيه من نوعه وقيمه (لتتبع المقروء/غير المقروء).
+String notificationId(AppNotification n) {
+  final keys = n.args.keys.toList()..sort();
+  final args = keys.map((k) => '$k=${n.args[k]}').join('&');
+  return '${n.kind.name}|${n.severity.name}|$args';
+}
+
+/// عدد التنبيهات غير المقروءة (كل الأنواع) لحساب شارة الأيقونة.
+int unreadNotificationCount(List<AppNotification> items, Set<String> seenIds) =>
+    items.where((n) => !seenIds.contains(notificationId(n))).length;
+
 class NotificationInputs {
   const NotificationInputs({
     required this.now,
@@ -59,21 +68,17 @@ class NotificationInputs {
   final int activeOrders;
 }
 
-/// هل مرت مدة كافية منذ آخر نسخة احتياطية؟
 bool backupIsOverdue(DateTime? lastBackupAt, DateTime now, {int intervalDays = 7}) {
   if (lastBackupAt == null) return true;
   return now.difference(lastBackupAt).inDays >= intervalDays;
 }
 
-/// يبني قائمة التنبيهات مرتبة بالأهمية (خطر ثم تحذير ثم معلومة).
 List<AppNotification> buildNotifications(NotificationInputs input) {
   final items = <AppNotification>[];
   final now = input.now;
 
   if (backupIsOverdue(input.lastBackupAt, now, intervalDays: input.backupIntervalDays)) {
-    final days = input.lastBackupAt == null
-        ? 0
-        : now.difference(input.lastBackupAt!).inDays;
+    final days = input.lastBackupAt == null ? 0 : now.difference(input.lastBackupAt!).inDays;
     items.add(
       AppNotification(
         kind: NotificationKind.backupOverdue,
@@ -112,7 +117,10 @@ List<AppNotification> buildNotifications(NotificationInputs input) {
           bodyKey: status.health == SubscriptionHealth.grace
               ? 'notif_subscription_grace'
               : 'notif_subscription_expiring',
-          args: <String, Object>{'plan': sub.planName, 'days': -status.daysLeft!},
+          args: <String, Object>{
+            'plan': sub.planName,
+            'days': status.daysLeft!.abs(),
+          },
           section: HomeSection.subscription,
         ),
       );
@@ -196,6 +204,6 @@ int _rank(NotificationSeverity severity) {
   }
 }
 
-/// عدد التنبيهات التي تستحق شارة على الأيقونة (تحذير وخطر فقط).
+/// عدد التنبيهات المهمة (تحذير وخطر فقط).
 int urgentNotificationCount(List<AppNotification> items) =>
     items.where((n) => n.severity != NotificationSeverity.info).length;

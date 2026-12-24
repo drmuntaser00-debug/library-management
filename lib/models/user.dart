@@ -1,19 +1,26 @@
 import '../utils/type_parsers.dart';
 
+/// الأدوار الوظيفية: عامة (مسؤول/مدير/موظف) + أدوار حسب النشاط
+/// (مطبخ، كاشير، ويتر، صيدلي، أمين مخزن، استقبال، مدرب، محاسب).
 enum UserRole {
   superAdmin,
   admin,
-  employee;
+  employee,
+  cashier,
+  kitchen,
+  waiter,
+  pharmacist,
+  stockkeeper,
+  receptionist,
+  coach,
+  accountant;
 
   static UserRole fromString(String? value) {
-    switch (value) {
-      case 'superAdmin':
-        return UserRole.superAdmin;
-      case 'admin':
-        return UserRole.admin;
-      default:
-        return UserRole.employee;
+    for (final role in UserRole.values) {
+      if (role.name == value) return role;
     }
+    if (value == 'manager') return UserRole.admin;
+    return UserRole.employee;
   }
 
   String get value => name;
@@ -26,6 +33,22 @@ enum UserRole {
         return 'مدير';
       case UserRole.employee:
         return 'موظف';
+      case UserRole.cashier:
+        return 'كاشير';
+      case UserRole.kitchen:
+        return 'مطبخ';
+      case UserRole.waiter:
+        return 'ويتر';
+      case UserRole.pharmacist:
+        return 'صيدلي';
+      case UserRole.stockkeeper:
+        return 'أمين مخزن';
+      case UserRole.receptionist:
+        return 'استقبال';
+      case UserRole.coach:
+        return 'مدرب';
+      case UserRole.accountant:
+        return 'محاسب';
     }
   }
 }

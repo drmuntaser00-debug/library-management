@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../../models/purchase.dart';
+import '../../state/app_events.dart';
 import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
@@ -70,7 +71,7 @@ class PurchaseRepository {
         productId: item.productId,
         type: 'purchase',
         quantity: item.quantity,
-        cost: item.unitCost,
+        cost: item.total,
         notes: 'مشتريات $number',
         branchId: branchId,
       );
@@ -88,6 +89,7 @@ class PurchaseRepository {
       if (rows.isNotEmpty) supplierName = rows.first['name'] as String?;
     }
 
+    AppEvents.instance.notifyDataChanged('purchases');
     return PurchaseOrder(
       id: purchaseId,
       supplierId: supplierId,

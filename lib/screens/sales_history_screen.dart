@@ -5,10 +5,13 @@ import 'package:provider/provider.dart';
 import '../data/repositories/sales_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../l10n/app_strings.dart';
+import '../l10n/erp_strings.dart';
 import '../models/models.dart';
 import '../services/analytics/fuzzy_search.dart';
 import '../services/export/pdf_receipt.dart';
+import '../services/export/receipt_share_service.dart';
 import '../state/branch_state.dart';
+import '../state/live_refresh.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../utils/formatters.dart';
@@ -20,7 +23,7 @@ import '../widgets/loading_state.dart';
 import '../widgets/qr_view.dart';
 import '../widgets/status_badge.dart';
 
-/// سجل المبيعات مع عرض الإيصال.
+/// سجل المبيعات مع عرض الإيصال ومشاركته PDF.
 class SalesHistoryScreen extends StatefulWidget {
   const SalesHistoryScreen({super.key});
 
@@ -28,7 +31,8 @@ class SalesHistoryScreen extends StatefulWidget {
   State<SalesHistoryScreen> createState() => _SalesHistoryScreenState();
 }
 
-class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
+class _SalesHistoryScreenState extends State<SalesHistoryScreen>
+    with LiveRefresh<SalesHistoryScreen> {
   final TextEditingController _searchController = TextEditingController();
   bool _loading = true;
   String _query = '';
@@ -37,18 +41,23 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
   @override
   void initState() {
     super.initState();
+    startLiveRefresh();
     _load();
   }
 
   @override
   void dispose() {
+    stopLiveRefresh();
     _searchController.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
+  @override
+  void onLiveDataChanged() => _load(silent: true);
+
+  Future<void> _load({bool silent = false}) async {
     if (!mounted) return;
-    setState(() => _loading = true);
+    if (!silent) setState(() => _loading = true);
     try {
       final branchId = context.read<BranchState>().currentBranchId;
       final sales = await context.read<SalesRepository>().listSales(branchId: branchId, limit: 200);
@@ -75,17 +84,32 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
   Future<void> _printReceiptPdf(AppStrings strings, Sale sale, List<SaleItem> items) async {
     try {
       final storeName = await context.read<SettingsRepository>().getString('app_name', fallback: strings.t('app_name'));
-      final bytes = await buildReceiptPdf(
-        strings: strings,
-        storeName: storeName,
-        sale: sale,
-        items: items,
-      );
+      final bytes = await buildReceiptPdf(strings: strings, storeName: storeName, sale: sale, items: items);
       await Printing.layoutPdf(onLayout: (format) async => bytes);
       if (!mounted) return;
       showAppSnackBar(context, strings.t('pdf_print_done'), type: AppSnackType.success);
     } catch (_) {
       if (mounted) showAppSnackBar(context, strings.t('printer_system_failed'), type: AppSnackType.warning);
+    }
+  }
+
+  Future<void> _shareReceiptPdf(AppStrings strings, Sale sale, List<SaleItem> items) async {
+    try {
+      final storeName = await context.read<SettingsRepository>().getString('app_name', fallback: strings.t('app_name'));
+      final bytes = await buildReceiptPdf(strings: strings, storeName: storeName, sale: sale, items: items);
+      final ok = await const ReceiptShareService().sharePdf(
+        bytes: bytes,
+        fileName: 'receipt_${sale.invoiceNumber}.pdf',
+        subject: '${strings.t('receipt')} ${sale.invoiceNumber}',
+      );
+      if (!mounted) return;
+      showAppSnackBar(
+        context,
+        erpText(strings, ok ? 'share_done' : 'share_failed'),
+        type: ok ? AppSnackType.success : AppSnackType.warning,
+      );
+    } catch (_) {
+      if (mounted) showAppSnackBar(context, erpText(strings, 'share_failed'), type: AppSnackType.warning);
     }
   }
 
@@ -140,6 +164,11 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
         ),
         actions: <Widget>[
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(strings.t('close'))),
+          TextButton.icon(
+            icon: const Icon(Icons.share_outlined),
+            label: Text(erpText(strings, 'share_receipt_pdf')),
+            onPressed: () => _shareReceiptPdf(strings, sale, items),
+          ),
           ElevatedButton.icon(
             icon: const Icon(Icons.picture_as_pdf_outlined),
             label: Text(strings.t('print_pdf')),
@@ -184,8 +213,7 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: <Widget>[
-                                    Text(sale.invoiceNumber,
-                                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                                    Text(sale.invoiceNumber, style: const TextStyle(fontWeight: FontWeight.w700)),
                                     Text(
                                       <String>[
                                         if ((sale.customerName ?? '').isNotEmpty) sale.customerName!,
@@ -199,13 +227,9 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: <Widget>[
-                                  Text(Formatters.money(sale.totalAmount),
-                                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                                  Text(Formatters.money(sale.totalAmount), style: const TextStyle(fontWeight: FontWeight.w700)),
                                   if (sale.remainingAmount > 0)
-                                    StatusBadge(
-                                      label: Formatters.money(sale.remainingAmount),
-                                      color: colors.danger,
-                                    ),
+                                    StatusBadge(label: Formatters.money(sale.remainingAmount), color: colors.danger),
                                 ],
                               ),
                             ],

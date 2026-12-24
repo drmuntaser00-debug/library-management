@@ -1,6 +1,7 @@
 import '../../models/models.dart';
 import 'due_subscribers.dart';
 import 'monthly_series.dart';
+import 'peak_hours.dart';
 import 'stock_alerts.dart';
 import 'top_products.dart';
 import 'trend.dart';
@@ -14,6 +15,7 @@ enum InsightType {
   debtsHigh,
   expiringSoon,
   topProduct,
+  peakHour,
 }
 
 class Insight {
@@ -23,7 +25,6 @@ class Insight {
   final String text;
 }
 
-/// يولّد رؤى رقمية من بيانات التطبيق (بدون نصوص جاهزة — الترجمة في الواجهة).
 List<Insight> buildInsights({
   required List<Sale> sales,
   required List<Product> products,
@@ -58,13 +59,7 @@ List<Insight> buildInsights({
   }
 
   if (totalDebts > 0 && debtorsCount > 0) {
-    insights.add(
-      Insight(
-        type: InsightType.debtsHigh,
-        number: totalDebts,
-        text: '$debtorsCount',
-      ),
-    );
+    insights.add(Insight(type: InsightType.debtsHigh, number: totalDebts, text: '$debtorsCount'));
   }
 
   final due = subscribersDueSoon(
@@ -74,22 +69,21 @@ List<Insight> buildInsights({
     includeOverdue: false,
   );
   if (due.isNotEmpty) {
-    insights.add(
-      Insight(
-        type: InsightType.expiringSoon,
-        number: due.length.toDouble(),
-        text: '$expiringWithinDays',
-      ),
-    );
+    insights.add(Insight(type: InsightType.expiringSoon, number: due.length.toDouble(), text: '$expiringWithinDays'));
   }
 
   if (saleItems.isNotEmpty) {
     final top = topProductsByQuantity(saleItems, limit: 1);
     if (top.isNotEmpty) {
-      insights.add(
-        Insight(type: InsightType.topProduct, text: top.first.name),
-      );
+      insights.add(Insight(type: InsightType.topProduct, text: top.first.name));
     }
+  }
+
+  final peak = peakSalesHour(sales);
+  if (peak != null) {
+    insights.add(
+      Insight(type: InsightType.peakHour, number: peak.hour.toDouble(), text: '${peak.orders}'),
+    );
   }
 
   return insights;

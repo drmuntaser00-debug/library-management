@@ -301,7 +301,7 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
           ),
         ),
         const SizedBox(height: AppSpacing.xl),
-        SectionHeader(title: strings.t('printer_title'), icon: Icons.print_outlined),
+        SectionHeader(title: strings.t('print'), icon: Icons.print_outlined),
         const SizedBox(height: AppSpacing.sm),
         AppCard(
           child: Column(

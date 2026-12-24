@@ -3,11 +3,11 @@ import '../../data/repositories/product_batch_repository.dart';
 import '../../data/repositories/product_repository.dart';
 import '../../data/repositories/subscriber_repository.dart';
 import '../../data/repositories/tenant_subscription_repository.dart';
+import '../analytics/due_subscribers.dart';
 import '../analytics/stock_alerts.dart';
 import '../backup/backup_service.dart';
 import 'notification_center.dart';
 
-/// يجمع بيانات التنبيهات من المستودعات ثم يبني القائمة عبر [buildNotifications].
 class NotificationLoader {
   NotificationLoader({
     required this.backupService,
@@ -41,7 +41,7 @@ class NotificationLoader {
     var expiringSubscribers = 0;
     for (final s in subscribers) {
       if (s.status != 'active' || s.endDate == null) continue;
-      final days = s.endDate!.difference(at).inDays;
+      final days = daysUntil(s.endDate, now: at);
       if (days >= 0 && days <= 7) expiringSubscribers++;
     }
     var expiringBatches = 0;

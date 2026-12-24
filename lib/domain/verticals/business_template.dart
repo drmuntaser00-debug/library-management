@@ -21,19 +21,14 @@ class BusinessTemplate {
   final String id;
   final String labelAr;
   final String labelEn;
+  final String labelEn2 = '';
   final String descriptionAr;
   final String descriptionEn;
   final IconData icon;
-
-  /// مفاتيح نصوص (من AppStrings) مع ترجمتها الخاصة بهذا النشاط.
   final Map<String, String> termOverrides;
   final List<String> sampleCategories;
   final String defaultUnit;
-
-  /// هل يتتبع تاريخ الصلاحية/التشغيلة (مثل الصيدليات)؟
   final bool tracksExpiry;
-
-  /// هل يدير طاولات وطلبات مطعم؟
   final bool tracksTables;
 
   String label(String languageCode) => languageCode == 'en' ? labelEn : labelAr;
@@ -149,12 +144,37 @@ class BusinessTemplate {
     defaultUnit: 'قطعة',
   );
 
+  static const BusinessTemplate gym = BusinessTemplate(
+    id: 'gym',
+    labelAr: 'جيم / صالة رياضية',
+    labelEn: 'Gym / Fitness',
+    descriptionAr: 'أعضاء واشتراكات شهرية وسنوية، مدربين، مبيعات ومستلزمات.',
+    descriptionEn: 'Members and memberships, coaches, sales and supplies.',
+    icon: Icons.fitness_center_outlined,
+    termOverrides: <String, String>{
+      'nav_clients': 'الأعضاء',
+      'nav_pos': 'بيع اشتراك / صنف',
+      'nav_products': 'الخدمات والمستلزمات',
+      'nav_debts': 'حسابات الأعضاء',
+      'kpi_products': 'عدد الخدمات والأصناف',
+      'kpi_subscribers': 'الأعضاء',
+      'add_product': 'إضافة خدمة / صنف',
+      'product_name': 'اسم الخدمة / الصنف',
+      'pos_cart': 'السلة',
+      'pos_receipt_title': 'فاتورة الاشتراك / البيع',
+      'recent_sales_title': 'أحدث المبيعات والاشتراكات',
+    },
+    sampleCategories: <String>['اشتراكات شهرية', 'اشتراكات سنوية', 'تدريب شخصي', 'مكملات'],
+    defaultUnit: 'اشتراك',
+  );
+
   static const List<BusinessTemplate> all = <BusinessTemplate>[
     library,
     pharmacy,
     supermarket,
     restaurant,
     retail,
+    gym,
   ];
 
   static BusinessTemplate byId(String? id) {
@@ -165,7 +185,7 @@ class BusinessTemplate {
   }
 }
 
-/// أقسام متاحة لكل نشاط (مع إتاحة الطاولات وكل شيء للمكتبة كافتراضي).
+/// أقسام متاحة لكل نشاط.
 Map<AppModule, bool> modulesForTemplate(BusinessTemplate template) {
   const allOn = <AppModule, bool>{
     AppModule.dashboard: true,
@@ -193,12 +213,22 @@ Map<AppModule, bool> modulesForTemplate(BusinessTemplate template) {
   };
   final map = Map<AppModule, bool>.from(allOn);
   if (template.id == BusinessTemplate.restaurant.id) {
-    map[AppModule.plans] = false; // المطاعم عادة بلا اشتراكات
+    map[AppModule.plans] = false;
     map[AppModule.tables] = true;
-    map[AppModule.kitchen] = true; // شاشة المطبخ للمطاعم
+    map[AppModule.kitchen] = true;
   }
   if (template.id == BusinessTemplate.supermarket.id) {
     map[AppModule.plans] = false;
+  }
+  if (template.id == BusinessTemplate.gym.id) {
+    map[AppModule.tables] = false;
+    map[AppModule.kitchen] = false;
+    map[AppModule.purchases] = false;
+    map[AppModule.plans] = true;
+  }
+  if (template.id == BusinessTemplate.pharmacy.id) {
+    map[AppModule.kitchen] = false;
+    map[AppModule.tables] = false;
   }
   return map;
 }

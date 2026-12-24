@@ -1,6 +1,7 @@
 import '../../models/models.dart';
+import '../analytics/money_math.dart';
 
-/// ربح منتج أو تصنيف: الإيراد ناقص تكلفة الشراء للكميات المبيعة.
+/// ربح منتج أو تصنيف: الإيراد الصافي (بعد توزيع الخصم) ناقص تكلفة الشراء.
 class ProfitLine {
   const ProfitLine({
     required this.key,
@@ -20,7 +21,6 @@ class ProfitLine {
   double get margin => revenue > 0 ? (profit / revenue) * 100 : 0.0;
 }
 
-/// تقرير الربحية على مستوى المنتج والتصنيف.
 class ProfitReport {
   const ProfitReport({
     required this.byProduct,
@@ -39,13 +39,22 @@ class ProfitReport {
 }
 
 /// حساب الربح لكل منتج وتصنيف من بنود الفواتير مع تكلفة الشراء من المنتجات.
+/// عند تمرير [sales] يُوزَّع خصم كل فاتورة على بنودها تناسبياً وتُستبعد
+/// الفواتير غير المكتملة والملغاة (الضريبة ليست إيراداً ولا تُدرج في الإيراد).
 ProfitReport buildProfitReport({
   required List<SaleItem> items,
   required List<Product> products,
+  List<Sale>? sales,
 }) {
   final productById = <int, Product>{};
   for (final product in products) {
     if (product.id != null) productById[product.id!] = product;
+  }
+  final saleById = <int, Sale>{};
+  if (sales != null) {
+    for (final sale in sales) {
+      if (sale.id != null) saleById[sale.id!] = sale;
+    }
   }
 
   final byProductMap = <String, _Acc>{};
@@ -54,20 +63,34 @@ ProfitReport buildProfitReport({
   var totalCost = 0.0;
 
   for (final item in items) {
+    Sale? sale;
+    if (sales != null) {
+      sale = saleById[item.saleId];
+      if (sale != null && (sale.deletedAt != null || sale.status != 'completed')) {
+        continue;
+      }
+    }
     final product = item.productId == null ? null : productById[item.productId];
     final unitCost = product?.buyPrice ?? 0.0;
-    final cost = unitCost * item.quantity;
+    final cost = round2(unitCost * item.quantity);
+    var netRevenue = item.total;
+    if (sale != null && sale.subtotal > 0 && sale.discount > 0) {
+      final share = sale.discount * (item.total / sale.subtotal);
+      netRevenue = round2(item.total - share);
+      if (netRevenue < 0) netRevenue = 0;
+    }
     final key = item.productId?.toString() ?? item.productName;
     final name = product?.name ?? item.productName;
-    final categoryName = (product?.category ?? '').trim().isEmpty ? '-' : product!.category!.trim();
+    final categoryName =
+        (product?.category ?? '').trim().isEmpty ? '-' : product!.category!.trim();
 
     final productAcc = byProductMap.putIfAbsent(key, () => _Acc(name));
-    productAcc.add(item.quantity, item.total, cost);
+    productAcc.add(item.quantity, netRevenue, cost);
 
     final categoryAcc = byCategoryMap.putIfAbsent(categoryName, () => _Acc(categoryName));
-    categoryAcc.add(item.quantity, item.total, cost);
+    categoryAcc.add(item.quantity, netRevenue, cost);
 
-    totalRevenue += item.total;
+    totalRevenue += netRevenue;
     totalCost += cost;
   }
 
@@ -78,8 +101,8 @@ ProfitReport buildProfitReport({
           key: entry.key,
           name: entry.value.name,
           quantity: entry.value.quantity,
-          revenue: entry.value.revenue,
-          cost: entry.value.cost,
+          revenue: round2(entry.value.revenue),
+          cost: round2(entry.value.cost),
         ),
     ];
     lines.sort((a, b) => b.profit.compareTo(a.profit));
@@ -89,8 +112,8 @@ ProfitReport buildProfitReport({
   return ProfitReport(
     byProduct: toLines(byProductMap),
     byCategory: toLines(byCategoryMap),
-    totalRevenue: totalRevenue,
-    totalCost: totalCost,
+    totalRevenue: round2(totalRevenue),
+    totalCost: round2(totalCost),
   );
 }
 

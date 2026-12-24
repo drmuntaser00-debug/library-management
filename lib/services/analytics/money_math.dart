@@ -1,5 +1,7 @@
 /// حسابات نقدية آمنة.
-double round2(double value) => (value * 100).roundToDouble() / 100;
+double round2(num value) => value.toDouble() * 100 == 0
+    ? 0
+    : (value.toDouble() * 100).roundToDouble() / 100;
 
 /// قسمة آمنة تعيد 0 بدل القسمة على صفر.
 double safeDivide(double numerator, double denominator) {

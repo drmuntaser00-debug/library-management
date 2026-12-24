@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../domain/verticals/app_module.dart';
-import '../domain/verticals/business_template.dart';
+import '../domain/verticals/role_templates.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/saas_strings.dart';
 import '../models/user.dart';
@@ -24,6 +23,7 @@ import 'data_overview_screen.dart';
 import 'debts_screen.dart';
 import 'employee_dashboard.dart';
 import 'employees_screen.dart';
+import 'erp_settings_screen.dart';
 import 'financial_reports_screen.dart';
 import 'global_search_screen.dart';
 import 'inventory_screen.dart';
@@ -51,31 +51,6 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   HomeSection _current = HomeSection.dashboard;
-
-  static const Map<HomeSection, AppModule> _moduleOf = <HomeSection, AppModule>{
-    HomeSection.dashboard: AppModule.dashboard,
-    HomeSection.clients: AppModule.clients,
-    HomeSection.pos: AppModule.pos,
-    HomeSection.products: AppModule.products,
-    HomeSection.debts: AppModule.debts,
-    HomeSection.employees: AppModule.employees,
-    HomeSection.reports: AppModule.reports,
-    HomeSection.plans: AppModule.plans,
-    HomeSection.users: AppModule.users,
-    HomeSection.branches: AppModule.branches,
-    HomeSection.inventory: AppModule.inventory,
-    HomeSection.sales: AppModule.sales,
-    HomeSection.tables: AppModule.tables,
-    HomeSection.tools: AppModule.tools,
-    HomeSection.settings: AppModule.settings,
-    HomeSection.data: AppModule.data,
-    HomeSection.kitchen: AppModule.kitchen,
-    HomeSection.purchases: AppModule.purchases,
-    HomeSection.loyalty: AppModule.loyalty,
-    HomeSection.audit: AppModule.audit,
-    HomeSection.subscription: AppModule.subscription,
-    HomeSection.backup: AppModule.backup,
-  };
 
   static const Map<HomeSection, String> _titleKey = <HomeSection, String>{
     HomeSection.dashboard: 'nav_dashboard',
@@ -127,7 +102,6 @@ class _HomeShellState extends State<HomeShell> {
     HomeSection.backup: Icons.backup_outlined,
   };
 
-  /// أقسام نصوصها في ملف نصوص المزايا الإضافية (saas_strings).
   static const Set<HomeSection> _saasSections = <HomeSection>{
     HomeSection.kitchen,
     HomeSection.purchases,
@@ -137,25 +111,10 @@ class _HomeShellState extends State<HomeShell> {
     HomeSection.backup,
   };
 
-  /// عنوان القسم حسب اللغة ونوع النشاط.
   String _sectionLabel(AppSettingsState settings, AppStrings strings, HomeSection section) {
     final key = _titleKey[section] ?? 'app_name';
     if (_saasSections.contains(section)) return saasText(strings, key);
     return settings.term(strings, key);
-  }
-
-  List<HomeSection> _sectionsFor(User user) {
-    final template = context.read<AppSettingsState>().business;
-    final modules = modulesForTemplate(template);
-    final list = <HomeSection>[];
-    for (final section in HomeSection.values) {
-      final module = _moduleOf[section];
-      if (module == null || modules[module] != true) continue;
-      // الصلاحيات تحدد ما يظهر لكل دور (الموظف / المدير / المسئول العام).
-      if (!can(user, permissionForSection(section))) continue;
-      list.add(section);
-    }
-    return list;
   }
 
   Widget _buildSection(HomeSection section) {
@@ -164,12 +123,8 @@ class _HomeShellState extends State<HomeShell> {
         final user = context.watch<AuthState>().currentUser;
         final isSuper = user?.role == UserRole.superAdmin;
         final isAdmin = user?.role == UserRole.admin || isSuper;
-        if (isSuper) {
-          return SuperAdminDashboard(onOpen: _open);
-        }
-        if (isAdmin) {
-          return AdminDashboard(onOpen: _open);
-        }
+        if (isSuper) return SuperAdminDashboard(onOpen: _open);
+        if (isAdmin) return AdminDashboard(onOpen: _open);
         return EmployeeDashboard(onOpen: _open);
       case HomeSection.clients:
         return const ClientsScreen();
@@ -222,6 +177,12 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  Future<void> _openExtras() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const ErpSettingsScreen()),
+    );
+  }
+
   void _open(HomeSection section) {
     if (!mounted) return;
     setState(() => _current = section);
@@ -267,38 +228,56 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  List<Widget> _actions(BuildContext context) => <Widget>[
+        IconButton(
+          tooltip: context.s.t('search'),
+          icon: const Icon(Icons.search),
+          onPressed: _openSearch,
+        ),
+        IconButton(
+          tooltip: 'إضافات التشغيل',
+          icon: const Icon(Icons.tune),
+          onPressed: _openExtras,
+        ),
+        const NotificationsButton(),
+        _branchSelector(context),
+        IconButton(
+          tooltip: context.s.t('logout'),
+          icon: const Icon(Icons.logout),
+          onPressed: _logout,
+        ),
+      ];
+
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthState>().currentUser;
     if (user == null) return const LoginScreen();
     final strings = context.s;
     final settings = context.watch<AppSettingsState>();
-    final sections = _sectionsFor(user);
-    final active = sections.contains(_current) ? _current : sections.first;
+    final sections = visibleSectionsFor(user, settings.business);
+    if (sections.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(strings.t('app_name')),
+          actions: <Widget>[
+            IconButton(tooltip: strings.t('logout'), icon: const Icon(Icons.logout), onPressed: _logout),
+          ],
+        ),
+        body: Center(child: Text(saasText(strings, 'forbidden'))),
+      );
+    }
+    final active = sections.contains(_current)
+        ? _current
+        : (landingSectionFor(user, sections) ?? sections.first);
     final title = _sectionLabel(settings, strings, active);
     final wide = MediaQuery.of(context).size.width >= AppSpacing.wideBreakpoint;
     final body = _buildSection(active);
+    final roleText = roleLabel(user.role, settings.languageCode);
 
     if (wide) {
       final extended = MediaQuery.of(context).size.width >= AppSpacing.railExtendedBreakpoint;
       return Scaffold(
-        appBar: AppBar(
-          title: Text(title),
-          actions: <Widget>[
-            IconButton(
-              tooltip: strings.t('search'),
-              icon: const Icon(Icons.search),
-              onPressed: _openSearch,
-            ),
-            const NotificationsButton(),
-            _branchSelector(context),
-            IconButton(
-              tooltip: strings.t('logout'),
-              icon: const Icon(Icons.logout),
-              onPressed: _logout,
-            ),
-          ],
-        ),
+        appBar: AppBar(title: Text(title), actions: _actions(context)),
         body: Column(
           children: <Widget>[
             const BackupReminderBanner(),
@@ -306,19 +285,19 @@ class _HomeShellState extends State<HomeShell> {
               child: Row(
                 children: <Widget>[
                   NavigationRail(
-              extended: extended,
-              selectedIndex: sections.indexOf(active),
-              onDestinationSelected: (index) => _open(sections[index]),
-              labelType: extended ? NavigationRailLabelType.none : NavigationRailLabelType.all,
-              destinations: <NavigationRailDestination>[
-                for (final section in sections)
-                  NavigationRailDestination(
-                    icon: Icon(_iconOf[section]),
-                    selectedIcon: Icon(_iconOf[section]),
-                    label: Text(_sectionLabel(settings, strings, section)),
+                    extended: extended,
+                    selectedIndex: sections.indexOf(active),
+                    onDestinationSelected: (index) => _open(sections[index]),
+                    labelType: extended ? NavigationRailLabelType.none : NavigationRailLabelType.all,
+                    destinations: <NavigationRailDestination>[
+                      for (final section in sections)
+                        NavigationRailDestination(
+                          icon: Icon(_iconOf[section]),
+                          selectedIcon: Icon(_iconOf[section]),
+                          label: Text(_sectionLabel(settings, strings, section)),
+                        ),
+                    ],
                   ),
-              ],
-            ),
                   const VerticalDivider(width: 1),
                   Expanded(
                     child: KeyedSubtree(
@@ -335,23 +314,7 @@ class _HomeShellState extends State<HomeShell> {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-        actions: <Widget>[
-          IconButton(
-            tooltip: strings.t('search'),
-            icon: const Icon(Icons.search),
-            onPressed: _openSearch,
-          ),
-          const NotificationsButton(),
-          _branchSelector(context),
-          IconButton(
-            tooltip: strings.t('logout'),
-            icon: const Icon(Icons.logout),
-            onPressed: _logout,
-          ),
-        ],
-      ),
+      appBar: AppBar(title: Text(title), actions: _actions(context)),
       drawer: Drawer(
         child: SafeArea(
           child: Column(
@@ -364,7 +327,7 @@ class _HomeShellState extends State<HomeShell> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(user.displayName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                    Text(strings.t('role_${_roleKey(user.role)}'), style: Theme.of(context).textTheme.bodySmall),
+                    Text(roleText, style: Theme.of(context).textTheme.bodySmall),
                   ],
                 ),
               ),
@@ -385,6 +348,14 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ),
               const Divider(),
+              ListTile(
+                leading: const Icon(Icons.tune),
+                title: const Text('إضافات التشغيل'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _openExtras();
+                },
+              ),
               ListTile(
                 leading: const Icon(Icons.logout),
                 title: Text(strings.t('logout')),
@@ -409,16 +380,5 @@ class _HomeShellState extends State<HomeShell> {
         ],
       ),
     );
-  }
-
-  String _roleKey(UserRole role) {
-    switch (role) {
-      case UserRole.superAdmin:
-        return 'super_admin';
-      case UserRole.admin:
-        return 'admin';
-      case UserRole.employee:
-        return 'employee';
-    }
   }
 }

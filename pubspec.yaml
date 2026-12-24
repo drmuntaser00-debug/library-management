@@ -1,7 +1,7 @@
 name: library_management
 description: "نظام إدارة المكتبة - إدارة شاملة للمشتركين والمبيعات والمنتجات (يعمل محلياً بقاعدة بيانات SQLite)"
 publish_to: 'none'
-version: 2.2.0+4
+version: 2.3.0+5
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -12,42 +12,42 @@ dependencies:
   flutter_localizations:
     sdk: flutter
 
-  # UI COMPONENTS
   cupertino_icons: ^1.0.6
   qr_flutter: ^4.1.0
 
-  # State management
   provider: ^6.1.1
 
-  # Local database (offline-first single source of truth)
   sqflite: ^2.4.1
   sqflite_common_ffi: ^2.3.4+4
   path: ^1.9.0
   path_provider: ^2.1.1
 
-  # Security (password hashing)
   crypto: ^3.0.3
 
-  # Date/number formatting
   intl: ^0.20.0
 
-  # Local storage for session/preferences
   shared_preferences: ^2.2.2
 
-  # PDF generation (reports + receipts). Cairo fonts load from assets/fonts via fonts:.
   pdf: ^3.11.1
-
-  # System print dialog / PDF printing (USB, desktop, OS-configured printers)
   printing: ^5.13.4
-
-  # Excel file handling
   excel: ^4.0.6
-
-  # Charts
   fl_chart: ^1.1.1
-
-  # فتح روابط الاتصال (هاتف/واتساب) من بطاقات العملاء
   url_launcher: ^6.3.0
+
+  # مشاركة الإيصالات والتقارير PDF عبر تطبيقات الجهاز
+  share_plus: ^10.1.4
+
+  # إشعارات النظام المحلية لطلبات الشبكة المحلية ونقص المخزون
+  flutter_local_notifications: ^17.2.4
+
+  # مسح الباركود بالكاميرا في الكاشير (أندرويد/آيفون)
+  mobile_scanner: ^5.2.3
+
+  # نطق أرقام الطلبات على السماعة
+  flutter_tts: ^4.2.0
+
+  # حضور الموظفين بالبصمة/الوجه عبر نظام الجهاز
+  local_auth: ^2.3.0
 
 dev_dependencies:
   flutter_test:
@@ -57,12 +57,10 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
-  # Assets
   assets:
     - assets/images/
     - assets/icons/
 
-  # Fonts
   fonts:
     - family: Cairo
       fonts:

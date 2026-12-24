@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
 import 'data/database/app_database.dart';
+import 'data/repositories/attendance_repository.dart';
 import 'data/repositories/audit_log_repository.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/branch_repository.dart';
@@ -21,8 +22,10 @@ import 'data/repositories/subscription_plan_repository.dart';
 import 'data/repositories/supplier_repository.dart';
 import 'data/repositories/tenant_subscription_repository.dart';
 import 'services/backup/backup_service.dart';
+import 'services/customer_display/customer_display_server.dart';
 import 'services/export/export_file_service.dart';
 import 'services/lan/lan_order_server.dart';
+import 'services/notifications/local_notification_service.dart';
 import 'services/printing/printer_service.dart';
 import 'services/sync/outbox_sync_service.dart';
 import 'services/sync/sync_service.dart';
@@ -34,8 +37,10 @@ import 'state/lan_server_state.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await LocalNotificationService.instance.init();
+  } catch (_) {}
 
-  // المصدر الوحيد للحقيقة: قاعدة بيانات SQLite محلية.
   final database = await AppDatabase.open();
   final authRepository = AuthRepository(database);
   final settingsRepository = SettingsRepository(database);
@@ -53,12 +58,11 @@ Future<void> main() async {
   final loyaltyRepository = LoyaltyRepository(database);
   final tenantSubscriptionRepository = TenantSubscriptionRepository(database);
   final auditLogRepository = AuditLogRepository(database);
+  final attendanceRepository = AttendanceRepository(database);
 
-  // خدمة المزامنة: متوقفة افتراضياً ولا تلمس الشبكة إلا بعد تفعيلها من الإعدادات.
   final syncService = OutboxSyncService(database, settingsRepository);
   await syncService.init();
 
-  // سيرفر الشبكة المحلية للمنيو والطلبات: متوقف افتراضياً.
   final lanServer = LanOrderServer(
     productRepository: productRepository,
     tableRepository: restaurantTableRepository,
@@ -83,31 +87,25 @@ Future<void> main() async {
         Provider<RestaurantTableRepository>.value(value: restaurantTableRepository),
         Provider<SalesRepository>.value(value: salesRepository),
         Provider<EmployeeRepository>.value(value: employeeRepository),
-        Provider<SubscriptionPlanRepository>.value(
-          value: subscriptionPlanRepository,
-        ),
+        Provider<SubscriptionPlanRepository>.value(value: subscriptionPlanRepository),
         Provider<BranchRepository>.value(value: branchRepository),
         Provider<OrderRepository>.value(value: orderRepository),
         Provider<SupplierRepository>.value(value: supplierRepository),
         Provider<PurchaseRepository>.value(value: purchaseRepository),
         Provider<LoyaltyRepository>.value(value: loyaltyRepository),
-        Provider<TenantSubscriptionRepository>.value(
-          value: tenantSubscriptionRepository,
-        ),
+        Provider<TenantSubscriptionRepository>.value(value: tenantSubscriptionRepository),
         Provider<AuditLogRepository>.value(value: auditLogRepository),
+        Provider<AttendanceRepository>.value(value: attendanceRepository),
+        Provider<CustomerDisplayServer>.value(value: CustomerDisplayServer.instance),
         Provider<BackupService>.value(value: BackupService(database)),
         Provider<ExportFileService>.value(value: ExportFileService()),
-        Provider<PrinterService>.value(
-          value: PrinterService(settingsRepository),
-        ),
+        Provider<PrinterService>.value(value: PrinterService(settingsRepository)),
         ChangeNotifierProvider<OutboxSyncService>.value(value: syncService),
         Provider<SyncService>.value(value: syncService),
         Provider<LanOrderServer>.value(value: lanServer),
         ChangeNotifierProvider<LanServerState>.value(value: lanState),
         ChangeNotifierProvider<AppSettingsState>.value(value: appSettings),
-        ChangeNotifierProvider<AuthState>(
-          create: (_) => AuthState(authRepository),
-        ),
+        ChangeNotifierProvider<AuthState>(create: (_) => AuthState(authRepository)),
         ChangeNotifierProvider<BranchState>(
           create: (_) => BranchState(branchRepository, settingsRepository)..load(),
         ),

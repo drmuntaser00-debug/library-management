@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:sqflite/sqflite.dart';
 
 import '../../models/models.dart';
+import '../../services/analytics/sale_math.dart';
+import '../../state/app_events.dart';
 import '../../utils/formatters.dart';
 import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
@@ -43,7 +45,7 @@ class SalesRepository {
     final nowDate = saleDate ?? DateTime.now();
     final now = nowDate.toIso8601String();
 
-    return _db.transaction<Sale>((txn) async {
+    final sale = await _db.transaction<Sale>((txn) async {
       Subscriber? subscriber;
       if (subscriberId != null) {
         final rows = await txn.query(
@@ -56,7 +58,6 @@ class SalesRepository {
         subscriber = Subscriber.fromMap(rows.first);
       }
 
-      // تجميع الكمية المطلوبة لكل منتج (نفس المنتج قد يتكرر في أكثر من بند).
       final requiredByProduct = <int, double>{};
       for (final item in items) {
         requiredByProduct[item.productId] =
@@ -88,13 +89,19 @@ class SalesRepository {
         availableByProduct[productId] = available;
       }
 
-      final subtotal = items.fold<double>(0, (sum, item) => sum + item.total);
-      final safeDiscount = discount <= 0 ? 0.0 : math.min(discount, subtotal);
-      final taxable = subtotal - safeDiscount;
-      final taxAmount = includeTax ? taxable * (taxRate / 100) : 0.0;
-      final total = taxable + taxAmount;
-      final safePaid = math.max(0.0, paidAmount);
-      final remaining = math.max(0.0, total - safePaid);
+      final totals = computeSaleTotals(
+        lineTotals: items.map((e) => e.total),
+        discount: discount,
+        taxRate: taxRate,
+        includeTax: includeTax,
+        paidAmount: paidAmount,
+      );
+      final subtotal = totals.subtotal;
+      final safeDiscount = totals.discount;
+      final taxAmount = totals.taxAmount;
+      final total = totals.total;
+      final safePaid = totals.paidAmount;
+      final remaining = totals.remainingAmount;
 
       final countRows = await txn.rawQuery('SELECT COALESCE(MAX(id), 0) AS c FROM sales');
       final nextNumber = ((countRows.first['c'] as int?) ?? 0) + 1;
@@ -105,7 +112,8 @@ class SalesRepository {
       final resolvedCustomer = (customerName == null || customerName.trim().isEmpty)
           ? (subscriber?.name ?? 'عميل نقدي')
           : customerName.trim();
-      final resolvedBranchId = branchId ?? (branchByProduct.values.isNotEmpty ? branchByProduct.values.first : null);
+      final resolvedBranchId =
+          branchId ?? (branchByProduct.values.isNotEmpty ? branchByProduct.values.first : null);
 
       final saleId = await txn.insert('sales', <String, Object?>{
         'invoice_number': invoiceNumber,
@@ -246,9 +254,10 @@ class SalesRepository {
         updatedAt: nowDate,
       );
     });
+    AppEvents.instance.notifyDataChanged('sales');
+    return sale;
   }
 
-  /// تغيير حالة الطلب (للمطاعم): pending / preparing / ready / completed / cancelled.
   Future<void> updateOrderStatus(int saleId, String status) async {
     await _db.update(
       'sales',
@@ -256,9 +265,9 @@ class SalesRepository {
       where: 'id = ?',
       whereArgs: <Object?>[saleId],
     );
+    AppEvents.instance.notifyDataChanged('orders');
   }
 
-  /// قراءة كمية المنتج في فرع، وإنشاء الصف من إجمالي المنتج لو كانت قاعدة بيانات قديمة.
   static Future<double> _stockInTxn(
     Transaction txn,
     int productId,
@@ -312,7 +321,6 @@ class SalesRepository {
     );
   }
 
-  /// خفض كميات الدفعات (FIFO حسب أقرب صلاحية) بعد البيع.
   static Future<void> _consumeBatches(
     Transaction txn,
     int productId,
@@ -347,9 +355,11 @@ class SalesRepository {
     int? subscriberId,
     int? branchId,
     int? limit,
+    bool completedOnly = false,
   }) async {
     final where = <String>['deleted_at IS NULL'];
     final args = <Object?>[];
+    if (completedOnly) where.add("status = 'completed'");
     if (from != null) {
       where.add('sale_date >= ?');
       args.add(from.toIso8601String());
@@ -386,9 +396,15 @@ class SalesRepository {
     return rows.map(SaleItem.fromMap).toList();
   }
 
-  Future<List<SaleItem>> listAllItems({DateTime? from, DateTime? to}) async {
+  Future<List<SaleItem>> listAllItems({
+    DateTime? from,
+    DateTime? to,
+    int? branchId,
+    bool completedOnly = true,
+  }) async {
     final where = <String>['s.deleted_at IS NULL'];
     final args = <Object?>[];
+    if (completedOnly) where.add("s.status = 'completed'");
     if (from != null) {
       where.add('s.sale_date >= ?');
       args.add(from.toIso8601String());
@@ -396,6 +412,10 @@ class SalesRepository {
     if (to != null) {
       where.add('s.sale_date <= ?');
       args.add(to.toIso8601String());
+    }
+    if (branchId != null) {
+      where.add('(s.branch_id = ? OR s.branch_id IS NULL)');
+      args.add(branchId);
     }
     final rows = await _db.rawQuery(
       'SELECT si.* FROM sale_items si INNER JOIN sales s ON s.id = si.sale_id '
@@ -405,9 +425,17 @@ class SalesRepository {
     return rows.map(SaleItem.fromMap).toList();
   }
 
-  Future<Map<String, dynamic>> salesStats({DateTime? startDate, DateTime? endDate}) async {
-    final where = <String>['deleted_at IS NULL'];
+  Future<Map<String, dynamic>> salesStats({
+    DateTime? startDate,
+    DateTime? endDate,
+    int? branchId,
+  }) async {
+    final where = <String>['deleted_at IS NULL', "status = 'completed'"];
     final args = <Object?>[];
+    if (branchId != null) {
+      where.add('(branch_id = ? OR branch_id IS NULL)');
+      args.add(branchId);
+    }
     if (startDate != null) {
       where.add('sale_date >= ?');
       args.add(startDate.toIso8601String());
@@ -428,7 +456,6 @@ class SalesRepository {
     var today = 0.0;
     var month = 0.0;
     final now = DateTime.now();
-
     for (final row in rows) {
       final amount = parseDouble(row['total_amount']);
       total += amount;
@@ -442,7 +469,6 @@ class SalesRepository {
         }
       }
     }
-
     final count = rows.length;
     return <String, dynamic>{
       'success': true,
@@ -454,7 +480,7 @@ class SalesRepository {
     };
   }
 
-  Future<Map<String, double>> monthlyRevenue({int months = 6}) async {
+  Future<Map<String, double>> monthlyRevenue({int months = 6, int? branchId}) async {
     final now = DateTime.now();
     final keys = <String>[];
     final totals = <String, double>{};
@@ -465,11 +491,23 @@ class SalesRepository {
       totals[key] = 0;
     }
     final start = DateTime(now.year, now.month - (months - 1), 1);
+    final end = DateTime(now.year, now.month + 1, 1);
+    final where = <String>[
+      'deleted_at IS NULL',
+      "status = 'completed'",
+      'sale_date >= ?',
+      'sale_date < ?',
+    ];
+    final args = <Object?>[start.toIso8601String(), end.toIso8601String()];
+    if (branchId != null) {
+      where.add('(branch_id = ? OR branch_id IS NULL)');
+      args.add(branchId);
+    }
     final rows = await _db.query(
       'sales',
       columns: <String>['total_amount', 'sale_date'],
-      where: 'deleted_at IS NULL AND sale_date >= ?',
-      whereArgs: <Object?>[start.toIso8601String()],
+      where: where.join(' AND '),
+      whereArgs: args,
     );
     for (final row in rows) {
       final date = parseDate(row['sale_date']);
@@ -490,7 +528,19 @@ class SalesRepository {
 
   Future<double> totalPurchasesCost() async {
     final rows = await _db.rawQuery(
-      "SELECT COALESCE(SUM(cost), 0) AS total FROM inventory_movements WHERE type = 'purchase'",
+      "SELECT COALESCE(SUM(cost), 0) AS total FROM inventory_movements WHERE type = 'purchase' AND quantity > 0",
+    );
+    return parseDouble(rows.first['total']);
+  }
+
+  /// تكلفة البضاعة المباعة (COGS) للفواتير المكتملة بسعر شراء المنتج.
+  Future<double> totalCogs() async {
+    final rows = await _db.rawQuery(
+      'SELECT COALESCE(SUM(si.quantity * COALESCE(p.buy_price, 0)), 0) AS total '
+      'FROM sale_items si '
+      'INNER JOIN sales s ON s.id = si.sale_id '
+      'LEFT JOIN products p ON p.id = si.product_id '
+      "WHERE s.deleted_at IS NULL AND s.status = 'completed'",
     );
     return parseDouble(rows.first['total']);
   }

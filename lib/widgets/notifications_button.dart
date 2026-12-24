@@ -12,10 +12,13 @@ import '../screens/notifications_screen.dart';
 import '../services/backup/backup_service.dart';
 import '../services/notifications/notification_center.dart';
 import '../services/notifications/notification_loader.dart';
+import '../services/notifications/notification_read_store.dart';
 import '../state/app_settings_state.dart';
 import '../state/branch_state.dart';
+import '../state/live_refresh.dart';
+import '../theme/app_colors.dart';
 
-/// أيقونة التنبيهات مع شارة بعدد التنبيهات المهمة.
+/// أيقونة التنبيهات مع شارة بعدد التنبيهات غير المقروءة (تتحدث لحظياً).
 class NotificationsButton extends StatefulWidget {
   const NotificationsButton({super.key});
 
@@ -23,16 +26,30 @@ class NotificationsButton extends StatefulWidget {
   State<NotificationsButton> createState() => _NotificationsButtonState();
 }
 
-class _NotificationsButtonState extends State<NotificationsButton> {
+class _NotificationsButtonState extends State<NotificationsButton>
+    with LiveRefresh<NotificationsButton> {
   int _count = 0;
+  bool _loading = false;
 
   @override
   void initState() {
     super.initState();
+    startLiveRefresh();
     _load();
   }
 
+  @override
+  void dispose() {
+    stopLiveRefresh();
+    super.dispose();
+  }
+
+  @override
+  void onLiveDataChanged() => _load();
+
   Future<void> _load() async {
+    if (_loading || !mounted) return;
+    _loading = true;
     try {
       final branchId = context.read<BranchState>().currentBranchId;
       final tracksExpiry = context.read<AppSettingsState>().business.tracksExpiry;
@@ -45,10 +62,13 @@ class _NotificationsButtonState extends State<NotificationsButton> {
         orderRepository: context.read<OrderRepository>(),
       );
       final items = await loader.load(branchId: branchId, tracksExpiry: tracksExpiry);
+      final seen = await NotificationReadStore.instance.seenIds();
       if (!mounted) return;
-      setState(() => _count = urgentNotificationCount(items));
+      setState(() => _count = unreadNotificationCount(items, seen));
     } catch (_) {
       if (mounted) setState(() => _count = 0);
+    } finally {
+      _loading = false;
     }
   }
 
@@ -62,12 +82,16 @@ class _NotificationsButtonState extends State<NotificationsButton> {
   @override
   Widget build(BuildContext context) {
     final strings = context.s;
+    final colors = AppColors.of(context);
+    final label = _count > 99 ? '99+' : '$_count';
     return IconButton(
       tooltip: saasText(strings, 'notifications_title'),
       onPressed: _open,
       icon: Badge(
         isLabelVisible: _count > 0,
-        label: Text('$_count'),
+        backgroundColor: colors.danger,
+        textColor: Colors.white,
+        label: Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
         child: const Icon(Icons.notifications_none),
       ),
     );

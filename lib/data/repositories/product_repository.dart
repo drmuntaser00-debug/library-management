@@ -232,7 +232,7 @@ class ProductRepository {
   }
 
   /// تعديل مخزون المنتج في فرع محدد (أو فرع المنتج الافتراضي).
-  /// يُحدث product_stock ثم يعيد حساب إجمالي products.stock.
+  /// يُحدّث product_stock ثم يعيد حساب إجمالي products.stock.
   Future<Product> adjustStock({
     required int productId,
     required String type,

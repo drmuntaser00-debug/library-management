@@ -12,8 +12,10 @@ import '../navigation/home_section.dart';
 import '../services/backup/backup_service.dart';
 import '../services/notifications/notification_center.dart';
 import '../services/notifications/notification_loader.dart';
+import '../services/notifications/notification_read_store.dart';
 import '../state/app_settings_state.dart';
 import '../state/branch_state.dart';
+import '../state/live_refresh.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/app_card.dart';
@@ -33,19 +35,30 @@ class NotificationsScreen extends StatefulWidget {
   State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
 
-class _NotificationsScreenState extends State<NotificationsScreen> {
+class _NotificationsScreenState extends State<NotificationsScreen>
+    with LiveRefresh<NotificationsScreen> {
   bool _loading = true;
   List<AppNotification> _items = <AppNotification>[];
 
   @override
   void initState() {
     super.initState();
+    startLiveRefresh();
     _load();
   }
 
-  Future<void> _load() async {
+  @override
+  void dispose() {
+    stopLiveRefresh();
+    super.dispose();
+  }
+
+  @override
+  void onLiveDataChanged() => _load(silent: true);
+
+  Future<void> _load({bool silent = false}) async {
     if (!mounted) return;
-    setState(() => _loading = true);
+    if (!silent) setState(() => _loading = true);
     try {
       final branchId = context.read<BranchState>().currentBranchId;
       final tracksExpiry = context.read<AppSettingsState>().business.tracksExpiry;
@@ -58,6 +71,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         orderRepository: context.read<OrderRepository>(),
       );
       final items = await loader.load(branchId: branchId, tracksExpiry: tracksExpiry);
+      await NotificationReadStore.instance.markSeen(items.map(notificationId));
       if (!mounted) return;
       setState(() {
         _items = items;
@@ -136,9 +150,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         target = null;
     }
     if (target == null) return;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => target!),
-    );
+    await Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => target!));
     if (mounted) _load();
   }
 

@@ -6,6 +6,7 @@ import '../data/repositories/product_repository.dart';
 import '../data/repositories/sales_repository.dart';
 import '../data/repositories/subscriber_repository.dart';
 import '../l10n/app_strings.dart';
+import '../l10n/erp_strings.dart';
 import '../models/models.dart';
 import '../navigation/home_section.dart';
 import '../services/analytics/due_subscribers.dart';
@@ -16,6 +17,7 @@ import '../state/app_settings_state.dart';
 import '../state/auth_state.dart';
 import '../state/branch_state.dart';
 import '../state/financial_state_manager.dart';
+import '../state/live_refresh.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../utils/formatters.dart';
@@ -28,7 +30,6 @@ import 'section_header.dart';
 import 'stat_card.dart';
 import 'status_badge.dart';
 
-/// محتوى لوحة التحكم الذكية المشترك بين الأدوار.
 class DashboardContent extends StatefulWidget {
   const DashboardContent({
     super.key,
@@ -45,7 +46,8 @@ class DashboardContent extends StatefulWidget {
   State<DashboardContent> createState() => _DashboardContentState();
 }
 
-class _DashboardContentState extends State<DashboardContent> {
+class _DashboardContentState extends State<DashboardContent>
+    with LiveRefresh<DashboardContent> {
   bool _loading = true;
   String? _error;
   List<Subscriber> _subscribers = <Subscriber>[];
@@ -58,15 +60,27 @@ class _DashboardContentState extends State<DashboardContent> {
   @override
   void initState() {
     super.initState();
+    startLiveRefresh();
     _load();
   }
 
-  Future<void> _load() async {
+  @override
+  void dispose() {
+    stopLiveRefresh();
+    super.dispose();
+  }
+
+  @override
+  void onLiveDataChanged() => _load(silent: true);
+
+  Future<void> _load({bool silent = false}) async {
     if (!mounted) return;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final branchId = context.read<BranchState>().currentBranchId;
       final financial = context.read<FinancialStateManager>();
@@ -76,11 +90,17 @@ class _DashboardContentState extends State<DashboardContent> {
       final tracksExpiry = context.read<AppSettingsState>().business.tracksExpiry;
       final subscribers = await subscriberRepo.list(branchId: branchId);
       final products = await productRepo.list(branchId: branchId);
-      final sales = await salesRepo.listSales(branchId: branchId, limit: 300);
-      final items = await salesRepo.listAllItems();
-      final monthly = await salesRepo.monthlyRevenue(months: 6);
+      final sales = await salesRepo.listSales(
+        branchId: branchId,
+        limit: 300,
+        completedOnly: true,
+      );
+      final items = await salesRepo.listAllItems(branchId: branchId, completedOnly: true);
+      final monthly = await salesRepo.monthlyRevenue(months: 6, branchId: branchId);
       final expiring = tracksExpiry
-          ? await context.read<ProductBatchRepository>().nearExpiry(withinDays: 30, branchId: branchId)
+          ? await context
+              .read<ProductBatchRepository>()
+              .nearExpiry(withinDays: 30, branchId: branchId)
           : <ProductBatch>[];
       await financial.loadFinancialOverview();
       if (!mounted) return;
@@ -91,6 +111,7 @@ class _DashboardContentState extends State<DashboardContent> {
         _items = items;
         _monthly = monthly;
         _expiring = expiring;
+        _error = null;
         _loading = false;
       });
     } catch (error) {
@@ -115,13 +136,9 @@ class _DashboardContentState extends State<DashboardContent> {
       case InsightType.noSalesThisMonth:
         return strings.t('insight_no_sales');
       case InsightType.lowStock:
-        return strings.f('insight_low_stock', <String, Object>{
-          'count': insight.number.toInt(),
-        });
+        return strings.f('insight_low_stock', <String, Object>{'count': insight.number.toInt()});
       case InsightType.outOfStock:
-        return strings.f('insight_out_of_stock', <String, Object>{
-          'count': insight.number.toInt(),
-        });
+        return strings.f('insight_out_of_stock', <String, Object>{'count': insight.number.toInt()});
       case InsightType.debtsHigh:
         return strings.f('insight_debts_high', <String, Object>{
           'amount': Formatters.money(insight.number),
@@ -134,6 +151,11 @@ class _DashboardContentState extends State<DashboardContent> {
         });
       case InsightType.topProduct:
         return strings.f('insight_top_product', <String, Object>{'name': insight.text});
+      case InsightType.peakHour:
+        return erpFormat(strings, 'insight_peak_hour', <String, Object>{
+          'hour': insight.number.toInt(),
+          'orders': insight.text,
+        });
     }
   }
 
@@ -147,11 +169,7 @@ class _DashboardContentState extends State<DashboardContent> {
 
     if (_loading) return LoadingState(message: strings.t('loading'));
     if (_error != null) {
-      return ErrorState(
-        message: _error!,
-        onRetry: _load,
-        retryLabel: strings.t('retry'),
-      );
+      return ErrorState(message: _error!, onRetry: _load, retryLabel: strings.t('retry'));
     }
 
     final alerts = analyzeStock(_products);
@@ -203,14 +221,17 @@ class _DashboardContentState extends State<DashboardContent> {
                       title: Text(batch.productName ?? '#${batch.productId}'),
                       subtitle: Text(
                         <String>[
-                          if ((batch.batchNo ?? '').isNotEmpty) '${strings.t('batch_no')}: ${batch.batchNo}',
+                          if ((batch.batchNo ?? '').isNotEmpty)
+                            '${strings.t('batch_no')}: ${batch.batchNo}',
                           '${strings.t('expiry_date')}: ${Formatters.date(batch.expiryDate)}',
                         ].join(' • '),
                       ),
                       trailing: StatusBadge(
                         label: batch.isExpired
                             ? strings.t('expiry_expired')
-                            : strings.f('expiry_days_left', <String, Object>{'days': batch.daysUntilExpiry ?? 0}),
+                            : strings.f('expiry_days_left', <String, Object>{
+                                'days': batch.daysUntilExpiry ?? 0,
+                              }),
                         color: batch.isExpired ? colors.danger : colors.warning,
                       ),
                     ),
@@ -252,8 +273,7 @@ class _DashboardContentState extends State<DashboardContent> {
             AppCard(
               child: AppBarChart(
                 bars: <ChartBar>[
-                  for (final entry in _monthly.entries)
-                    ChartBar(label: entry.key, value: entry.value),
+                  for (final entry in _monthly.entries) ChartBar(label: entry.key, value: entry.value),
                 ],
               ),
             ),
@@ -424,8 +444,7 @@ class _DashboardContentState extends State<DashboardContent> {
           spacing: AppSpacing.md,
           runSpacing: AppSpacing.md,
           children: <Widget>[
-            for (final card in cards)
-              SizedBox(width: width, height: 112, child: card),
+            for (final card in cards) SizedBox(width: width, height: 112, child: card),
           ],
         );
       },

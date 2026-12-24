@@ -23,9 +23,12 @@ class ReportSummary {
   final double totalRemaining;
 }
 
-/// ملخص تقرير مالي لفترة من الفواتير.
+/// ملخص تقرير مالي: يشمل الفواتير المكتملة فقط (لا الملغاة ولا الطلبات المعلقة).
 ReportSummary buildReportSummary(List<Sale> sales) {
-  if (sales.isEmpty) {
+  final counted = sales
+      .where((s) => s.deletedAt == null && s.status == 'completed')
+      .toList();
+  if (counted.isEmpty) {
     return const ReportSummary(
       salesCount: 0,
       revenue: 0,
@@ -43,7 +46,7 @@ ReportSummary buildReportSummary(List<Sale> sales) {
   var tax = 0.0;
   var paid = 0.0;
   var remaining = 0.0;
-  for (final sale in sales) {
+  for (final sale in counted) {
     revenue += sale.totalAmount;
     if (sale.totalAmount > maxSale) maxSale = sale.totalAmount;
     discount += sale.discount;
@@ -52,9 +55,9 @@ ReportSummary buildReportSummary(List<Sale> sales) {
     remaining += sale.remainingAmount;
   }
   return ReportSummary(
-    salesCount: sales.length,
+    salesCount: counted.length,
     revenue: round2(revenue),
-    averageSale: round2(safeDivide(revenue, sales.length.toDouble())),
+    averageSale: round2(safeDivide(revenue, counted.length.toDouble())),
     maxSale: round2(maxSale),
     totalDiscount: round2(discount),
     totalTax: round2(tax),

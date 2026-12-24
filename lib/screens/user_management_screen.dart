@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/repositories/auth_repository.dart';
+import '../domain/verticals/role_templates.dart';
 import '../l10n/app_strings.dart';
 import '../models/models.dart';
+import '../state/app_settings_state.dart';
 import '../state/auth_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -48,24 +50,27 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     }
   }
 
-  String _roleLabel(AppStrings strings, UserRole role) {
-    switch (role) {
-      case UserRole.superAdmin:
-        return strings.t('role_super_admin');
-      case UserRole.admin:
-        return strings.t('role_admin');
-      case UserRole.employee:
-        return strings.t('role_employee');
+  List<UserRole> _availableRoles() {
+    final settings = context.read<AppSettingsState>();
+    final roles = <UserRole>[UserRole.admin, ...rolesForTemplate(settings.business)];
+    final unique = <UserRole>[];
+    for (final role in roles) {
+      if (!unique.contains(role)) unique.add(role);
     }
+    return unique;
   }
+
+  String _roleLabel(UserRole role) => roleLabel(role, context.read<AppSettingsState>().languageCode);
 
   Future<void> _addUser() async {
     final strings = context.s;
+    final languageCode = context.read<AppSettingsState>().languageCode;
+    final roles = _availableRoles();
     final usernameController = TextEditingController();
     final fullNameController = TextEditingController();
     final emailController = TextEditingController();
     final passwordController = TextEditingController();
-    UserRole role = UserRole.employee;
+    UserRole role = roles.contains(UserRole.cashier) ? UserRole.cashier : roles.first;
     final formKey = GlobalKey<FormState>();
     final saved = await showDialog<bool>(
       context: context,
@@ -84,12 +89,21 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                       controller: usernameController,
                       label: strings.t('username'),
                       icon: Icons.badge_outlined,
-                      validator: (v) => (v == null || v.trim().length < 3) ? strings.t('username_min_length') : null,
+                      validator: (v) =>
+                          (v == null || v.trim().length < 3) ? strings.t('username_min_length') : null,
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    AppTextField(controller: fullNameController, label: strings.t('full_name'), icon: Icons.person_outline),
+                    AppTextField(
+                      controller: fullNameController,
+                      label: strings.t('full_name'),
+                      icon: Icons.person_outline,
+                    ),
                     const SizedBox(height: AppSpacing.md),
-                    AppTextField(controller: emailController, label: strings.t('email_optional'), icon: Icons.email_outlined),
+                    AppTextField(
+                      controller: emailController,
+                      label: strings.t('email_optional'),
+                      icon: Icons.email_outlined,
+                    ),
                     const SizedBox(height: AppSpacing.md),
                     AppTextField(
                       controller: passwordController,
@@ -102,11 +116,19 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                     DropdownButtonFormField<UserRole>(
                       value: role,
                       items: <DropdownMenuItem<UserRole>>[
-                        for (final r in UserRole.values)
-                          DropdownMenuItem<UserRole>(value: r, child: Text(_roleLabel(strings, r))),
+                        for (final r in roles)
+                          DropdownMenuItem<UserRole>(value: r, child: Text(roleLabel(r, languageCode))),
                       ],
-                      onChanged: (value) => setDialogState(() => role = value ?? UserRole.employee),
+                      onChanged: (value) => setDialogState(() => role = value ?? role),
                       decoration: InputDecoration(labelText: strings.t('user_role')),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        roleTemplate(role).description(languageCode),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                     ),
                   ],
                 ),
@@ -191,6 +213,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     final strings = context.s;
     final colors = AppColors.of(context);
     final currentUser = context.watch<AuthState>().currentUser;
+    final roles = _availableRoles();
     return Column(
       children: <Widget>[
         Padding(
@@ -198,8 +221,10 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
           child: Row(
             children: <Widget>[
               Expanded(
-                child: Text(strings.t('users_title'),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                child: Text(
+                  strings.t('users_title'),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                ),
               ),
               AppPrimaryButton(label: strings.t('add_user'), icon: Icons.person_add_alt_1, onPressed: _addUser),
             ],
@@ -224,8 +249,10 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: <Widget>[
-                                    Text(user.displayName,
-                                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                                    Text(
+                                      user.displayName,
+                                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                                    ),
                                     Text(
                                       '@${user.username}${(user.email ?? '').isNotEmpty ? ' • ${user.email}' : ''}',
                                       style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.muted),
@@ -233,7 +260,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                                     const SizedBox(height: 6),
                                     Row(
                                       children: <Widget>[
-                                        StatusBadge(label: _roleLabel(strings, user.role), color: colors.info),
+                                        StatusBadge(label: _roleLabel(user.role), color: colors.info),
                                         const SizedBox(width: 6),
                                         StatusBadge(
                                           label: strings.t(user.isActive ? 'user_active' : 'user_inactive'),
@@ -255,8 +282,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                                     await repo.setActive(user.id!, !user.isActive);
                                     await _load();
                                   } else if (action.startsWith('role:')) {
-                                    final role = UserRole.fromString(action.substring(5));
-                                    await repo.updateRole(user.id!, role);
+                                    await repo.updateRole(user.id!, UserRole.fromString(action.substring(5)));
                                     if (mounted) {
                                       showAppSnackBar(context, strings.t('role_changed'), type: AppSnackType.success);
                                     }
@@ -268,11 +294,8 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                                     value: 'toggle',
                                     child: Text(strings.t(user.isActive ? 'user_inactive' : 'user_active')),
                                   ),
-                                  for (final r in UserRole.values)
-                                    PopupMenuItem<String>(
-                                      value: 'role:${r.value}',
-                                      child: Text(_roleLabel(strings, r)),
-                                    ),
+                                  for (final r in roles)
+                                    PopupMenuItem<String>(value: 'role:${r.value}', child: Text(_roleLabel(r))),
                                   PopupMenuItem<String>(value: 'password', child: Text(strings.t('reset_password'))),
                                   if (currentUser?.id != user.id)
                                     PopupMenuItem<String>(value: 'delete', child: Text(strings.t('delete'))),

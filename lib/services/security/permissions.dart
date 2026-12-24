@@ -1,3 +1,5 @@
+import '../../domain/verticals/app_module.dart';
+import '../../domain/verticals/business_template.dart';
 import '../../models/user.dart';
 import '../../navigation/home_section.dart';
 
@@ -22,10 +24,10 @@ enum AppPermission {
   manageSubscription,
   manageLoyalty,
   viewKitchen,
+  viewPrices,
 }
 
-/// صلاحيات كل دور: الموظف تشغيل يومي فقط، المدير كل شيء عدا إدارة المستخدمين،
-/// والمسؤول العام كل الصلاحيات.
+/// صلاحيات كل دور حسب الوظيفة.
 Set<AppPermission> permissionsForRole(UserRole role) {
   switch (role) {
     case UserRole.superAdmin:
@@ -42,6 +44,48 @@ Set<AppPermission> permissionsForRole(UserRole role) {
         AppPermission.manageDebts,
         AppPermission.manageLoyalty,
         AppPermission.viewKitchen,
+        AppPermission.viewPrices,
+      };
+    case UserRole.cashier:
+      return <AppPermission>{AppPermission.manageSales, AppPermission.viewPrices};
+    case UserRole.kitchen:
+      return <AppPermission>{AppPermission.viewKitchen};
+    case UserRole.waiter:
+      return <AppPermission>{
+        AppPermission.manageSales,
+        AppPermission.viewKitchen,
+        AppPermission.viewPrices,
+      };
+    case UserRole.pharmacist:
+      return <AppPermission>{
+        AppPermission.manageSales,
+        AppPermission.manageProducts,
+        AppPermission.manageInventory,
+        AppPermission.viewPrices,
+      };
+    case UserRole.stockkeeper:
+      return <AppPermission>{
+        AppPermission.manageProducts,
+        AppPermission.manageInventory,
+        AppPermission.managePurchases,
+        AppPermission.viewPrices,
+      };
+    case UserRole.receptionist:
+      return <AppPermission>{
+        AppPermission.viewDashboard,
+        AppPermission.manageSubscribers,
+        AppPermission.manageSales,
+        AppPermission.manageDebts,
+        AppPermission.viewPrices,
+      };
+    case UserRole.coach:
+      return <AppPermission>{AppPermission.viewDashboard, AppPermission.viewPrices};
+    case UserRole.accountant:
+      return <AppPermission>{
+        AppPermission.viewDashboard,
+        AppPermission.viewReports,
+        AppPermission.manageDebts,
+        AppPermission.viewPrices,
       };
   }
 }
@@ -100,4 +144,97 @@ AppPermission permissionForSection(HomeSection section) {
     case HomeSection.backup:
       return AppPermission.manageData;
   }
+}
+
+AppModule moduleForSection(HomeSection section) {
+  switch (section) {
+    case HomeSection.dashboard:
+      return AppModule.dashboard;
+    case HomeSection.clients:
+      return AppModule.clients;
+    case HomeSection.pos:
+      return AppModule.pos;
+    case HomeSection.products:
+      return AppModule.products;
+    case HomeSection.debts:
+      return AppModule.debts;
+    case HomeSection.employees:
+      return AppModule.employees;
+    case HomeSection.reports:
+      return AppModule.reports;
+    case HomeSection.plans:
+      return AppModule.plans;
+    case HomeSection.users:
+      return AppModule.users;
+    case HomeSection.branches:
+      return AppModule.branches;
+    case HomeSection.inventory:
+      return AppModule.inventory;
+    case HomeSection.sales:
+      return AppModule.sales;
+    case HomeSection.tables:
+      return AppModule.tables;
+    case HomeSection.tools:
+      return AppModule.tools;
+    case HomeSection.settings:
+      return AppModule.settings;
+    case HomeSection.data:
+      return AppModule.data;
+    case HomeSection.kitchen:
+      return AppModule.kitchen;
+    case HomeSection.purchases:
+      return AppModule.purchases;
+    case HomeSection.loyalty:
+      return AppModule.loyalty;
+    case HomeSection.audit:
+      return AppModule.audit;
+    case HomeSection.subscription:
+      return AppModule.subscription;
+    case HomeSection.backup:
+      return AppModule.backup;
+  }
+}
+
+/// الأقسام الظاهرة لمستخدم حسب دوره ونشاطه (النشاط + الصلاحية).
+List<HomeSection> visibleSectionsFor(User? user, BusinessTemplate template) {
+  if (user == null || !user.isActive) return const <HomeSection>[];
+  final modules = modulesForTemplate(template);
+  final sections = <HomeSection>[];
+  for (final section in HomeSection.values) {
+    if (modules[moduleForSection(section)] != true) continue;
+    if (!can(user, permissionForSection(section))) continue;
+    sections.add(section);
+  }
+  return sections;
+}
+
+/// الشاشة الأولى المفضلة لكل دور بعد الدخول.
+HomeSection? preferredSectionForRole(UserRole role) {
+  switch (role) {
+    case UserRole.kitchen:
+      return HomeSection.kitchen;
+    case UserRole.waiter:
+      return HomeSection.tables;
+    case UserRole.cashier:
+    case UserRole.pharmacist:
+    case UserRole.employee:
+      return HomeSection.pos;
+    case UserRole.stockkeeper:
+      return HomeSection.products;
+    case UserRole.receptionist:
+      return HomeSection.clients;
+    case UserRole.accountant:
+      return HomeSection.reports;
+    case UserRole.coach:
+    case UserRole.admin:
+    case UserRole.superAdmin:
+      return HomeSection.dashboard;
+  }
+}
+
+HomeSection? landingSectionFor(User? user, List<HomeSection> sections) {
+  if (sections.isEmpty) return null;
+  final preferred = user == null ? null : preferredSectionForRole(user.role);
+  if (preferred != null && sections.contains(preferred)) return preferred;
+  return sections.first;
 }

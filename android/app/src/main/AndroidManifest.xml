@@ -1,11 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- الطباعة عبر الشبكة (TCP:9100) -->
+    <!-- الطباعة عبر الشبكة (TCP:9100) وخادم المنيو المحلي -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- الطباعة عبر البلوتوث الكلاسيكي (SPP) -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
+    <!-- مسح الباركود بالكاميرا وإشعارات النظام -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <application
         android:label="library_management"
         android:name="${applicationName}"
@@ -37,7 +41,6 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
-        <!-- فتح رابط واتساب (https) وطلب الاتصال الهاتفي (tel) من بطاقة العميل -->
         <intent>
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="https"/>

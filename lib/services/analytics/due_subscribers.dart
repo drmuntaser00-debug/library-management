@@ -16,7 +16,7 @@ int daysUntil(DateTime? endDate, {DateTime? now}) {
   return end.difference(today).inDays;
 }
 
-/// المشتركون الذين تنتهي اشتراكاتهم خلال [withinDays] يوماً (مع المتأخرين).
+/// المشتركون النشطون الذين تنتهي اشتراكاتهم خلال [withinDays] يوماً.
 List<DueSubscriber> subscribersDueSoon(
   List<Subscriber> subscribers, {
   int withinDays = 7,
@@ -25,7 +25,7 @@ List<DueSubscriber> subscribersDueSoon(
 }) {
   final result = <DueSubscriber>[];
   for (final s in subscribers) {
-    if (s.endDate == null) continue;
+    if (s.status != 'active' || s.endDate == null) continue;
     final d = daysUntil(s.endDate, now: now);
     if (d > withinDays) continue;
     if (!includeOverdue && d < 0) continue;
