@@ -16,6 +16,13 @@ class AppPalette {
   final String nameEn;
   final Color seed;
 
+  static const AppPalette coral = AppPalette(
+    id: 'coral',
+    nameAr: 'مرجاني',
+    nameEn: 'Coral',
+    seed: Color(0xFFFF6347),
+  );
+
   static const AppPalette indigo = AppPalette(
     id: 'indigo',
     nameAr: 'نيلي',
@@ -59,6 +66,7 @@ class AppPalette {
   );
 
   static const List<AppPalette> values = <AppPalette>[
+    coral,
     indigo,
     teal,
     emerald,
@@ -71,6 +79,6 @@ class AppPalette {
     for (final palette in values) {
       if (palette.id == id) return palette;
     }
-    return indigo;
+    return coral;
   }
 }

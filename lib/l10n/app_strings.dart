@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import 'nav_strings.dart';
 import 'strings_ar.dart';
 import 'strings_en.dart';
 
@@ -14,7 +15,10 @@ class AppStrings {
   final Map<String, String> _values;
 
   /// نص المفتاح، أو المفتاح نفسه إذا لم يكن معرّفاً.
-  String t(String key) => _values[key] ?? key;
+  String t(String key) =>
+      _values[key] ??
+      (identical(this, AppStringsEn) ? kNavStringsEn[key] : kNavStringsAr[key]) ??
+      key;
 
   /// نص مع استبدال المتغيرات: f('hello', {'name': 'Ali'}) مع مفتاح "hello": "مرحباً {name}".
   String f(String key, [Map<String, Object> args = const <String, Object>{}]) {

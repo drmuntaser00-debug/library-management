@@ -27,13 +27,13 @@ class AppPage extends StatelessWidget {
         title: Text(title),
         actions: actions,
       ),
-      body: body,
+      body: SafeArea(top: false, child: body),
       floatingActionButton: floatingActionButton,
     );
   }
 }
 
-/// غلاف محتوى يضبط الحواف والحد الأقصى للعرض.
+/// غلاف محتوى يضبط الحواف والحد الأقصى للعرض في الشاشات الكبيرة.
 class AppContent extends StatelessWidget {
   const AppContent({super.key, required this.child, this.padding = AppSpacing.pagePadding});
 
