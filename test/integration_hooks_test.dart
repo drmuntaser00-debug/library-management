@@ -60,7 +60,7 @@ void main() {
       final decoded = jsonDecode(payload!) as Map<String, dynamic>;
       expect(decoded['to'], '201000000000');
       final template = decoded['template'] as Map<String, dynamic>;
-      expect((template['language'] as Map<String, String>)['code'], 'ar');
+      expect((template['language'] as Map<String, dynamic>)['code'], 'ar');
     });
 
     test('e-invoice draft carries the ETA structure with lines', () {
