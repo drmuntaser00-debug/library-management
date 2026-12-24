@@ -33,7 +33,7 @@ void main() {
     final older = DateTime.parse('2026-06-01T10:00:00.000');
     final newer = DateTime.parse('2026-06-01T10:05:00.000');
 
-    test('صف جديد يُٷبّق دائماً', () {
+    test('صف جديد يُطبّق دائماً', () {
       expect(
         LanSyncMerge.shouldApplyIncoming(
           localUpdatedAt: null,
@@ -114,12 +114,7 @@ void main() {
       );
       hub = LanSyncHub(appDatabase: hubDb, settingsRepository: SettingsRepository(hubDb));
       await hub.ensureDeviceId();
-      await hubDb.db.insert('branches', <String, Object?>{
-        'id': 1,
-        'name': 'الفرع الرئيسي',
-        'created_at': '2026-01-01T00:00:00.000',
-        'updated_at': '2026-01-01T00:00:00.000',
-      });
+      // الفرع الرئيسي (id = 1) يُنشأ تلقائياً عند فتح قاعدة البيانات.
     });
 
     tearDown(() async {
