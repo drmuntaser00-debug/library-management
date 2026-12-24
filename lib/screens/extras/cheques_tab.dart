@@ -96,7 +96,7 @@ class _ChequesTabState extends State<ChequesTab> {
     final notesController = TextEditingController(text: cheque?.notes ?? '');
     var direction = cheque?.direction ?? 'in';
     var dueDate = cheque?.dueDate ?? DateTime.now().add(const Duration(days: 30));
-    final saved = await showDialog<bool>(
+    final saved = await showDialog<String>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(

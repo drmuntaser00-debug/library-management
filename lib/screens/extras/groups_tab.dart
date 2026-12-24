@@ -72,7 +72,7 @@ class _GroupsTabState extends State<GroupsTab> {
                 AppTextField(
                   controller: nameController,
                   label: v5Text(strings, 'x5_group_name'),
-                  icon: Icons.label_outline,
+                  icon: Icons.local_offer_outlined,
                 ),
                 const SizedBox(height: AppSpacing.md),
                 AppTextField(
@@ -189,14 +189,14 @@ class _GroupsTabState extends State<GroupsTab> {
       children: <Widget>[
         SectionHeader(
           title: v5Text(strings, 'x5_groups_tab'),
-          icon: Icons.labels_outlined,
+          icon: Icons.local_offer_outlined,
           actionLabel: v5Text(strings, 'x5_add_group'),
           onAction: () => _openEditor(),
         ),
         const SizedBox(height: AppSpacing.sm),
         if (_groups.isEmpty)
           EmptyState(
-            icon: Icons.labels_outlined,
+            icon: Icons.local_offer_outlined,
             title: v5Text(strings, 'x5_no_groups'),
             actionLabel: v5Text(strings, 'x5_add_group'),
             onAction: () => _openEditor(),

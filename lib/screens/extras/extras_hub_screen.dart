@@ -83,7 +83,7 @@ class ExtrasHubScreen extends StatelessWidget {
           ),
           _entry(
             context,
-            icon: Icons.labels_outlined,
+            icon: Icons.local_offer_outlined,
             titleKey: 'x5_groups_tab',
             subtitleKey: 'x5_hub_groups_sub',
             builder: (_) => const CustomerGroupsScreen(),
