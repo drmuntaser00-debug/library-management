@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'nav_strings.dart';
+import 'role_strings.dart';
 import 'strings_ar.dart';
 import 'strings_en.dart';
 
@@ -17,6 +18,7 @@ class AppStrings {
   /// نص المفتاح، أو المفتاح نفسه إذا لم يكن معرّفاً.
   String t(String key) =>
       _values[key] ??
+      roleString(key, english: identical(this, AppStringsEn)) ??
       (identical(this, AppStringsEn) ? kNavStringsEn[key] : kNavStringsAr[key]) ??
       key;
 
