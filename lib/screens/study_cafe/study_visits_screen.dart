@@ -104,8 +104,8 @@ class _StudyVisitsScreenState extends State<StudyVisitsScreen> {
   Future<void> _checkOut(StudyVisit visit) async {
     final strings = context.s;
     if (visit.id == null) return;
+    final repo = context.read<StudyCafeRepository>();
     try {
-      final repo = context.read<StudyCafeRepository>();
       final closed = await repo.checkOut(visitId: visit.id!);
       if (!mounted) return;
       final converted = closed.billingType == 'daily';

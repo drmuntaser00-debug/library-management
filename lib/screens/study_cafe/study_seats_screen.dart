@@ -130,8 +130,8 @@ class _StudySeatsScreenState extends State<StudySeatsScreen> {
   Future<void> _checkoutSeat(StudySeat seat) async {
     if (seat.currentVisitId == null) return;
     final strings = context.s;
+    final repo = context.read<StudyCafeRepository>();
     try {
-      final repo = context.read<StudyCafeRepository>();
       await repo.checkOut(visitId: seat.currentVisitId!);
       if (mounted) showAppSnackBar(context, studyCafeText(strings, 'sc_checked_out'), type: AppSnackType.success);
       _load();
