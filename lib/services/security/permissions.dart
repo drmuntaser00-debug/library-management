@@ -39,7 +39,12 @@ Set<AppPermission> permissionsForRole(UserRole role) {
     case UserRole.branch_manager:
       return Set<AppPermission>.from(AppPermission.values)
         ..remove(AppPermission.manageUsers)
-        ..remove(AppPermission.manageBranches);
+        ..remove(AppPermission.manageBranches)
+        ..remove(AppPermission.manageSettings)
+        ..remove(AppPermission.manageData)
+        ..remove(AppPermission.manageTools)
+        ..remove(AppPermission.manageSubscription)
+        ..remove(AppPermission.viewAudit);
     case UserRole.employee:
       return <AppPermission>{
         AppPermission.viewDashboard,
@@ -200,14 +205,108 @@ AppModule moduleForSection(HomeSection section) {
   }
 }
 
-/// الأقسام الظاهرة لمستخدم حسب دوره ونشاطه (النشاط + الصلاحية).
+/// أقسام النظام والإعدادات التي تظهر فقط في حساب السيرفر (المدير العام / المسؤول العام).
+/// تشمل: الإعدادات، بيانات النظام، النسخ الاحتياطي، الأدوات، المستخدمين، الفروع،
+/// اشتراك المنصة، وسجل التدقيق.
+const Set<HomeSection> kServerOnlySections = <HomeSection>{
+  HomeSection.settings,
+  HomeSection.data,
+  HomeSection.backup,
+  HomeSection.tools,
+  HomeSection.users,
+  HomeSection.branches,
+  HomeSection.subscription,
+  HomeSection.audit,
+};
+
+/// هل هذا حساب السيرفر (المدير العام/المسؤول العام) الذي يملك إعدادات النظام؟
+bool isServerAccount(User? user) {
+  if (user == null || !user.isActive) return false;
+  return user.role == UserRole.admin || user.role == UserRole.superAdmin;
+}
+
+/// الشاشات المسموحة لكل دور (شاشة العمل الخاصة به فقط).
+/// null يعني المدير العام (كل الأقسام المتاحة للنشاط حسب صلاحياته).
+Set<HomeSection>? focusedSectionsForRole(UserRole role) {
+  switch (role) {
+    case UserRole.superAdmin:
+    case UserRole.admin:
+      return null;
+    case UserRole.branch_manager:
+      return <HomeSection>{
+        HomeSection.dashboard,
+        HomeSection.pos,
+        HomeSection.sales,
+        HomeSection.tables,
+        HomeSection.products,
+        HomeSection.inventory,
+        HomeSection.purchases,
+        HomeSection.clients,
+        HomeSection.debts,
+        HomeSection.plans,
+        HomeSection.loyalty,
+        HomeSection.employees,
+        HomeSection.reports,
+        HomeSection.kitchen,
+      };
+    case UserRole.cashier:
+      return <HomeSection>{HomeSection.pos, HomeSection.sales};
+    case UserRole.kitchen:
+      return <HomeSection>{HomeSection.kitchen};
+    case UserRole.waiter:
+      return <HomeSection>{HomeSection.tables};
+    case UserRole.pharmacist:
+      return <HomeSection>{
+        HomeSection.pos,
+        HomeSection.products,
+        HomeSection.inventory,
+      };
+    case UserRole.stockkeeper:
+      return <HomeSection>{
+        HomeSection.products,
+        HomeSection.inventory,
+        HomeSection.purchases,
+      };
+    case UserRole.receptionist:
+      return <HomeSection>{
+        HomeSection.clients,
+        HomeSection.pos,
+        HomeSection.sales,
+        HomeSection.debts,
+      };
+    case UserRole.coach:
+      return <HomeSection>{HomeSection.dashboard};
+    case UserRole.accountant:
+      return <HomeSection>{HomeSection.reports, HomeSection.debts};
+    case UserRole.employee:
+      return <HomeSection>{
+        HomeSection.pos,
+        HomeSection.sales,
+        HomeSection.products,
+        HomeSection.clients,
+        HomeSection.debts,
+        HomeSection.loyalty,
+      };
+  }
+}
+
+/// هل يستطيع المستخدم فتح هذا القسم مباشرة؟ (النشاط + الدور + الصلاحية + حساب السيرفر).
+bool canAccessSection(User? user, HomeSection section, BusinessTemplate template) {
+  if (user == null || !user.isActive) return false;
+  if (kServerOnlySections.contains(section) && !isServerAccount(user)) return false;
+  final focused = focusedSectionsForRole(user.role);
+  if (focused != null && !focused.contains(section)) return false;
+  final modules = modulesForTemplate(template);
+  if (modules[moduleForSection(section)] != true) return false;
+  return can(user, permissionForSection(section));
+}
+
+/// الأقسام الظاهرة لمستخدم حسب دوره ونشاطه (النشاط + الصلاحية + شاشته الخاصة).
 List<HomeSection> visibleSectionsFor(User? user, BusinessTemplate template) {
   if (user == null || !user.isActive) return const <HomeSection>[];
-  final modules = modulesForTemplate(template);
   final sections = <HomeSection>[];
   for (final section in HomeSection.values) {
-    if (modules[moduleForSection(section)] != true) continue;
-    if (!can(user, permissionForSection(section))) continue;
+    if (!canAccessSection(user, section, template)) continue;
     sections.add(section);
   }
   return sections;
@@ -230,7 +329,7 @@ HomeSection? preferredSectionForRole(UserRole role) {
     case UserRole.employee:
       return HomeSection.pos;
     case UserRole.stockkeeper:
-      return HomeSection.products;
+      return HomeSection.inventory;
     case UserRole.receptionist:
       return HomeSection.clients;
     case UserRole.accountant:
