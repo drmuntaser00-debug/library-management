@@ -17,6 +17,7 @@ import 'data/repositories/purchase_repository.dart';
 import 'data/repositories/restaurant_table_repository.dart';
 import 'data/repositories/sales_repository.dart';
 import 'data/repositories/settings_repository.dart';
+import 'data/repositories/study_cafe_repository.dart';
 import 'data/repositories/subscriber_repository.dart';
 import 'data/repositories/subscription_plan_repository.dart';
 import 'data/repositories/supplier_repository.dart';
@@ -71,6 +72,7 @@ Future<void> main() async {
   final tenantSubscriptionRepository = TenantSubscriptionRepository(database);
   final auditLogRepository = AuditLogRepository(database);
   final attendanceRepository = AttendanceRepository(database);
+  final studyCafeRepository = StudyCafeRepository(database);
 
   final syncService = OutboxSyncService(database, settingsRepository);
   await syncService.init();
@@ -124,6 +126,7 @@ Future<void> main() async {
         Provider<TenantSubscriptionRepository>.value(value: tenantSubscriptionRepository),
         Provider<AuditLogRepository>.value(value: auditLogRepository),
         Provider<AttendanceRepository>.value(value: attendanceRepository),
+        Provider<StudyCafeRepository>.value(value: studyCafeRepository),
         Provider<CustomerDisplayServer>.value(value: CustomerDisplayServer.instance),
         Provider<BackupService>.value(value: backupService),
         Provider<PublicBackupService>.value(value: publicBackupService),

@@ -12,6 +12,7 @@ import 'schema_v4.dart';
 import 'schema_v5.dart';
 import 'schema_v6.dart';
 import 'schema_v7.dart';
+import 'schema_v8.dart';
 import 'sync_triggers.dart';
 
 /// الغلاف الرئيسي لاتصال SQLite المحلي.
@@ -36,7 +37,7 @@ class AppDatabase {
         onOpen: DatabaseSchema.onOpen,
       ),
     );
-    // مشغلات sync_outbox تُنشأ عند كل فتح (IF NOT EXISTS) حتى تعمل على قواعد
+    // مشغلات sync_outbox تُنشأ عند كل فتح (IF NOT EXISTS) حتى تعمل على القواعد
     // البيانات القديمة كذلك بدون ترقية إصدار المخطط.
     await SyncTriggers.ensure(database);
     // إضافات الإصدار 4 (اشتراك المنصة، التدقيق، المشتريات، الولاء) — IF NOT EXISTS.
@@ -47,6 +48,8 @@ class AppDatabase {
     await SchemaV6.ensure(database);
     // إضافات الإصدار 7 (المسمى الوظيفي للمستخدم) — IF NOT EXISTS/فحص الأعمدة.
     await SchemaV7.ensure(database);
+    // إضافات الإصدار 8 (مكتبة المذاكرة: الكراسي، الزيارات، التابات، الكاميرات) — IF NOT EXISTS.
+    await SchemaV8.ensure(database);
     // مشغلات سجل التدقيق تُنشأ أيضاً بـ IF NOT EXISTS لكل قاعدة قائمة.
     await AuditTriggers.ensure(database);
     return AppDatabase._(database);
