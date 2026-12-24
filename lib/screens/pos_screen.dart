@@ -9,13 +9,12 @@ import '../data/repositories/settings_repository.dart';
 import '../data/repositories/subscriber_repository.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/extra_strings.dart';
+import '../l10n/pos_v2_strings.dart';
 import '../l10n/saas_strings.dart';
 import '../models/models.dart';
+import '../services/analytics/cart_pricing.dart';
 import '../services/analytics/fuzzy_search.dart';
 import '../services/loyalty/loyalty_rules.dart';
-import '../services/printing/printer_messages.dart';
-import '../services/printing/printer_service.dart';
-import '../services/printing/receipt_lines_builder.dart';
 import '../services/scale/weight_scale.dart';
 import '../state/app_settings_state.dart';
 import '../state/branch_state.dart';
@@ -23,17 +22,56 @@ import '../state/financial_state_manager.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../utils/formatters.dart';
-import '../widgets/app_card.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/barcode_input_field.dart';
-import '../widgets/qr_view.dart';
+import '../widgets/cash_payment_sheet.dart';
+import '../widgets/monogram_tile.dart';
+import '../widgets/sale_receipt_dialog.dart';
+import '../widgets/surface_card.dart';
 import '../widgets/weight_entry_dialog.dart';
+import 'daily_summary_screen.dart';
 
+/// بند في سلة البيع مع خصمه الخاص (نسبة و/أو مبلغ).
 class _CartLine {
-  _CartLine({required this.product, required this.quantity});
-  final Product product;
+  _CartLine({
+    required this.product,
+    required this.quantity,
+    this.percentDiscount = 0,
+    this.amountDiscount = 0,
+  });
+
+  Product product;
   double quantity;
+  double percentDiscount;
+  double amountDiscount;
+
+  double get gross => lineGrossOf(quantity, product.sellPrice);
+
+  double get discountAmount => lineDiscountAmount(
+        quantity: quantity,
+        unitPrice: product.sellPrice,
+        percent: percentDiscount,
+        amount: amountDiscount,
+      );
+
+  double get net => lineNetTotal(
+        quantity: quantity,
+        unitPrice: product.sellPrice,
+        percent: percentDiscount,
+        amount: amountDiscount,
+      );
+
+  CartLineInput get input => CartLineInput(
+        quantity: quantity,
+        unitPrice: product.sellPrice,
+        percentDiscount: percentDiscount,
+        amountDiscount: amountDiscount,
+        taxExempt: product.taxExempt,
+      );
 }
+
+double lineGrossOf(double quantity, double unitPrice) =>
+    quantity <= 0 || unitPrice <= 0 ? 0 : quantity * unitPrice;
 
 class PosScreen extends StatefulWidget {
   const PosScreen({super.key});
@@ -66,9 +104,20 @@ class _PosScreenState extends State<PosScreen> {
   int _subscriberPoints = 0;
   bool _redeemPoints = false;
 
+  /// مفتاح منع تكرار البيع للمسودة الحالية: يتبدل بعد إتمام كل فاتورة،
+  /// فلو فشل الإرسال وأُعيد المحاولة لا تتكرر الفاتورة.
+  late String _draftKey;
+  int _draftCounter = 0;
+
+  String _newDraftKey() {
+    _draftCounter++;
+    return 'pos-${DateTime.now().microsecondsSinceEpoch}-$_draftCounter';
+  }
+
   @override
   void initState() {
     super.initState();
+    _draftKey = _newDraftKey();
     _load();
   }
 
@@ -136,6 +185,7 @@ class _PosScreenState extends State<PosScreen> {
         if (_tableId != null && !tables.any((t) => t.id == _tableId)) {
           _tableId = null;
         }
+        _syncCartWithProducts(products);
         _isLoading = false;
       });
     } catch (error) {
@@ -146,7 +196,24 @@ class _PosScreenState extends State<PosScreen> {
     }
   }
 
-  double get _subtotal => _cart.fold<double>(0, (sum, line) => sum + line.product.sellPrice * line.quantity);
+  /// إعادة ربط بنود السلة بأحدث نسخة من المنتجات وضبط الكميات على المتاح.
+  void _syncCartWithProducts(List<Product> products) {
+    final byId = <int, Product>{
+      for (final product in products)
+        if (product.id != null) product.id!: product,
+    };
+    for (final line in _cart) {
+      final fresh = byId[line.product.id];
+      if (fresh == null) continue;
+      line.product = fresh;
+      if (line.quantity > fresh.stock) {
+        line.quantity = fresh.stock;
+      }
+    }
+    _cart.removeWhere((line) => line.quantity <= 0);
+  }
+
+  double get _subtotal => _cart.fold<double>(0, (sum, line) => sum + line.net);
 
   double get _discount {
     final parsed = double.tryParse(_discountController.text.trim()) ?? 0;
@@ -169,10 +236,21 @@ class _PosScreenState extends State<PosScreen> {
     return _loyalty.discountForPoints(points, amount: base);
   }
 
-  double get _taxAmount =>
-      _includeTax ? (_subtotal - _discount - _pointsDiscount) * (_taxRate / 100) : 0;
+  /// تسعير السلة كاملة: خصم كل بند، الإعفاء الضريبي لكل بند، خصم الفاتورة
+  /// والنقاط والضريبة — نفس قواعد الخادم المحلي (computeSaleTotals).
+  CartQuote get _quote => computeCartQuote(
+        lines: _cart.map((line) => line.input),
+        invoiceDiscount: _discount,
+        pointsDiscount: _pointsDiscount,
+        taxRate: _taxRate,
+        includeTax: _includeTax,
+      );
 
-  double get _grandTotal => _subtotal - _discount - _pointsDiscount + _taxAmount;
+  double get _taxAmount => _quote.totals.taxAmount;
+
+  double get _grandTotal => _quote.totals.total;
+
+  double get _lineDiscountTotal => _quote.lineDiscountTotal;
 
   List<Product> get _filteredProducts {
     var list = _products;
@@ -245,7 +323,8 @@ class _PosScreenState extends State<PosScreen> {
     final strings = context.s;
     for (final line in _cart) {
       if (line.product.id == product.id) {
-        if (line.quantity + quantity <= product.stock) {
+        final allowed = maxAddableQuantity(available: product.stock, inCart: line.quantity);
+        if (quantity <= allowed + 0.000001) {
           setState(() => line.quantity += quantity);
         } else {
           showAppSnackBar(context, strings.t('pos_insufficient_stock'), type: AppSnackType.warning);
@@ -257,7 +336,7 @@ class _PosScreenState extends State<PosScreen> {
       showAppSnackBar(context, strings.t('pos_out_of_stock'), type: AppSnackType.warning);
       return;
     }
-    if (quantity > product.stock) {
+    if (clampCartQuantity(requested: quantity, available: product.stock) == null) {
       showAppSnackBar(context, strings.t('pos_insufficient_stock'), type: AppSnackType.warning);
       return;
     }
@@ -269,11 +348,92 @@ class _PosScreenState extends State<PosScreen> {
     final line = _cart[index];
     if (quantity <= 0) {
       setState(() => _cart.removeAt(index));
-    } else if (quantity <= line.product.stock) {
+    } else if (canSetCartQuantity(quantity, line.product.stock)) {
       setState(() => line.quantity = quantity);
     } else {
       showAppSnackBar(context, strings.t('pos_insufficient_stock'), type: AppSnackType.warning);
     }
+  }
+
+  /// تعديل خصم بند واحد: نسبة % و/أو مبلغ ثابت.
+  Future<void> _editLineDiscount(int index) async {
+    if (index < 0 || index >= _cart.length) return;
+    final strings = context.s;
+    final line = _cart[index];
+    final percentController = TextEditingController(
+      text: line.percentDiscount > 0 ? _compactNumber(line.percentDiscount) : '',
+    );
+    final amountController = TextEditingController(
+      text: line.amountDiscount > 0 ? _compactNumber(line.amountDiscount) : '',
+    );
+    final applied = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('${posV2Text(strings, 'line_discount')} - ${line.product.name}'),
+        content: SizedBox(
+          width: 340,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                posV2Text(strings, 'line_discount_hint'),
+                style: Theme.of(dialogContext).textTheme.bodySmall,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: percentController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: posV2Text(strings, 'line_discount_percent'),
+                  suffixText: '%',
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              TextField(
+                controller: amountController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: posV2Text(strings, 'line_discount_amount'),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () {
+              percentController.text = '';
+              amountController.text = '';
+              Navigator.pop(dialogContext, true);
+            },
+            child: Text(posV2Text(strings, 'line_discount_clear')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(strings.t('cancel')),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(posV2Text(strings, 'line_discount_apply')),
+          ),
+        ],
+      ),
+    );
+    if (applied != true || !mounted) return;
+    final percent = double.tryParse(percentController.text.trim()) ?? 0;
+    final amount = double.tryParse(amountController.text.trim()) ?? 0;
+    setState(() {
+      line.percentDiscount = (percent.isFinite && percent > 0)
+          ? percent.clamp(0.0, 100.0).toDouble()
+          : 0;
+      line.amountDiscount = (amount.isFinite && amount > 0) ? amount : 0;
+    });
+  }
+
+  String _compactNumber(double value) {
+    if (value == value.roundToDouble()) return value.toStringAsFixed(0);
+    return value.toStringAsFixed(2);
   }
 
   String _qtyLabel(double quantity, String unit) =>
@@ -291,6 +451,19 @@ class _PosScreenState extends State<PosScreen> {
       showAppSnackBar(context, strings.t('pos_select_subscriber_credit'), type: AppSnackType.warning);
       return;
     }
+    final totals = _quote.totals;
+    double paid;
+    if (_paymentMethod == 'cash') {
+      // لوحة الدفع النقدي: فئات سريعة + لوحة أرقام + حساب الفكة.
+      final tendered = await CashPaymentSheet.show(context, total: totals.total);
+      if (tendered == null || !mounted) return;
+      paid = tendered;
+    } else if (_paymentMethod == 'credit') {
+      paid = double.tryParse(_paidController.text.trim()) ?? 0.0;
+    } else {
+      final typed = double.tryParse(_paidController.text.trim());
+      paid = (typed != null && typed > 0) ? typed : totals.total;
+    }
     final drafts = _cart
         .map(
           (line) => SaleItemDraft(
@@ -298,11 +471,12 @@ class _PosScreenState extends State<PosScreen> {
             productName: line.product.name,
             quantity: line.quantity,
             unitPrice: line.product.sellPrice,
+            percentDiscount: line.percentDiscount,
+            amountDiscount: line.amountDiscount,
+            taxExempt: line.product.taxExempt,
           ),
         )
         .toList();
-    final paid = double.tryParse(_paidController.text.trim()) ??
-        (_paymentMethod == 'credit' ? 0.0 : _grandTotal);
     final salesRepo = context.read<SalesRepository>();
     final loyaltyRepo = context.read<LoyaltyRepository>();
     final financial = context.read<FinancialStateManager>();
@@ -311,6 +485,7 @@ class _PosScreenState extends State<PosScreen> {
     final customerId = _selectedSubscriberId;
     final loyaltyEnabled = _loyalty.enabled;
     final tableId = _tracksTables && _orderType == 'dine_in' ? _tableId : null;
+    final idempotencyKey = _draftKey;
     setState(() => _isSaving = true);
     try {
       final sale = await salesRepo.createSale(
@@ -324,6 +499,7 @@ class _PosScreenState extends State<PosScreen> {
         branchId: branchId,
         tableId: tableId,
         orderType: _tracksTables ? _orderType : 'dine_in',
+        idempotencyKey: idempotencyKey,
       );
       if (tableId != null) {
         try {
@@ -360,6 +536,8 @@ class _PosScreenState extends State<PosScreen> {
         pointsRedeemed: redeemedPoints,
         pointsEarned: earnedPoints,
       );
+      // مسودة جديدة: مفتاح منع تكرار جديد للفاتورة القادمة.
+      _draftKey = _newDraftKey();
       setState(() {
         _cart.clear();
         _selectedSubscriberId = null;
@@ -387,7 +565,9 @@ class _PosScreenState extends State<PosScreen> {
     int pointsEarned = 0,
   }) async {
     final strings = context.s;
-    final storeName = await context.read<SettingsRepository>().getString('app_name', fallback: strings.t('app_name'));
+    final storeName = await context
+        .read<SettingsRepository>()
+        .getString('app_name', fallback: strings.t('app_name'));
     final items = drafts
         .map(
           (d) => SaleItem(
@@ -397,85 +577,28 @@ class _PosScreenState extends State<PosScreen> {
             quantity: d.quantity,
             unitPrice: d.unitPrice,
             total: d.total,
+            discount: d.discount,
+            discountPercent: d.percentDiscount,
             createdAt: sale.saleDate,
           ),
         )
         .toList();
     if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(strings.t('pos_receipt_title')),
-        content: SizedBox(
-          width: 360,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Center(child: QrCodeView(data: 'INV:${sale.invoiceNumber}', size: 120)),
-                const SizedBox(height: AppSpacing.md),
-                Text(strings.t('pos_receipt_done'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(height: AppSpacing.sm),
-                Text('${strings.t('invoice_number')}: ${sale.invoiceNumber}'),
-                Text(Formatters.dateTime(sale.saleDate)),
-                const Divider(height: 24),
-                for (final item in items)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Row(
-                      children: <Widget>[
-                        Expanded(child: Text('${item.productName} × ${item.quantity.toStringAsFixed(1)}')),
-                        Text(Formatters.money(item.total)),
-                      ],
-                    ),
-                  ),
-                const Divider(height: 24),
-                _receiptRow(strings.t('pos_subtotal'), Formatters.money(sale.subtotal)),
-                if (sale.discount > 0) _receiptRow(strings.t('pos_discount'), '- ${Formatters.money(sale.discount)}'),
-                if (pointsRedeemed > 0)
-                  _receiptRow(
-                    saasText(strings, 'loyalty_redeemed'),
-                    '- ${Formatters.money(_loyalty.pointsValue(pointsRedeemed))}',
-                  ),
-                if (sale.taxAmount > 0) _receiptRow(strings.t('pos_tax'), Formatters.money(sale.taxAmount)),
-                _receiptRow(strings.t('grand_total'), Formatters.money(sale.totalAmount), bold: true),
-                _receiptRow(strings.t('pos_paid'), Formatters.money(sale.paidAmount)),
-                if (sale.remainingAmount > 0)
-                  _receiptRow(strings.t('pos_remaining'), Formatters.money(sale.remainingAmount), bold: true),
-                if (pointsEarned > 0)
-                  _receiptRow(saasText(strings, 'loyalty_earned'), '$pointsEarned'),
-              ],
-            ),
-          ),
-        ),
-        actions: <Widget>[
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(strings.t('close'))),
-          ElevatedButton.icon(
-            icon: const Icon(Icons.print_outlined),
-            label: Text(strings.t('print')),
-            onPressed: () async {
-              final printer = context.read<PrinterService>();
-              final lines = buildSaleReceiptLines(
-                sale: sale,
-                items: items,
-                storeName: storeName,
-              );
-              final error = await printer.printLines(lines);
-              if (!mounted) return;
-              showAppSnackBar(
-                context,
-                error == null
-                    ? strings.t('pos_receipt_done')
-                    : (printerMessage(strings, error) ?? strings.t('printer_connection_failed')),
-                type: error == null ? AppSnackType.success : AppSnackType.warning,
-              );
-            },
-          ),
-        ],
-      ),
+    await showSaleReceiptDialog(
+      context,
+      sale: sale,
+      items: items,
+      storeName: storeName,
+      pointsRedeemed: pointsRedeemed,
+      pointsValue: _loyalty.pointsValue(pointsRedeemed),
+      pointsEarned: pointsEarned,
+      justCompleted: true,
+    );
+  }
+
+  Future<void> _openDailySummary() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const DailySummaryScreen()),
     );
   }
 
@@ -528,6 +651,7 @@ class _PosScreenState extends State<PosScreen> {
   Widget _buildProductSection(AppStrings strings, {bool expanded = true}) {
     final products = _filteredProducts;
     final colors = AppColors.of(context);
+    final theme = Theme.of(context);
     final Widget grid;
     if (_products.isEmpty) {
       grid = Padding(
@@ -553,35 +677,96 @@ class _PosScreenState extends State<PosScreen> {
         physics: expanded ? null : const NeverScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
         gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: 170,
-          childAspectRatio: 0.95,
-          crossAxisSpacing: 8,
-          mainAxisSpacing: 8,
+          maxCrossAxisExtent: 176,
+          childAspectRatio: 0.9,
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 10,
         ),
         itemCount: products.length,
         itemBuilder: (context, index) {
           final product = products[index];
           final out = product.stock <= 0;
-          return AppCard(
+          final low = !out && product.minStock > 0 && product.stock <= product.minStock;
+          final stockColor = out ? colors.danger : (low ? colors.warning : colors.success);
+          return SurfaceCard(
             padding: const EdgeInsets.all(AppSpacing.sm),
             onTap: () => _addToCart(product),
+            borderColor: out ? colors.danger.withOpacity(0.35) : null,
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Icon(Icons.inventory_2_outlined, color: out ? colors.danger : colors.success),
-                const SizedBox(height: 4),
+                Row(
+                  children: <Widget>[
+                    MonogramTile(
+                      label: product.name,
+                      seed: product.category ?? product.name,
+                      size: 40,
+                    ),
+                    const Spacer(),
+                    if (product.taxExempt)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: colors.accentSurface,
+                          borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+                        ),
+                        child: Text(
+                          posV2Text(strings, 'tax_exempt_badge'),
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            color: colors.accent,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
                 Text(
                   product.name,
-                  textAlign: TextAlign.center,
+                  textAlign: TextAlign.start,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
                 ),
-                Text(Formatters.money(product.sellPrice),
-                    style: TextStyle(fontSize: 11, color: colors.muted)),
+                const SizedBox(height: 2),
                 Text(
-                  strings.f('available_qty', <String, Object>{'qty': product.stock.toStringAsFixed(0)}),
-                  style: TextStyle(fontSize: 11, color: out ? colors.danger : colors.success),
+                  '${posV2Text(strings, 'shelf_code_short')} ${shelfCodeFor(shelfCode: product.shelfCode, category: product.category, productId: product.id)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 10, color: colors.muted),
+                ),
+                const Spacer(),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        Formatters.money(product.sellPrice),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: stockColor.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+                      ),
+                      child: Text(
+                        product.stock.toStringAsFixed(0),
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: stockColor,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -601,13 +786,45 @@ class _PosScreenState extends State<PosScreen> {
                 onSubmitted: _handleBarcode,
               ),
               const SizedBox(height: AppSpacing.sm),
-              TextField(
-                controller: _searchController,
-                onChanged: (value) => setState(() => _query = value),
-                decoration: InputDecoration(
-                  hintText: strings.t('pos_search'),
-                  prefixIcon: const Icon(Icons.search),
-                ),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: TextField(
+                      controller: _searchController,
+                      onChanged: (value) => setState(() => _query = value),
+                      decoration: InputDecoration(
+                        hintText: strings.t('pos_search'),
+                        prefixIcon: const Icon(Icons.search),
+                        filled: true,
+                        fillColor: colors.card,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppSpacing.radiusCard),
+                          borderSide: BorderSide(color: colors.border),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppSpacing.radiusCard),
+                          borderSide: BorderSide(color: colors.border),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Tooltip(
+                    message: posV2Text(strings, 'daily_summary_open'),
+                    child: Material(
+                      color: colors.accentSurface,
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusCard),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(AppSpacing.radiusCard),
+                        onTap: _openDailySummary,
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          child: Icon(Icons.insights_outlined, color: colors.accent),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: AppSpacing.sm),
               SingleChildScrollView(
@@ -694,9 +911,105 @@ class _PosScreenState extends State<PosScreen> {
     );
   }
 
+  Widget _cartLineCard(AppStrings strings, int index) {
+    final colors = AppColors.of(context);
+    final theme = Theme.of(context);
+    final line = _cart[index];
+    final product = line.product;
+    final hasDiscount = line.discountAmount > 0;
+    return SurfaceCard(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              MonogramTile(
+                label: product.name,
+                seed: product.category ?? product.name,
+                size: 36,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      product.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${Formatters.money(product.sellPrice)} × ${_qtyLabel(line.quantity, product.unit)} ${product.unit}',
+                      style: TextStyle(fontSize: 12, color: colors.muted),
+                    ),
+                    if (hasDiscount)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          '- ${Formatters.money(line.discountAmount)}${line.percentDiscount > 0 ? ' (${_compactNumber(line.percentDiscount)}%)' : ''} → ${Formatters.money(line.net)}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: colors.accent,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: posV2Text(strings, 'line_discount'),
+                icon: Icon(
+                  Icons.percent,
+                  size: 18,
+                  color: hasDiscount ? colors.accent : colors.muted,
+                ),
+                onPressed: () => _editLineDiscount(index),
+              ),
+            ],
+          ),
+          Row(
+            children: <Widget>[
+              IconButton(
+                icon: const Icon(Icons.remove_circle_outline),
+                onPressed: () => _updateQuantity(index, line.quantity - _qtyStep(product)),
+              ),
+              Container(
+                constraints: const BoxConstraints(minWidth: 36),
+                alignment: Alignment.center,
+                child: Text(
+                  _qtyLabel(line.quantity, product.unit),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.add_circle_outline),
+                onPressed: () => _updateQuantity(index, line.quantity + _qtyStep(product)),
+              ),
+              const Spacer(),
+              Text(
+                Formatters.money(line.net),
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildCartSection(AppStrings strings) {
     final colors = AppColors.of(context);
-    return Padding(
+    final theme = Theme.of(context);
+    final totals = _quote.totals;
+    final pointsValue = _loyalty.pointsValue(_redeemPointsCount);
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -750,112 +1063,121 @@ class _PosScreenState extends State<PosScreen> {
           ],
           const SizedBox(height: AppSpacing.md),
           if (_cart.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+            SurfaceCard(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl, horizontal: AppSpacing.md),
               child: Column(
                 children: <Widget>[
                   Icon(Icons.shopping_cart_outlined, size: 48, color: colors.muted),
                   const SizedBox(height: 8),
                   Text(strings.t('pos_cart_empty')),
-                  Text(strings.t('pos_cart_empty_hint'), style: TextStyle(color: colors.muted, fontSize: 12)),
+                  Text(
+                    strings.t('pos_cart_empty_hint'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: colors.muted, fontSize: 12),
+                  ),
                 ],
               ),
             )
           else
-            for (var i = 0; i < _cart.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(_cart[i].product.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                          Text(
-                            '${Formatters.money(_cart[i].product.sellPrice)} × ${_qtyLabel(_cart[i].quantity, _cart[i].product.unit)} ${_cart[i].product.unit}',
-                            style: TextStyle(fontSize: 12, color: colors.muted),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.remove_circle_outline),
-                      onPressed: () => _updateQuantity(i, _cart[i].quantity - _qtyStep(_cart[i].product)),
-                    ),
-                    Text(_qtyLabel(_cart[i].quantity, _cart[i].product.unit)),
-                    IconButton(
-                      icon: const Icon(Icons.add_circle_outline),
-                      onPressed: () => _updateQuantity(i, _cart[i].quantity + _qtyStep(_cart[i].product)),
-                    ),
-                  ],
-                ),
-              ),
-          const Divider(height: AppSpacing.xl),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: TextField(
+            for (var i = 0; i < _cart.length; i++) _cartLineCard(strings, i),
+          const SizedBox(height: AppSpacing.sm),
+          SurfaceCard(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                TextField(
                   controller: _discountController,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(labelText: strings.t('pos_discount'), isDense: true),
+                  decoration: InputDecoration(
+                    labelText: strings.t('pos_discount'),
+                    prefixIcon: const Icon(Icons.local_offer_outlined, size: 18),
+                    isDense: true,
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: TextField(
-                  controller: _paidController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(labelText: strings.t('pos_paid'), isDense: true),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  value: _includeTax,
+                  onChanged: (value) => setState(() => _includeTax = value ?? true),
+                  title: Text('${strings.t('pos_include_tax')} (${_taxRate.toStringAsFixed(0)}%)'),
                 ),
-              ),
-            ],
-          ),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            value: _includeTax,
-            onChanged: (value) => setState(() => _includeTax = value ?? true),
-            title: Text('${strings.t('pos_include_tax')} (${_taxRate.toStringAsFixed(0)}%)'),
-          ),
-          Wrap(
-            spacing: 8,
-            children: <Widget>[
-              ChoiceChip(
-                label: Text(strings.t('pos_pay_cash')),
-                selected: _paymentMethod == 'cash',
-                onSelected: (_) => setState(() => _paymentMethod = 'cash'),
-              ),
-              ChoiceChip(
-                label: Text(strings.t('pos_pay_card')),
-                selected: _paymentMethod == 'card',
-                onSelected: (_) => setState(() => _paymentMethod = 'card'),
-              ),
-              ChoiceChip(
-                label: Text(strings.t('pos_pay_credit')),
-                selected: _paymentMethod == 'credit',
-                onSelected: (_) => setState(() => _paymentMethod = 'credit'),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          _receiptRow(strings.t('pos_subtotal'), Formatters.money(_subtotal)),
-          _receiptRow(strings.t('pos_discount'), '- ${Formatters.money(_discount)}'),
-          if (_pointsDiscount > 0)
-            _receiptRow(
-              saasText(strings, 'loyalty_points_discount'),
-              '- ${Formatters.money(_pointsDiscount)}',
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: <Widget>[
+                    ChoiceChip(
+                      label: Text(strings.t('pos_pay_cash')),
+                      selected: _paymentMethod == 'cash',
+                      onSelected: (_) => setState(() => _paymentMethod = 'cash'),
+                    ),
+                    ChoiceChip(
+                      label: Text(strings.t('pos_pay_card')),
+                      selected: _paymentMethod == 'card',
+                      onSelected: (_) => setState(() => _paymentMethod = 'card'),
+                    ),
+                    ChoiceChip(
+                      label: Text(strings.t('pos_pay_credit')),
+                      selected: _paymentMethod == 'credit',
+                      onSelected: (_) => setState(() => _paymentMethod = 'credit'),
+                    ),
+                  ],
+                ),
+                if (_paymentMethod != 'cash') ...<Widget>[
+                  const SizedBox(height: AppSpacing.sm),
+                  TextField(
+                    controller: _paidController,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                      labelText: strings.t('pos_paid'),
+                      isDense: true,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.md),
+                _receiptRow(strings.t('pos_subtotal'), Formatters.money(totals.subtotal)),
+                if (_lineDiscountTotal > 0)
+                  _receiptRow(
+                    posV2Text(strings, 'total_discounts'),
+                    '- ${Formatters.money(_lineDiscountTotal)}',
+                  ),
+                _receiptRow(strings.t('pos_discount'), '- ${Formatters.money(totals.discount)}'),
+                if (_pointsDiscount > 0)
+                  _receiptRow(
+                    saasText(strings, 'loyalty_points_discount'),
+                    '- ${Formatters.money(_pointsDiscount)}',
+                  ),
+                _receiptRow(strings.t('pos_tax'), Formatters.money(_taxAmount)),
+                const Divider(height: 20),
+                _receiptRow(
+                  strings.t('grand_total'),
+                  Formatters.money(_grandTotal),
+                  bold: true,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                ElevatedButton.icon(
+                  onPressed: _isSaving ? null : _completeSale,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: colors.accent,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusCard),
+                    ),
+                    textStyle: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  icon: _isSaving
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.point_of_sale),
+                  label: Text(strings.t('pos_complete_sale')),
+                ),
+              ],
             ),
-          _receiptRow(strings.t('pos_tax'), Formatters.money(_taxAmount)),
-          _receiptRow(strings.t('grand_total'), Formatters.money(_grandTotal), bold: true),
-          const SizedBox(height: AppSpacing.md),
-          ElevatedButton.icon(
-            onPressed: _isSaving ? null : _completeSale,
-            icon: _isSaving
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.point_of_sale),
-            label: Text(strings.t('pos_complete_sale')),
           ),
         ],
       ),

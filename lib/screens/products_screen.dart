@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../data/repositories/product_batch_repository.dart';
 import '../data/repositories/product_repository.dart';
 import '../l10n/app_strings.dart';
+import '../l10n/pos_v2_strings.dart';
 import '../models/models.dart';
 import '../services/analytics/fuzzy_search.dart';
 import '../state/app_settings_state.dart';
@@ -102,6 +103,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
     final minController = TextEditingController(text: (product?.minStock ?? 0).toStringAsFixed(0));
     final unitController = TextEditingController(text: product?.unit ?? settings.business.defaultUnit);
     final descController = TextEditingController(text: product?.description ?? '');
+    final shelfController = TextEditingController(text: product?.shelfCode ?? '');
+    var taxExempt = product?.taxExempt ?? false;
     final formKey = GlobalKey<FormState>();
     final saved = await showDialog<bool>(
       context: context,
@@ -110,7 +113,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
         content: SizedBox(
           width: 460,
           child: SingleChildScrollView(
-            child: Form(
+            child: StatefulBuilder(
+              builder: (context, setDialogState) => Form(
               key: formKey,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -152,8 +156,23 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   AppTextField(controller: unitController, label: strings.t('unit'), icon: Icons.straighten),
                   const SizedBox(height: AppSpacing.md),
                   AppTextField(controller: descController, label: strings.t('description'), icon: Icons.notes_outlined, maxLines: 2),
+                  const SizedBox(height: AppSpacing.md),
+                  AppTextField(controller: shelfController, label: posV2Text(strings, 'shelf_code_field'), icon: Icons.shelves),
+                  const SizedBox(height: AppSpacing.xs),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    value: taxExempt,
+                    onChanged: (value) => setDialogState(() => taxExempt = value),
+                    title: Text(posV2Text(strings, 'tax_exempt_field')),
+                    subtitle: Text(
+                      posV2Text(strings, 'tax_exempt_badge'),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
                 ],
               ),
+            ),
             ),
           ),
         ),
@@ -184,6 +203,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
           unit: unitController.text.trim().isEmpty ? settings.business.defaultUnit : unitController.text.trim(),
           description: descController.text.trim().isEmpty ? null : descController.text.trim(),
           branchId: branchId,
+          taxExempt: taxExempt,
+          shelfCode: shelfController.text.trim().isEmpty ? null : shelfController.text.trim(),
         );
       } else {
         await repo.update(
@@ -196,6 +217,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
             minStock: double.tryParse(minController.text.trim()) ?? product.minStock,
             unit: unitController.text.trim().isEmpty ? product.unit : unitController.text.trim(),
             description: descController.text.trim(),
+            taxExempt: taxExempt,
+            shelfCode: shelfController.text.trim(),
           ),
         );
       }
