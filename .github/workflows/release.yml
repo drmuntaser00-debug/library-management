@@ -1,0 +1,57 @@
+name: Release APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to attach the APK to (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  release-apk:
+    name: Build APK and attach to release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+          channel: stable
+          cache: true
+
+      - name: Prepare missing binary assets (fonts + images)
+        run: bash tool/ci/prepare_assets.sh
+
+      - name: Tune Gradle memory for GitHub runners
+        run: |
+          sed -i 's/-Xmx8G/-Xmx3G/g; s/-XX:MaxMetaspaceSize=4G/-XX:MaxMetaspaceSize=1G/g' android/gradle.properties || true
+
+      - name: flutter pub get
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release --android-skip-build-dependency-validation
+
+      - name: Upload APK as library-management.apk
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk library-management.apk
+          ls -lh library-management.apk
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "$TAG" --notes "تحديث التطبيق — $TAG"
+          fi
+          gh release upload "$TAG" library-management.apk --clobber
