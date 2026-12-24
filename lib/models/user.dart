@@ -63,6 +63,7 @@ class User {
     required this.passwordHash,
     required this.passwordSalt,
     required this.role,
+    this.jobTitle,
     required this.isActive,
     required this.createdAt,
     required this.updatedAt,
@@ -77,6 +78,9 @@ class User {
   final String passwordHash;
   final String passwordSalt;
   final UserRole role;
+
+  /// المسمى الوظيفي (من الوظائف الجاهزة للنشاط) لتحديد شاشة البداية بعد الدخول.
+  final String? jobTitle;
   final bool isActive;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -98,6 +102,7 @@ class User {
       passwordHash: (map['password_hash'] as String?) ?? '',
       passwordSalt: (map['password_salt'] as String?) ?? '',
       role: UserRole.fromString(map['role'] as String?),
+      jobTitle: map['job_title'] as String?,
       isActive: parseBool(map['is_active']),
       createdAt: createdAt,
       updatedAt: parseDate(map['updated_at']) ?? createdAt,
@@ -114,6 +119,7 @@ class User {
         'password_hash': passwordHash,
         'password_salt': passwordSalt,
         'role': role.value,
+        'job_title': jobTitle,
         'is_active': boolToInt(isActive),
         'created_at': createdAt.toIso8601String(),
         'updated_at': updatedAt.toIso8601String(),
@@ -125,6 +131,7 @@ class User {
     String? email,
     String? phone,
     UserRole? role,
+    String? jobTitle,
     bool? isActive,
     DateTime? updatedAt,
   }) {
@@ -137,6 +144,7 @@ class User {
       passwordHash: passwordHash,
       passwordSalt: passwordSalt,
       role: role ?? this.role,
+      jobTitle: jobTitle ?? this.jobTitle,
       isActive: isActive ?? this.isActive,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,

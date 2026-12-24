@@ -11,6 +11,7 @@ import 'database_schema.dart';
 import 'schema_v4.dart';
 import 'schema_v5.dart';
 import 'schema_v6.dart';
+import 'schema_v7.dart';
 import 'sync_triggers.dart';
 
 /// الغلاف الرئيسي لاتصال SQLite المحلي.
@@ -44,6 +45,8 @@ class AppDatabase {
     await SchemaV5.ensure(database);
     // إضافات الإصدار 6 (التذكيرات المخصصة وسجل الإشعارات) — IF NOT EXISTS.
     await SchemaV6.ensure(database);
+    // إضافات الإصدار 7 (المسمى الوظيفي للمستخدم) — IF NOT EXISTS/فحص الأعمدة.
+    await SchemaV7.ensure(database);
     // مشغلات سجل التدقيق تُنشأ أيضاً بـ IF NOT EXISTS لكل قاعدة قائمة.
     await AuditTriggers.ensure(database);
     return AppDatabase._(database);
