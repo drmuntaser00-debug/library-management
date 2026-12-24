@@ -286,6 +286,7 @@ class SalesRepository {
         orderStatus: 'completed',
         notes: notes,
         saleDate: nowDate,
+        branchId: resolvedBranchId,
         createdAt: nowDate,
         updatedAt: nowDate,
       );
