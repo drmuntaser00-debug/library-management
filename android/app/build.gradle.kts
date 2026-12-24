@@ -19,7 +19,7 @@ android {
     }
 
     kotlinOptions {
-        jmvTarget = JavaVersion.VERSION_11.toString()
+        jvmTarget = JavaVersion.VERSION_11.toString()
     }
 
     defaultConfig {
@@ -37,7 +37,7 @@ android {
             // يمكن استبداله لاحقاً عبر GitHub Secrets (شوف docs/RELEASE_SIGNING.md).
             val keystoreFile = file("release.p12")
             require(keystoreFile.exists()) {
-                "Missing release keystore: android/app/release.p12 (see docs/RELEASH_SIGNING.md)"
+                "Missing release keystore: android/app/release.p12 (see docs/RELEASE_SIGNING.md)"
             }
             storeFile = keystoreFile
             storeType = "PKCS12"
