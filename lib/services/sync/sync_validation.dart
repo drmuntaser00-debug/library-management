@@ -184,6 +184,12 @@ class SyncValidator {
           out[key] = cleaned;
           break;
       }
+      if (key == 'id') {
+        final idValue = out[key];
+        if (idValue is! int || idValue <= 0) {
+          return const SyncRowValidation.fail('INVALID_ID');
+        }
+      }
       final min = column.minValue;
       final max = column.maxValue;
       if (min != null && out[key] is num && (out[key] as num) < min) {
