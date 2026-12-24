@@ -46,10 +46,11 @@ void main() {
   });
 
   group('waiter role', () {
-    test('lands on tables and can read the kitchen screen with prices', () {
+    test('lands on tables and sees only tables/orders work', () {
       final sections = visibleSectionsFor(_user(UserRole.waiter), BusinessTemplate.restaurant);
-      expect(sections.contains(HomeSection.tables), isTrue);
-      expect(sections.contains(HomeSection.kitchen), isTrue);
+      expect(sections, <HomeSection>[HomeSection.tables]);
+      expect(sections.contains(HomeSection.kitchen), isFalse);
+      expect(sections.contains(HomeSection.pos), isFalse);
       expect(can(_user(UserRole.waiter), AppPermission.viewPrices), isTrue);
       expect(landingSectionFor(_user(UserRole.waiter), sections), HomeSection.tables);
     });
