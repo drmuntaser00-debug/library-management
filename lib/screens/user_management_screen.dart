@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/repositories/auth_repository.dart';
+import '../domain/verticals/job_titles.dart';
 import '../domain/verticals/role_templates.dart';
 import '../l10n/app_strings.dart';
+import '../l10n/feature_strings.dart';
 import '../models/models.dart';
 import '../state/app_settings_state.dart';
 import '../state/auth_state.dart';
@@ -71,6 +73,9 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     final emailController = TextEditingController();
     final passwordController = TextEditingController();
     UserRole role = roles.contains(UserRole.cashier) ? UserRole.cashier : roles.first;
+    final businessId = context.read<AppSettingsState>().business.id;
+    final jobPresets = jobTitlePresetsFor(businessId);
+    String? jobTitle;
     final formKey = GlobalKey<FormState>();
     final saved = await showDialog<bool>(
       context: context,
@@ -130,6 +135,29 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ),
+                    const SizedBox(height: AppSpacing.md),
+                    DropdownButtonFormField<String?>(
+                      value: jobTitle,
+                      items: <DropdownMenuItem<String?>>[
+                        DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text(featureText(strings, 'job_title_none')),
+                        ),
+                        for (final preset in jobPresets)
+                          DropdownMenuItem<String?>(
+                            value: preset.id,
+                            child: Text(preset.title(languageCode)),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        setDialogState(() {
+                          jobTitle = value;
+                          final preset = value == null ? null : findJobTitlePreset(businessId, value);
+                          if (preset != null) role = preset.role;
+                        });
+                      },
+                      decoration: InputDecoration(labelText: featureText(strings, 'job_title')),
+                    ),
                   ],
                 ),
               ),
@@ -155,6 +183,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
             email: emailController.text.trim().isEmpty ? null : emailController.text.trim(),
             fullName: fullNameController.text.trim().isEmpty ? null : fullNameController.text.trim(),
             role: role,
+            jobTitle: jobTitle,
           );
       if (!mounted) return;
       showAppSnackBar(context, strings.t('user_saved'), type: AppSnackType.success);
