@@ -23,22 +23,103 @@ String hubLoginErrorKey(String? code) {
     case 'HUB_AUTH_INVALID':
     case 'HUB_AUTH_401':
     case 'HUB_AUTH_403':
-H™]\›ˆ	ÚX—ÛÙÚ[—Ù\œ—ÝÜ›Û™×ØÜ™Y[X[ÉÎÂˆØ\ÙH	ÒP—ÕS”‘PPÒP“IÎ‚ˆ™]\›ˆ	ÚX—ÛÙÚ[—Ù\œ—Ý[œ™XXÚX›IÎÂˆØ\ÙH	ÓPSQÑT—ÔÑT•‘T—ÑU’PÑWÓÓ“IÎ‚ˆ™]\›ˆ	ÚX—ÛÙÚ[—Ù\œ—ÛX[˜YÙ\—ÜÙ\™\—Ù]šXÙWÛÛ›IÎÂˆØ\ÙH	ÔÑT•‘T—ÐPÐÓÕS•ÔÑT•‘T—ÑU’PÑWÓÓ“IÎ‚ˆ™]\›ˆ	ÚX—ÛÙÚ[—Ù\œ—ÜÙ\™\—ØXØÛÝ[Ù]šXÙWÛÛ›IÎÂˆØ\ÙH	ÔUWÓSRUQ	Î‚ˆ™]\›ˆ	ÚX—ÛÙÚ[—Ù\œ—Ü˜]WÛ[Z]Y	ÎÂˆØ\ÙH	ÒP—ÐUUÐQÔ‘TÔÓ”ÑIÎ‚ˆØ\ÙH	ÒP—ÐUUÓ“×ÕÒÑS‰Î‚ˆ™]\›ˆ	ÚX—ÛÙÚ[—Ù\œ—Ø˜YÜ™\ÜÛœÙIÎÂˆY˜][‚ˆ™]\›ˆ	ÚX—ÛÙÚ[—Ù\œ—ÙÙ[™\šXÉÎÂˆBŸB‚˜Û\ÜÈX“ÙÚ[“Ý]ÛÛYHÂˆÛÛœÝX“ÙÚ[“Ý]ÛÛYK—ÊÝ\ËœÙ\ÜÚ[Û‹\Ë™\œ›ÜÛÙ_JNÂ‚ˆÛÛœÝX“ÙÚ[“Ý]ÛÛYKœÝXØÙ\ÜÊXÛY[Ù\ÜÚ[ÛˆÙ\ÜÚ[ÛŠHˆ\Ë—ÊÙ\ÜÚ[ÛŽˆÙ\ÜÚ[ÛŠNÂˆÛÛœÝX“ÙÚ[“Ý]ÛÛYK™˜Z[\™JÝš[™ÈÛÙJHˆ\Ë—Ê\œ›ÜÛÙNˆÛÙJNÂ‚ˆš[˜[XÛY[Ù\ÜÚ[ÛÈÙ\ÜÚ[ÛŽÂˆš[˜[Ýš[™ÏÈ\œ›ÜÛÙNÂ‚ˆ›ÛÛÙ]\ÔÝXØÙ\ÜÈOˆÙ\ÜÚ[ÛˆOH[ÂˆÝš[™ÈÙ]\œ›Ü’Ù^HOˆX“ÙÚ[‘\œ›Ü’Ù^J\œ›ÜÛÙJNÂŸB‚\YYˆX“ÙÚ[Û[H]\™OXÛY[Ù\ÜÚ[Ûˆ[˜Ý[ÛŠÂˆ™\]Z\™YÝš[™ÈX•\›ˆ™\]Z\™YÝš[™È\Ù\›˜[YKˆ™\]Z\™YÝš[™È\ÜÝÛÜ™ŸJNÂ‚‘]\™OX“ÙÚ[“Ý]ÛÛYOˆ][\X“ÙÚ[ŠÂˆ™\]Z\™YÝš[™ÈX•\›ˆ™\]Z\™YÝš[™È\Ù\›˜[YKˆ™\]Z\™YÝš[™È\ÜÝÛÜ™ˆ™\]Z\™YX“ÙÚ[Ø[ÙÚ[‹ŸJH\Þ[˜ÈÂˆš[˜[›Ü›X[^™YH›Ü›X[^™RX•\›
-X•\›
-NÂˆYˆ
-›Ü›X[^™Yš\Ñ[\JH™]\›ˆÛÛœÝX“ÙÚ[“Ý]ÛÛYK™˜Z[\™J	ÒP—ÕT“ÒS•SQ	ÊNÂˆš[˜[\Ù\ˆH\Ù\›˜[YKš[J
-NÂˆYˆ
-\Ù\‹š\Ñ[\JH™]\›ˆÛÛœÝX“ÙÚ[“Ý]ÛÛYK™˜Z[\™J	ÒP—ÕTÑT“SQWÔ‘TURT‘Q	ÊNÂˆYˆ
-\ÜÝÛÜ™š\Ñ[\JH™]\›ˆÛÛœÝX“ÙÚ[“Ý]ÛÛYK™˜Z[\™J	ÒP—ÔTÔÕÓÔ‘Ô‘TURT‘Q	ÊNÂˆžHÂˆš[˜[Ù\ÜÚ[ÛˆH]ØZ]ÙÚ[ŠX•\›ˆ›Ü›X[^™Y\Ù\›˜[YNˆ\Ù\‹\ÜÝÛÜ™ˆ\ÜÝÛÜ™
-NÂˆ™]\›ˆX“ÙÚ[“Ý]ÛÛYKœÝXØÙ\ÜÊÙ\ÜÚ[ÛŠNÂˆHÛˆX]]^Ù\[ÛˆØ]Ú
-JHÂˆ™]\›ˆX“ÙÚ[“Ý]ÛÛYK™˜Z[\™JK›Y\ÜØYÙJNÂˆHØ]Ú
-ÊHÂˆ™]\›ˆÛÛœÝX“ÙÚ[“Ý]ÛÛYK™˜Z[\™J	ÒP—ÕS”‘PPÒP“IÊNÂˆBŸB‚•\Ù\ˆ\Ù\‘œ›ÛRX”Ù\ÜÚ[ÛŠXÛY[Ù\ÜÚ[ÛˆÙ\ÜÚ[ÛŠHÂˆš[˜[›ÝÈH]U[YK››ÝÊ
-NÂˆš[˜[›Ø•]HHÙ\ÜÚ[Û‹š›Ø•]Kš[J
-NÂˆš[˜[[˜[YHHÙ\ÜÚ[Û‹™\Ü^S˜[YKš[J
-NÂˆ™]\›ˆ\Ù\ŠˆYˆ[ˆ\Ù\›˜[YNˆÙ\ÜÚ[Û‹\Ù\›˜[YKš[J
-Kˆ[˜[YNˆ[˜[YKš\Ñ[\HÈÙ\ÜÚ[Û‹\Ù\›˜[YKš[J
-Hˆ[˜[YKˆ\ÜÝÛÜ™\Úˆ	ÉËˆ\ÜÝÛÜ™Ø[ˆ	ÉËˆ›ÛNˆ\Ù\”›ÛK™œ›ÛTÝš[™ÊÙ\ÜÚ[Û‹œ›ÛJKˆ›Ø•]Nˆ›Ø•]Kš\Ñ[\HÈ[ˆ›Ø•]Kˆœ˜[˜ÚYˆÙ\ÜÚ[Û‹˜œ˜[˜ÚYˆ\ÐXÝ]™NˆYKˆÜ™X]Y]ˆ›ÝËˆ\]Y]ˆ›ÝËˆ
-NÂŸB‚˜Û\ÜÈØØ[]]ÛXÞHÂˆØØ[]]ÛXÞK—Ê
-NÂ‚ˆÝ]XÈ›ÛÛ[ÝÓØØ[š\œÝYZ[ŠÂˆ™\]Z\™Y›ÛÛXÛY[ÛÛ™šYÝ\™Yˆ™\]Z\™Y[ØØ[\Ù\ÛÝ[ˆJHO‚ˆZXÛY[ÛÛ™šYÝ\™Y	‰ˆØØ[\Ù\ÛÝ[OHÂ‚ˆÝ]XÈ›ÛÛ[ÝÓØØ[ÚYÛ\
-Âˆ™\]Z\™Y›ÛÛXÛY[ÛÛ™šYÝ\™Yˆ™\]Z\™Y[ØØ[\Ù\ÛÝ[ˆJHO‚ˆ[ÝÓØØ[š\œÝYZ[ŠˆXÛY[ÛÛ™šYÝ\™YˆXÛY[ÛÛ™šYÝ\™YˆØØ[\Ù\ÛÝ[ˆØØ[\Ù\ÛÝ[ˆ
-NÂ‚ˆÝ]XÈ›ÛÛÚÝÓØØ[ÙÚ[ŠÂˆ™\]Z\™Y›ÛÛXÛY[ÛÛ™šYÝ\™Yˆ™\]Z\™Y[ØØ[\Ù\ÛÝ[ˆJHO‚ˆØØ[\Ù\ÛÝ[ˆÂŸB
+      return 'hub_login_err_wrong_credentials';
+    case 'HUB_UNREACHABLE':
+      return 'hub_login_err_unreachable';
+    case 'MANAGER_SERVER_DEVICE_ONLY':
+      return 'hub_login_err_manager_server_device_only';
+    case 'SERVER_ACCOUNT_SERVER_DEVICE_ONLY':
+      return 'hub_login_err_server_account_device_only';
+    case 'RATE_LIMITED':
+      return 'hub_login_err_rate_limited';
+    case 'HUB_AUTH_BAD_RESPONSE':
+    case 'HUB_AUTH_NO_TOKEN':
+      return 'hub_login_err_bad_response';
+    default:
+      return 'hub_login_err_generic';
+  }
+}
+
+class HubLoginOutcome {
+  const HubLoginOutcome._({this.session, this.errorCode});
+
+  const HubLoginOutcome.success(HubClientSession session) : this._(session: session);
+  const HubLoginOutcome.failure(String code) : this._(errorCode: code);
+
+  final HubClientSession? session;
+  final String? errorCode;
+
+  bool get isSuccess => session != null;
+  String get errorKey => hubLoginErrorKey(errorCode);
+}
+
+typedef HubLoginCall = Future<HubClientSession> Function({
+  required String hubUrl,
+  required String username,
+  required String password,
+});
+
+Future<HubLoginOutcome> attemptHubLogin({
+  required String hubUrl,
+  required String username,
+  required String password,
+  required HubLoginCall login,
+}) async {
+  final normalized = normalizeHubUrl(hubUrl);
+  if (normalized.isEmpty) return const HubLoginOutcome.failure('HUB_URL_INVALID');
+  final user = username.trim();
+  if (user.isEmpty) return const HubLoginOutcome.failure('HUB_USERNAME_REQUIRED');
+  if (password.isEmpty) return const HubLoginOutcome.failure('HUB_PASSWORD_REQUIRED');
+  try {
+    final session = await login(hubUrl: normalized, username: user, password: password);
+    return HubLoginOutcome.success(session);
+  } on HubAuthException catch (e) {
+    return HubLoginOutcome.failure(e.message);
+  } catch (_) {
+    return const HubLoginOutcome.failure('HUB_UNREACHABLE');
+  }
+}
+
+User userFromHubSession(HubClientSession session) {
+  final now = DateTime.now();
+  final jobTitle = session.jobTitle.trim();
+  final fullName = session.displayName.trim();
+  return User(
+    id: null,
+    username: session.username.trim(),
+    fullName: fullName.isEmpty ? session.username.trim() : fullName,
+    passwordHash: '',
+    passwordSalt: '',
+    role: UserRole.fromString(session.role),
+    jobTitle: jobTitle.isEmpty ? null : jobTitle,
+    branchId: session.branchId,
+    isActive: true,
+    createdAt: now,
+    updatedAt: now,
+  );
+}
+
+class LocalAuthPolicy {
+  LocalAuthPolicy._();
+
+  static bool allowLocalFirstAdmin({
+    required bool hubClientConfigured,
+    required int localUserCount,
+  }) =>
+      !hubClientConfigured && localUserCount == 0;
+
+  static bool allowLocalSignup({
+    required bool hubClientConfigured,
+    required int localUserCount,
+  }) =>
+      allowLocalFirstAdmin(
+        hubClientConfigured: hubClientConfigured,
+        localUserCount: localUserCount,
+      );
+
+  static bool showLocalLogin({
+    required bool hubClientConfigured,
+    required int localUserCount,
+  }) =>
+      localUserCount > 0;
+}

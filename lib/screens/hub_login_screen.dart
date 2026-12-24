@@ -6,6 +6,7 @@ import '../l10n/app_strings.dart';
 import '../l10n/feature_strings.dart';
 import '../services/sync/hub_client_mode.dart';
 import '../services/sync/hub_login_flow.dart';
+import '../services/sync/sync_realtime.dart';
 import '../state/auth_state.dart';
 import '../state/branch_state.dart';
 import '../state/hub_mode_state.dart';
@@ -148,6 +149,13 @@ class _HubLoginScreenState extends State<HubLoginScreen> {
     }
     try {
       await authState.signInWithHubSession(session);
+      // تشغيل المزامنة اللحظية فور الدخول.
+      try {
+        await context.read<SyncRealtime>().start(
+              deviceId: lanSync.deviceId,
+              deviceName: lanSync.deviceName,
+            );
+      } catch (_) {}
       hubService.startHeartbeat(
         deviceId: lanSync.deviceId,
         deviceName: lanSync.deviceName,
