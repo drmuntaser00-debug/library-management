@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/repositories/restaurant_table_repository.dart';
 import '../data/repositories/settings_repository.dart';
@@ -21,6 +22,7 @@ import '../theme/app_spacing.dart';
 import 'app_card.dart';
 import 'app_snackbar.dart';
 import 'app_text_field.dart';
+import 'app_web_view.dart';
 import 'lan_sync_card.dart';
 import 'primary_button.dart';
 import 'qr_view.dart';
@@ -99,6 +101,32 @@ class _LanSettingsCardState extends State<LanSettingsCard> {
     await Clipboard.setData(ClipboardData(text: value));
     if (!mounted) return;
     showAppSnackBar(context, lanText(strings, 'lan_copied'), type: AppSnackType.success);
+  }
+
+  Future<void> _previewPortal() async {
+    final strings = context.s;
+    final state = context.read<LanServerState>();
+    final url = state.portalUrl();
+    if (url == null) return;
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    if (!supportsInAppWebView) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+      return;
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => AppWebViewScreen(
+          title: lanText(strings, 'lan_portal_preview'),
+          url: url,
+          openExternalLabel: lanText(strings, 'lan_open_in_browser'),
+          onOpenExternal: () {
+            launchUrl(uri, mode: LaunchMode.externalApplication);
+          },
+        ),
+      ),
+    );
   }
 
   Future<String> _storeName(AppStrings strings) async {
@@ -410,6 +438,12 @@ class _LanSettingsCardState extends State<LanSettingsCard> {
                 icon: Icons.qr_code_2,
                 onPressed: _printQrSheet,
               ),
+              if (running && state.captivePortal && state.portalUrl() != null)
+                AppSecondaryButton(
+                  label: lanText(strings, 'lan_portal_preview'),
+                  icon: Icons.public_outlined,
+                  onPressed: _previewPortal,
+                ),
               AppSecondaryButton(
                 label: lanText(strings, 'lan_open_orders'),
                 icon: Icons.receipt_long_outlined,

@@ -58,6 +58,15 @@ dependencies:
   # تخزين مفتاح API لمزوّد الذكاء الاصطناعي في التخزين الآمن للجهاز
   flutter_secure_storage: ^9.2.4
 
+  # اختيار صور المنتجات من الكاميرا/المعرض وحفظها محلياً
+  image_picker: ^1.1.2
+
+  # عرض بث الكاميرات وصفحة البوابة جوه التطبيق
+  webview_flutter: ^4.10.0
+
+  # اختيار ملف نسخة احتياطية من خارج التطبيق للاستعادة
+  file_picker: ^10.1.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

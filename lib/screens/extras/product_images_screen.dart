@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/database/app_database.dart';
@@ -8,6 +10,7 @@ import '../../data/repositories/product_repository.dart';
 import '../../l10n/app_strings.dart';
 import '../../l10n/extras_v5_strings.dart';
 import '../../models/models.dart';
+import '../../services/product_image_storage.dart';
 import '../../state/branch_state.dart';
 import '../../theme/app_spacing.dart';
 import '../../utils/type_parsers.dart';
@@ -18,7 +21,8 @@ import '../../widgets/app_search_field.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/loading_state.dart';
 
-/// إدارة صور المنتجات (رابط صورة أو Data URI) التي تظهر في منيو الشبكة المحلية.
+/// إدارة صور المنتجات (رابط صورة أو Data URI أو صورة محلية من الكاميرا/المعرض)
+/// التي تظهر في منيو الشبكة المحلية.
 class ProductImagesScreen extends StatefulWidget {
   const ProductImagesScreen({super.key});
 
@@ -77,6 +81,17 @@ class _ProductImagesScreenState extends State<ProductImagesScreen> {
     await _load();
   }
 
+  Future<void> _pickAndSave(Product product, ImageSource source) async {
+    try {
+      final path = await ProductImageStorage.pick(source);
+      if (path == null || !mounted) return;
+      await _saveImage(product, path);
+    } catch (_) {
+      if (!mounted) return;
+      showAppSnackBar(context, v5Text(context.s, 'x5_image_pick_failed'), type: AppSnackType.error);
+    }
+  }
+
   Widget? _preview(String? url, double size) {
     if (url == null || url.isEmpty) return null;
     if (url.startsWith('data:image')) {
@@ -92,6 +107,16 @@ class _ProductImagesScreenState extends State<ProductImagesScreen> {
     if (url.startsWith('http')) {
       return Image.network(
         url,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => Icon(Icons.broken_image_outlined, size: size * 0.5),
+      );
+    }
+    final file = File(url);
+    if (file.existsSync()) {
+      return Image.file(
+        file,
         width: size,
         height: size,
         fit: BoxFit.cover,
@@ -141,6 +166,7 @@ class _ProductImagesScreenState extends State<ProductImagesScreen> {
                       previewSize: previewSize,
                       preview: _preview(product.imageUrl, previewSize),
                       onSave: (value) => _saveImage(product, value),
+                      onPick: (source) => _pickAndSave(product, source),
                     ),
               ],
             ),
@@ -155,12 +181,14 @@ class _ProductImageCard extends StatefulWidget {
     required this.previewSize,
     required this.preview,
     required this.onSave,
+    required this.onPick,
   });
 
   final Product product;
   final double previewSize;
   final Widget? preview;
   final ValueChanged<String> onSave;
+  final ValueChanged<ImageSource> onPick;
 
   @override
   State<_ProductImageCard> createState() => _ProductImageCardState();
@@ -179,6 +207,31 @@ class _ProductImageCardState extends State<_ProductImageCard> {
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  Future<void> _showPickOptions() async {
+    final strings = context.s;
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: Text(v5Text(strings, 'x5_pick_camera')),
+              onTap: () => Navigator.of(sheetContext).pop(ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text(v5Text(strings, 'x5_pick_gallery')),
+              onTap: () => Navigator.of(sheetContext).pop(ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source != null) widget.onPick(source);
   }
 
   @override
@@ -211,6 +264,15 @@ class _ProductImageCardState extends State<_ProductImageCard> {
                     labelText: v5Text(strings, 'x5_image_url'),
                     hintText: v5Text(strings, 'x5_image_hint'),
                     isDense: true,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton.icon(
+                    onPressed: _showPickOptions,
+                    icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
+                    label: Text(v5Text(strings, 'x5_pick_image')),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),

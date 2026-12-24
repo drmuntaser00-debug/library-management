@@ -89,5 +89,9 @@
 	<string>التطبيق يستخدم البلوتوث للاتصال بطابعة الإيصالات الحرارية وطباعة الفواتير.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>التطبيق يستخدم الشبكة المحلية للطباعة على طابعة الشبكة (Wi-Fi) في نفس المكان.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>التطبيق يستخدم الكاميرا لتصوير صور المنتجات.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>التطبيق يستخدم مكتبة الصور لاختيار صور المنتجات.</string>
 </dict>
 </plist>

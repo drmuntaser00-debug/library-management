@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
 import '../../data/repositories/order_repository.dart';
 import '../../data/repositories/product_repository.dart';
 import '../../data/repositories/restaurant_table_repository.dart';
@@ -203,6 +206,10 @@ class LanOrderServer {
         await _serveMenuJson(request);
         return;
       }
+      if (path.startsWith('/images/') && request.method == 'GET') {
+        await _serveImage(request, path.substring('/images/'.length));
+        return;
+      }
       if (path == '/api/orders' && request.method == 'POST') {
         await _createOrder(request);
         return;
@@ -274,13 +281,14 @@ class LanOrderServer {
     for (final product in products) {
       if (product.id == null) continue;
       final category = (product.category ?? '').trim().isEmpty ? 'عام' : product.category!.trim();
+      final image = await _menuImageUrl(product.imageUrl);
       grouped.putIfAbsent(category, () => <Map<String, dynamic>>[]).add(<String, dynamic>{
         'id': product.id,
         'name': product.name,
         'price': product.sellPrice,
         'unit': product.unit,
         'description': product.description ?? '',
-        'image': product.imageUrl ?? '',
+        'image': image,
       });
     }
     final categoryNames = grouped.keys.toList()..sort();
@@ -293,6 +301,66 @@ class LanOrderServer {
           <String, dynamic>{'name': name, 'items': grouped[name]},
       ],
     });
+  }
+
+  /// رابط صورة المنتج في منيو HTML: data URI أو رابط خارجي كما هو، أو صورة
+  /// محلية محفوظة في مجلد التطبيق تُقدَّم عبر هذا السيرفر المحلي.
+  Future<String> _menuImageUrl(String? raw) async {
+    final value = (raw ?? '').trim();
+    if (value.isEmpty) return '';
+    if (value.startsWith('data:image') || value.startsWith('http://') || value.startsWith('https://')) {
+      return value;
+    }
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final imagesDir = p.normalize(p.join(dir.path, 'product_images'));
+      final normalized = p.normalize(value);
+      if (!p.isWithin(imagesDir, normalized)) return '';
+      final file = File(normalized);
+      if (!await file.exists()) return '';
+      final name = p.basename(normalized);
+      final suffix = _requireToken && _token.isNotEmpty ? '?k=$_token' : '';
+      return '/images/${Uri.encodeComponent(name)}$suffix';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  Future<void> _serveImage(HttpRequest request, String encodedName) async {
+    String name;
+    try {
+      name = Uri.decodeComponent(encodedName);
+    } catch (_) {
+      name = '';
+    }
+    if (name.isEmpty || name.contains('/') || name.contains('\\') || name.contains('..')) {
+      await _writeJson(request, 404, <String, dynamic>{'error': 'NOT_FOUND'});
+      return;
+    }
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final file = File(p.join(dir.path, 'product_images', name));
+      if (!await file.exists()) {
+        await _writeJson(request, 404, <String, dynamic>{'error': 'NOT_FOUND'});
+        return;
+      }
+      final bytes = await file.readAsBytes();
+      final lower = name.toLowerCase();
+      final mime = lower.endsWith('.png')
+          ? 'image/png'
+          : lower.endsWith('.webp')
+              ? 'image/webp'
+              : lower.endsWith('.gif')
+                  ? 'image/gif'
+                  : 'image/jpeg';
+      request.response.statusCode = 200;
+      request.response.headers.contentType = ContentType.parse(mime);
+      request.response.headers.set('Cache-Control', 'public, max-age=86400');
+      request.response.add(bytes);
+      await request.response.close();
+    } catch (_) {
+      await _writeJson(request, 500, <String, dynamic>{'error': 'SERVER_ERROR'});
+    }
   }
 
   Future<void> _createOrder(HttpRequest request) async {

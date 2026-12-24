@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -20,7 +24,7 @@ import '../widgets/secondary_button.dart';
 import '../widgets/section_header.dart';
 
 /// شاشة النسخ الاحتياطي خارج مساحة التطبيق (مجلد التنزيلات): إنشاء نسخة الآن،
-/// قائمة النسخ بالتواريخ والأحجام، استعادة أو حذف، وتشفير اختياري بـ PIN.
+/// قائمة النسخ بالتواريخ والأحجام، استعادة أو حذف، واستعادة من ملف خارجي، وتشفير اختياري بـ PIN.
 class PublicBackupScreen extends StatefulWidget {
   const PublicBackupScreen({super.key});
 
@@ -169,6 +173,73 @@ class _PublicBackupScreenState extends State<PublicBackupScreen> {
       }
       return;
     }
+    await _confirmAndImport(content);
+  }
+
+  Future<void> _restoreFromFile() async {
+    final strings = context.s;
+    if (_busy) return;
+    setState(() => _busy = true);
+    String? content;
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: <String>['json'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final picked = result.files.first;
+      final bytes = picked.bytes;
+      if (bytes != null) {
+        content = utf8.decode(bytes);
+      } else if (picked.path != null && picked.path!.isNotEmpty) {
+        content = await File(picked.path!).readAsString();
+      }
+    } catch (_) {
+      content = null;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (content == null) {
+      if (mounted) {
+        showAppSnackBar(context, saasText(strings, 'backup_restore_invalid'), type: AppSnackType.error);
+      }
+      return;
+    }
+    final publicService = context.read<PublicBackupService>();
+    final pin = _pinController.text.trim();
+    String decoded;
+    try {
+      decoded = publicService.decodeContent(content, pin: pin);
+    } on FormatException catch (error) {
+      if (error.message != 'BACKUP_PIN_REQUIRED' && error.message != 'BACKUP_BAD_PIN') {
+        if (mounted) {
+          showAppSnackBar(context, saasText(strings, 'backup_restore_invalid'), type: AppSnackType.error);
+        }
+        return;
+      }
+      if (!mounted) return;
+      final asked = await _askPin();
+      if (asked == null) return;
+      try {
+        decoded = publicService.decodeContent(content, pin: asked);
+      } catch (_) {
+        if (mounted) {
+          showAppSnackBar(context, featureText(strings, 'backup_public_pin_wrong'), type: AppSnackType.error);
+        }
+        return;
+      }
+    } catch (_) {
+      if (mounted) {
+        showAppSnackBar(context, saasText(strings, 'backup_restore_invalid'), type: AppSnackType.error);
+      }
+      return;
+    }
+    await _confirmAndImport(decoded);
+  }
+
+  Future<void> _confirmAndImport(String content) async {
+    final strings = context.s;
     if (!mounted) return;
     final confirmed = await showConfirmDialog(
       context,
@@ -241,6 +312,13 @@ class _PublicBackupScreenState extends State<PublicBackupScreen> {
                   loading: _busy,
                   expanded: true,
                   onPressed: _busy ? null : _backupNow,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                AppSecondaryButton(
+                  label: featureText(strings, 'backup_public_restore_from_file'),
+                  icon: Icons.upload_file_outlined,
+                  expanded: true,
+                  onPressed: _busy ? null : _restoreFromFile,
                 ),
                 const SizedBox(height: AppSpacing.md),
                 SwitchListTile(

@@ -14,12 +14,13 @@ import '../../widgets/app_card.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/app_snackbar.dart';
 import '../../widgets/app_text_field.dart';
+import '../../widgets/app_web_view.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/loading_state.dart';
 
 /// الكاميرات: إعداد الكاميرات (اسم، RTSP، مستخدم/كلمة مرور، مفعّلة)،
-/// وعرض لقطة من السيرفر المحلي أو فتح البث في المتصفح (RTSP لا يعمل مباشرة بالبث).
+/// وعرض لقطة من السيرفر المحلي أو فتح البث في WebView داخل التطبيق (RTSP لا يعمل مباشرة بالبث).
 class StudyCamerasScreen extends StatefulWidget {
   const StudyCamerasScreen({super.key});
 
@@ -170,17 +171,38 @@ class _StudyCamerasScreenState extends State<StudyCamerasScreen> {
     _load();
   }
 
+  Future<void> _openUrlInApp(String url, String title) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    if (!supportsInAppWebView) {
+      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched && mounted) {
+        showAppSnackBar(context, studyCafeText(context.s, 'sc_camera_hint'), type: AppSnackType.warning);
+      }
+      return;
+    }
+    final strings = context.s;
+    if (!mounted) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => AppWebViewScreen(
+          title: title,
+          url: url,
+          openExternalLabel: studyCafeText(strings, 'sc_open_in_browser'),
+          onOpenExternal: () {
+            launchUrl(uri, mode: LaunchMode.externalApplication);
+          },
+        ),
+      ),
+    );
+  }
+
   Future<void> _openLive(StudyCamera camera) async {
     final client = StudyServerClient(_serverUrl);
     final url = camera.hlsUrl != null && camera.hlsUrl!.trim().isNotEmpty
         ? camera.hlsUrl!.trim()
         : client.liveUrl(camera.id ?? 0);
-    final uri = Uri.tryParse(url);
-    if (uri == null) return;
-    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!launched && mounted) {
-      showAppSnackBar(context, studyCafeText(context.s, 'sc_camera_hint'), type: AppSnackType.warning);
-    }
+    await _openUrlInApp(url, camera.name);
   }
 
   void _refreshSnapshots() {
@@ -286,28 +308,36 @@ class _StudyCamerasScreenState extends State<StudyCamerasScreen> {
                                 ),
                               ],
                             ),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                              child: AspectRatio(
-                                aspectRatio: 16 / 9,
-                                child: ColoredBox(
-                                  color: colors.border,
-                                  child: camera.id == null
-                                      ? const SizedBox.shrink()
-                                      : Image.network(
-                                          '${client.snapshotUrl(camera.id!)}?t=$_snapshotStamp',
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (context, error, stack) => Center(
-                                            child: Padding(
-                                              padding: const EdgeInsets.all(AppSpacing.md),
-                                              child: Text(
-                                                studyCafeText(strings, 'sc_camera_hint'),
-                                                textAlign: TextAlign.center,
-                                                style: Theme.of(context).textTheme.bodySmall,
+                            GestureDetector(
+                              onTap: camera.id == null
+                                  ? null
+                                  : () => _openUrlInApp(
+                                        '${client.snapshotUrl(camera.id!)}?t=$_snapshotStamp',
+                                        camera.name,
+                                      ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                                child: AspectRatio(
+                                  aspectRatio: 16 / 9,
+                                  child: ColoredBox(
+                                    color: colors.border,
+                                    child: camera.id == null
+                                        ? const SizedBox.shrink()
+                                        : Image.network(
+                                            '${client.snapshotUrl(camera.id!)}?t=$_snapshotStamp',
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (context, error, stack) => Center(
+                                              child: Padding(
+                                                padding: const EdgeInsets.all(AppSpacing.md),
+                                                child: Text(
+                                                  studyCafeText(strings, 'sc_camera_hint'),
+                                                  textAlign: TextAlign.center,
+                                                  style: Theme.of(context).textTheme.bodySmall,
+                                                ),
                                               ),
                                             ),
                                           ),
-                                        ),
+                                  ),
                                 ),
                               ),
                             ),

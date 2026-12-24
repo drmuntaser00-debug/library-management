@@ -128,6 +128,16 @@ class PublicBackupService {
     return PublicBackupArchive.decrypt(content, effectivePin);
   }
 
+  /// يفك تشفير محتوى نسخة (مثلاً ملف مختار من خارج التطبيق) بالـ PIN المعطى.
+  String decodeContent(String content, {String? pin}) {
+    if (!PublicBackupArchive.isEncrypted(content)) return content;
+    final effectivePin = (pin ?? '').trim();
+    if (effectivePin.isEmpty) {
+      throw const FormatException('BACKUP_PIN_REQUIRED');
+    }
+    return PublicBackupArchive.decrypt(content, effectivePin);
+  }
+
   /// النسخة التلقائية اليومية: تعمل لو مفعّلة والآخر نسخة أقدم من 24 ساعة.
   Future<bool> autoBackupIfDue({DateTime? now}) async {
     try {
