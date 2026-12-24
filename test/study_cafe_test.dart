@@ -9,7 +9,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 void main() {
   sqfliteFfiInit();
 
-  group('Ù‚ÙˆØ§Ø¹Ø¯ Ù…ÙƒØªØ¨Ø© Ø§Ù„Ù…Ø°Ø§ÙƒØ±Ø© (Ø¯Ù„Ø§Ù„ Ù†Ù‚ÙŠØ©)', () {
+  group('Ù‚ÙˆØ§Ø¹Ø¯ Ù…ÙƒØªØ¨Ø© Ø§Ù„Ù…Ø°Ø§ÙƒØ±Ø© (Ø¯ÙˆØ§Ù„ Ù†Ù‚ÙŠØ©)', () {
     test('ØªØ­Ù„ÙŠÙ„ ÙƒÙˆØ¯ QR Ù„Ù„Ø¹Ø¶ÙˆÙŠØ©', () {
       expect(studyMemberQrCode(42), 'STUDY-MEMBER-42');
       expect(parseStudyMemberQr('STUDY-MEMBER-42'), 42);
@@ -66,4 +66,153 @@ void main() {
       expect(zero.amount, 20);
     });
 
-    test('Ø§Ù„ØªØ§Ø¨ Ø§Ù„Ù…ÙØªÙˆØ­ ÙŠÙ…Ù†Ø¹ Ø§Ù„Ø®Ø±ÙˆØ¬ ÙÙ‚Ø·6 Ù„Ùˆ Ø¹Ù„ÙŠÙ‡ Ù…Ø¨Ù„ØºrÂ‚’°¢W‡V7B†—5F$&Æö6¶–ætW†—Bƒ’Â—4fÇ6R“°¢W‡V7B†—5F$&Æö6¶–ætW†—Bƒã’Â—4fÇ6R“°¢W‡V7B†—5F$&Æö6¶–ætW†—BƒR’Â—5G'VR“°¢Ò“° ¢FW7B‚}‹ŠıŠ}ŠòŠ}˜MŠ}‹MŠ­‹Š}˜2˜Š}˜MŠÍ˜M‹=Š’rÂ‚’°¢f–æÂæ÷rÒFFUF–ÖRƒ##bÂ"Â#BÂ"Â“°¢W‡V7B†ÖVÖ&W'6†—6÷VçFF÷väÆ&VÂ†çVÆÂÂæ÷r’Â}ŠŠı˜˜bŠ}‹MŠ­‹Š}˜2r“°¢W‡V7B†ÖVÖ&W'6†—6÷VçFF÷väÆ&VÂ†æ÷rç7V'G&7B†6öç7BGW&F–öâ†F—3¢’’Âæ÷r’Â}˜]˜mŠ­˜}˜¢r“°¢W‡V7B†ÖVÖ&W'6†—6÷VçFF÷väÆ&VÂ†æ÷ræFB†6öç7BGW&F–öâ†F—3¢"Â†÷W'3¢2’’Âæ÷r’Âs"˜â3£r“°¢W‡V7B†ÖVÖ&W'6†—6÷VçFF÷väÆ&VÂ†æ÷ræFB†6öç7BGW&F–öâ††÷W'3¢RÂÖ–çWFW3¢r’’Âæ÷r’ÂsS£rr“°¢W‡V7B‡f—6—DVÆ6VDÆ&VÂ†æ÷rç7V'G&7B†6öç7BGW&F–öâ††÷W'3¢ÂÖ–çWFW3¢"Â6V6öæG3¢2’’Âæ÷r’Âs£#£2r“°¢Ò“° ¢FW7B‚}‹=Š}‹Š’Š}˜M‹‹˜Š’˜]˜bŠ}˜MŠ]Šİ‹]Š}Šm˜­Š}Š¢rÂ‚’°¢6öç7B7FG2Ò7GVG•7FG2‡V´†÷W'3¢Æ–çBÂ–çCç³“¢"Âs¢’Â#¢GÒ“°¢W‡V7B‡7FG2çV´†÷W"Âr“°¢W‡V7B†6öç7B7GVG•7FG2‚’çV´†÷W"ÂÓ“°¢Ò“°¢Ò“° ¢w&÷W‚}˜]‹=Š­˜Šı‹’˜]˜=Š­ŠŠ’Š}˜M˜]‹Š}˜=‹Š’˜-Š}‹ŠıŠ’Š˜­Š}˜mŠ}Š¢˜‹˜M˜­Š’’rÂ‚’°¢ÆFRFF&6RFF&6S°¢ÆFR7GVG”6fU&W÷6—F÷'’&W÷6—F÷'“°¢ÆFR7V'67&–&W%&W÷6—F÷'’7V'67&–&W'3° ¢6WEW‚‚’7–æ2°¢FF&6RÒv—BFF&6Ræ÷Vâ€¢Fƒ¢–äÖVÖ÷'”FF&6UF‚À¢f7F÷'“¢FF&6Tf7F÷'”ff’À¢“°¢&W÷6—F÷'’Ò7GVG”6fU&W÷6—F÷'’†FF&6R“°¢7V'67&–&W'2Ò7V'67&–&W%&W÷6—F÷'’†FF&6R“°¢Ò“° ¢FV$F÷vâ‚‚’7–æ2°¢v—BFF&6Ræ6Æ÷6R‚“°¢Ò“° ¢FW7B‚u66†VÖc‚˜­˜m‹MŠbŠÍŠıŠ}˜˜BŠ}˜M˜]˜=Š­ŠŠ’Š}˜MŠí˜]‹=Š’rÂ‚’7–æ2°¢f–æÂF&ÆW2Òv—BFF&6RæF"ç&uVW'’€¢%4TÄT5BæÖRe$ôÒ7Æ—FUöÖ7FW"t„U$RG—RÒwF&ÆRräBæÖR”â ¢"‚w7GVG•÷6VG2rÂw7GVG•÷f—6—G2rÂw7GVG•÷F'2rÂw7GVG•÷F%ö—FV×2rÂw7GVG•ö6ÖW&2r’"À¢“°¢W‡V7B‡F&ÆW2æÆVæwF‚ÂR“°¢Ò“° ¢FW7B‚}ŠıŠí˜˜B‹˜M˜’˜=‹‹=˜­ˆÂ˜]ŠÍ˜]˜‹’Š}˜MŠ­Š}ŠˆÂ˜]˜m‹’Š}˜MŠí‹˜ŠÍˆÂŠ­‹=˜˜­Š’˜m˜-Šı˜­ŠˆÂŠ½˜RŠí‹˜ŠÂŠŠ}˜M‹=Š}‹Š’rÂ‚’7–æ2°¢f–æÂÖVÖ&W"Òv—B7V'67&–&W'2æ7&VFU7V'67&–&W"†æÖS¢}Š=Šİ˜]Šòr“°¢f–æÂÖVÖ&W$–BÒÖVÖ&W"æ–B°¢f–æÂ6VBÒv—B&W÷6—F÷'’æ7&VFU6VB†6öFS¢trÂæÖS¢}‹MŠŠ}˜2r“°¢f–æÂ'&æ6„–BÒ6VBæ'&æ6„–C°¢f–æÂCÒFFUF–ÖRææ÷r‚’ç7V'G&7B†6öç7BGW&F–öâ††÷W'3¢B’“° ¢f–æÂf—6—BÒv—B&W÷6—F÷'’æ6†V6´–â€¢ÖVÖ&W$–C¢ÖVÖ&W$–BÀ¢6VD–C¢6VBæ–BÀ¢'&æ6„–C¢'&æ6„–BÀ¢C¢CÀ¢“°¢W‡V7B‡f—6—Bæ–BÂ—4æ÷DçVÆÂ“°¢W‡V7B‡f—6—Bæ—4÷VâÂ—5G'VR“° ¢f"6VG2Òv—B&W÷6—F÷'’æÆ—7E6VG2†'&æ6„–C¢'&æ6„–B“°¢W‡V7B‡6VG2ç6–ævÆRæ—4ö67W–VBÂ—5G'VR“°¢W‡V7B‡6VG2ç6–ævÆRæ7W'&VçDÖVÖ&W$–BÂÖVÖ&W$–B“° ¢v—B&W÷6—F÷'’æFEF$—FVÒ€¢ÖVÖ&W$–C¢ÖVÖ&W$–BÀ¢&öGV7DæÖS¢}˜-˜}˜Š’rÀ¢Væ—E&–6S¢#RÀ¢VçF—G“¢"À¢f—6—D–C¢f—6—Bæ–BÀ¢'&æ6„–C¢'&æ6„–BÀ¢“°¢v—B&W÷6—F÷'’æFEF$—FVÒ€¢ÖVÖ&W$–C¢ÖVÖ&W$–BÀ¢&öGV7DæÖS¢}˜=‹˜Š}‹=˜˜brÀ¢Væ—E&–6S¢RÀ¢VçF—G“¢À¢'&æ6„–C¢'&æ6„–BÀ¢“°¢f–æÂF"Òv—B&W÷6—F÷'’ævWD÷VåF"†ÖVÖ&W$–B“°¢W‡V7B‡F"Â—4æ÷DçVÆÂ“°¢W‡V7B‡F"çF÷FÂÂcR“°¢f–æÂ—FV×2Òv—B&W÷6—F÷'’çF$—FV×2‡F"æ–B“°¢W‡V7B†—FV×2æÆVæwF‚Â"“°¢W‡V7B†—FV×2æföÆCÆF÷V&ÆSâƒÂ‡7VÒÂ—FVÒ’Óâ7VÒ²—FVÒçF÷FÂ’ÂcR“° ¢òòŠ}˜MŠí‹˜ŠÂ˜]˜]˜½‚˜Š}˜MŠ­Š}Š‚‹˜M˜­˜r˜]Š˜M‹¢à¢v—BW‡V7DÆFW"€¢&W÷6—F÷'’æ6†V6´÷WB‡f—6—D–C¢f—6—Bæ–B’À¢F‡&÷w4†—4Å7GVG”÷VåF$W†6WF–öãâ‚’’À¢“° ¢v—B&W÷6—F÷'’ç6WGFÆUF"‡F$–C¢F"æ–BÂ–ÖVçDÖWF†öC¢v66‚rÂ'&æ6„–C¢'&æ6„–B“°¢W‡V7B†v—B&W÷6—F÷'’ævWD÷VåF"†ÖVÖ&W$–B’Â—4çVÆÂ“°¢f–æÂ6ÆW2Òv—BFF&6RæF"çVW'’‚w6ÆW2rÂv†W&S¢&–çfö–6UöçVÖ&W"Ä”´Ru5BÒRr"“°¢W‡V7B‡6ÆW2æÆVæwF‚Â“°¢f–æÂ6ÆT—FV×2Òv—BFF&6RæF"çVW'’‚w6ÆUö—FV×2r“°¢W‡V7B‡6ÆT—FV×2æÆVæwF‚Â"“° ¢òòcŠı˜-ˆí˜-Š“¢ŠŠ}˜M‹=Š}‹Š’ƒ#’˜˜MŠrŠ­Š­Šİ˜˜B˜M˜­˜˜]˜¢à¢f–æÂ6Æ÷6VBÒv—B&W÷6—F÷'’æ6†V6´÷WB€¢f—6—D–C¢f—6—Bæ–BÀ¢C¢CæFB†6öç7BGW&F–öâ†Ö–çWFW3¢c’’À¢“°¢W‡V7B†6Æ÷6VBç7FGW2Âv6Æ÷6VBr“°¢W‡V7B†6Æ÷6VBæ&–ÆÆ–æuG—RÂv†÷W&Ç’r“°¢W‡V7B†6Æ÷6VBæÖ÷VçBÂ#“°¢W‡V7B†6Æ÷6VBæ6†&vVEFô66÷VçBÂ—4fÇ6R“° ¢6VG2Òv—B&W÷6—F÷'’æÆ—7E6VG2†'&æ6„–C¢'&æ6„–B“°¢W‡V7B‡6VG2ç6–ævÆRæ—4ö67W–VBÂ—4fÇ6R“°¢Ò“° ¢FW7B‚}Š­ŠİŠ}˜˜B‹=Š}‹˜­˜mŠ}˜B˜­Šİ˜™˜B˜M˜M˜­˜˜M˜­ˆ¢˜˜­‹m˜­˜Šı˜­˜mŠ}˜²˜˜­˜ıŠİ‹=Š’˜˜¢Š}˜MŠ­˜-Š}‹˜­‹rÂ‚’7–æ2°¢f–æÂÖVÖ&W"Òv—B7V'67&–&W'2æ7&VFU7V'67&–&W"†æÖS¢}‹=Š}‹Š’r“°¢f–æÂÖVÖ&W$–BÒÖVÖ&W"æ–B°¢f–æÂCÒFFUF–ÖRææ÷r‚’ç7V'G&7B†6öç7BGW&F–öâ††÷W'3¢2’“°¢f–æÂf—6—BÒv—B&W÷6—F÷'’æ6†V6´–â†ÖVÖ&W$–C¢ÖVÖ&W$–BÂC¢C“° ¢f–æÂ6Æ÷6VBÒv—B&W÷6—F÷'’æ6†V6´÷WB€¢f—6—D–C¢f—6—Bæ–BÀ¢C¢CæFB†6öç7BGW&F–öâ†Ö–çWFW3¢3’’À¢“°¢W‡V7B†6Æ÷6VBæ&–ÆÆ–æuG—RÂvF–Ç’r“°¢W‡V7B†6Æ÷6VBæÖ÷VçBÂc“°¢W‡V7B†6Æ÷6VBæ6†&vVEFô66÷VçBÂ—5G'VR“° ¢f–æÂWFFVBÒv—B7V'67&–&W'2ævWD'”–B†ÖVÖ&W$–B“°¢W‡V7B‡WFFVBÂ—4æ÷DçVÆÂ“°¢W‡V7B‡WFFVBæFV'G2Âc“° ¢f–æÂ7FG2Òv—B&W÷6—F÷'’æÆöE7FG2†æ÷s¢FFUF–ÖRææ÷r‚’“°¢W‡V7B‡7FG2çF÷FÅf—6—G2Â“°¢W‡V7B‡7FG2æ6öçfW'FVEf—6—G2Â“°¢W‡V7B‡7FG2æfW&vU7F”Ö–çWFW2Â3“°¢W‡V7B‡7FG2æ÷Våf—6—G46÷VçBÂ“°¢Ò“° ¢FW7B‚}Š}˜MŠí‹˜ŠÂŠŠ­Š}Š‚‹˜M˜’Š}˜MŠİ‹=Š}Š‚Š-ŠÍ˜B’˜­‹˜}‹˜˜¢Š}˜MŠ­˜-Š}‹˜­‹˜=Šİ‹=Š}Š‚‹­˜­‹˜]‹=ŠıŠòrÂ‚’7–æ2°¢f–æÂÖVÖ&W"Òv—B7V'67&–&W'2æ7&VFU7V'67&–&W"†æÖS¢}˜]Šİ˜]Šòr“°¢f–æÂÖVÖ&W$–BÒÖVÖ&W"æ–B°¢f–æÂCÒFFUF–ÖRææ÷r‚’ç7V'G&7B†6öç7BGW&F–öâ††÷W'3¢"’“°¢f–æÂf—6—BÒv—B&W÷6—F÷'’æ6†V6´–â†ÖVÖ&W$–C¢ÖVÖ&W$–BÂC¢C“°¢v—B&W÷6—F÷'’æFEF$—FVÒ€¢ÖVÖ&W$–C¢ÖVÖ&W$–BÀ¢&öGV7DæÖS¢}‹MŠ}˜¢rÀ¢Væ—E&–6S¢3À¢VçF—G“¢À¢f—6—D–C¢f—6—Bæ–BÀ¢“° ¢v—B&W÷6—F÷'’æ6†V6´÷WB€¢f—6—D–C¢f—6—Bæ–BÀ¢C¢CæFB†6öç7BGW&F–öâ†Ö–çWFW3¢3’’À¢Ö&µF$öä7&VF—C¢G'VRÀ¢“° ¢f–æÂ7FG2Òv—B&W÷6—F÷'’æÆöE7FG2†æ÷s¢FFUF–ÖRææ÷r‚’“°¢W‡V7B‡7FG2æ÷VåF'46÷VçBÂ“°¢W‡V7B‡7FG2çVç–DW†—G46÷VçBÂ“°¢W‡V7B‡7FG2çVç–DW†—G5F÷FÂÂ3“° ¢f–æÂWFFVBÒv—B7V'67&–&W'2ævWD'”–B†ÖVÖ&W$–B“°¢W‡V7B‡WFFVBæFV'G2Â3“°¢Ò“° ¢FW7B‚}Š}˜MŠ=‹=‹Š}‹Š­˜ıŠİ˜‹‚˜Š­˜ı˜-‹Š2˜]˜bŠ}˜MŠ]‹ŠıŠ}ŠıŠ}Š¢rÂ‚’7–æ2°¢v—B&W÷6—F÷'’ç6fU&FW2†6öç7B7GVG•&FW2€¢†÷W&Ç•&FS¢#RÀ¢F–Ç•&FS¢sÀ¢ÖöçF†Ç•&FS¢CSÀ¢F–Ç•F‡&W6†öÆDÖ–çWFW3¢SÀ¢’“°¢f–æÂ&FW2Òv—B&W÷6—F÷'’æÆöE&FW2‚“°¢W‡V7B‡&FW2æ†÷W&Ç•&FRÂ#R“°¢W‡V7B‡&FW2æF–Ç•&FRÂs“°¢W‡V7B‡&FW2æÖöçF†Ç•&FRÂCS“°¢W‡V7B‡&FW2æF–Ç•F‡&W6†öÆDÖ–çWFW2ÂS“° ¢v—B&W÷6—F÷'’ç6WE6WGF–ær…7GVG”6fU&W÷6—F÷'’æ´•&÷f–FW"ÂvÆö6Âr“°¢W‡V7B†v—B&W÷6—F÷'’ævWE6WGF–ær…7GVG”6fU&W÷6—F÷'’æ´•&÷f–FW"ÂvæöæRr’ÂvÆö6Âr“°¢Ò“°¢Ò“°§Ğ 
+    test('Ø§Ù„ØªØ§Ø¨ Ø§Ù„Ù…ÙØªÙˆØ­ ÙŠÙ…Ù†Ø¹ Ø§Ù„Ø®Ø±ÙˆØ¬ ÙÙ‚Ø· Ù„Ùˆ Ø¹Ù„ÙŠÙ‡ Ù…Ø¨Ù„Øº', () {
+      expect(isTabBlockingExit(0), isFalse);
+      expect(isTabBlockingExit(0.00001), isFalse);
+      expect(isTabBlockingExit(15.5), isTrue);
+    });
+
+    test('Ø¹Ø¯Ù‘Ø§Ø¯ Ø§Ù„Ø§Ø´ØªØ±Ø§Ùƒ ÙˆÙˆÙ‚Øª Ø§Ù„Ø¬Ù„Ø³Ø©', () {
+      final now = DateTime(2026, 12, 24, 12);
+      expect(membershipCountdownLabel(null, now), isNotEmpty);
+      expect(
+        membershipCountdownLabel(now.subtract(const Duration(minutes: 1)), now),
+        isNotEmpty,
+      );
+      expect(
+        membershipCountdownLabel(now.add(const Duration(days: 2, hours: 3)), now),
+        contains('2'),
+      );
+      expect(
+        visitElapsedLabel(now.subtract(const Duration(hours: 1, minutes: 2, seconds: 3)), now),
+        '01:02:03',
+      );
+    });
+  });
+
+  group('Ù…Ø³ØªÙˆØ¯Ø¹ Ù…ÙƒØªØ¨Ø© Ø§Ù„Ù…Ø°Ø§ÙƒØ±Ø© (SQLite ÙÙŠ Ø§Ù„Ø°Ø§ÙƒØ±Ø©)', () {
+    late AppDatabase database;
+    late StudyCafeRepository repo;
+    late SubscriberRepository subscriberRepository;
+
+    setUp(() async {
+      database = await AppDatabase.open(
+        path: inMemoryDatabasePath,
+        factory: databaseFactoryFfi,
+      );
+      repo = StudyCafeRepository(database);
+      subscriberRepository = SubscriberRepository(database);
+    });
+
+    tearDown(() async {
+      await database.close();
+    });
+
+    test('Ø¥Ù†Ø´Ø§Ø¡ Ø§Ù„ÙƒØ±Ø§Ø³ÙŠ ÙˆÙ‚Ø±Ø§Ø¡ØªÙ‡Ø§ ÙˆØ­Ø°ÙÙ‡Ø§', () async {
+      final seat = await repo.createSeat(code: 'A1', name: 'Ø´Ø¨Ø§Ùƒ');
+      expect(seat.id, isNotNull);
+      expect(seat.displayName, 'A1 - Ø´Ø¨Ø§Ùƒ');
+      var seats = await repo.listSeats();
+      expect(seats.length, 1);
+      expect(seats.first.code, 'A1');
+
+      await repo.deleteSeat(seat.id!);
+      seats = await repo.listSeats();
+      expect(seats, isEmpty);
+    });
+
+    test('ØªØ³Ø¬ÙŠÙ„ Ø§Ù„Ø¯Ø®ÙˆÙ„ ÙˆØ§Ù„Ø®Ø±ÙˆØ¬ ÙŠØ­Ø³Ø¨ Ø§Ù„ÙØ§ØªÙˆØ±Ø© Ø¨Ø§Ù„Ø³Ø§Ø¹Ø©', () async {
+      final member = await subscriberRepository.createSubscriber(name: 'Ø¹Ø¶Ùˆ ØªØ¬Ø±Ø¨Ø©');
+      final seat = await repo.createSeat(code: 'B2');
+      final t0 = DateTime(2026, 12, 24, 10);
+      final visit = await repo.checkIn(
+        memberId: member.id!,
+        seatId: seat.id,
+        at: t0,
+      );
+      expect(visit.status, 'open');
+      expect(visit.seatId, seat.id);
+
+      final closed = await repo.checkOut(
+        visitId: visit.id!,
+        at: t0.add(const Duration(minutes: 90)),
+      );
+      expect(closed.status, 'closed');
+      expect(closed.billingType, 'hourly');
+      expect(closed.amount, 40);
+
+      final seats = await repo.listSeats();
+      expect(seats.first.status, 'free');
+      expect(seats.first.currentMemberId, isNull);
+    });
+
+    test('ØªØ¬Ø§ÙˆØ² Ø§Ù„Ø­Ø¯ ÙŠØªØ­ÙˆÙ„ Ù„Ù„ÙŠÙˆÙ…ÙŠ ÙˆÙŠØ¶Ø§Ù Ø§Ù„ÙØ±Ù‚ Ø¹Ù„Ù‰ Ø­Ø³Ø§Ø¨ Ø§Ù„Ø¹Ø¶Ùˆ', () async {
+      final member = await subscriberRepository.createSubscriber(name: 'Ø¹Ø¶Ùˆ ÙŠÙˆÙ…ÙŠ');
+      final t0 = DateTime(2026, 12, 24, 10);
+      final visit = await repo.checkIn(memberId: member.id!, at: t0);
+      final closed = await repo.checkOut(
+        visitId: visit.id!,
+        at: t0.add(const Duration(minutes: 130)),
+      );
+      expect(closed.billingType, 'daily');
+      expect(closed.amount, 60);
+      expect(closed.chargedToAccount, isTrue);
+      final updatedMember = await subscriberRepository.getById(member.id!);
+      expect(updatedMember!.debts, 60);
+    });
+
+    test('Ø§Ù„ØªØ§Ø¨ Ø§Ù„Ù…ÙØªÙˆØ­ ÙŠÙ…Ù†Ø¹ Ø§Ù„Ø®Ø±ÙˆØ¬ ÙˆØªØ³ÙˆÙŠØªÙ‡ ØªØ³Ù…Ø­ Ø¨Ù‡', () async {
+      final member = await subscriberRepository.createSubscriber(name: 'Ø¹Ø¶Ùˆ ØªØ§Ø¨');
+      final t0 = DateTime(2026, 12, 24, 10);
+      final visit = await repo.checkIn(memberId: member.id!, at: t0);
+      await repo.addTabItem(
+        memberId: member.id!,
+        productName: 'Ù‚Ù‡ÙˆØ©',
+        unitPrice: 30,
+        quantity: 1,
+        visitId: visit.id,
+      );
+      final tab = await repo.getOpenTab(member.id!);
+      expect(tab, isNotNull);
+      expect(tab!.total, 30);
+
+      await expectLater(
+        repo.checkOut(visitId: visit.id!, at: t0.add(const Duration(hours: 1))),
+        throwsA(isA<StudyOpenTabException>()),
+      );
+
+      await repo.settleTab(tabId: tab.id!, paymentMethod: 'cash');
+      final closed = await repo.checkOut(
+        visitId: visit.id!,
+        at: t0.add(const Duration(hours: 1)),
+      );
+      expect(closed.status, 'closed');
+      expect(closed.amount, 20);
+    });
+
+    test('Ø­ÙØ¸ Ø§Ù„Ø£Ø³Ø¹Ø§Ø± ÙˆØ§Ù„Ø¥Ø­ØµØ§Ø¦ÙŠØ§Øª', () async {
+      await repo.saveRates(
+        const StudyRates(
+          hourlyRate: 25,
+          dailyRate: 70,
+          monthlyRate: 450,
+          dailyThresholdMinutes: 150,
+        ),
+      );
+      final rates = await repo.loadRates();
+      expect(rates.hourlyRate, 25);
+      expect(rates.dailyRate, 70);
+      expect(rates.monthlyRate, 450);
+      expect(rates.dailyThresholdMinutes, 150);
+
+      final member = await subscriberRepository.createSubscriber(name: 'Ø¹Ø¶Ùˆ ØªÙ‚Ø±ÙŠØ±');
+      final t0 = DateTime(2026, 12, 24, 10);
+      final visit = await repo.checkIn(memberId: member.id!, at: t0);
+      await repo.checkOut(visitId: visit.id!, at: t0.add(const Duration(minutes: 60)));
+      final stats = await repo.loadStats(now: DateTime(2026, 12, 24, 15));
+      expect(stats.totalVisits, 1);
+      expect(stats.averageStayMinutes, 60);
+      expect(stats.convertedVisits, 0);
+    });
+  });
+}
