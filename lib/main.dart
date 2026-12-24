@@ -27,6 +27,8 @@ import 'services/export/export_file_service.dart';
 import 'services/lan/lan_order_server.dart';
 import 'services/sync/lan_sync_hub.dart';
 import 'services/notifications/local_notification_service.dart';
+import 'services/notifications/notification_navigation.dart';
+import 'services/reminders/reminder_coordinator.dart';
 import 'services/printing/printer_service.dart';
 import 'services/sync/outbox_sync_service.dart';
 import 'services/sync/sync_service.dart';
@@ -41,6 +43,11 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     await LocalNotificationService.instance.init();
+    LocalNotificationService.instance.onNotificationTap = (payload) {
+      if (!handleNotificationPayload(payload)) {
+        LocalNotificationService.instance.rememberPendingPayload(payload);
+      }
+    };
   } catch (_) {}
 
   final database = await AppDatabase.open();
@@ -127,4 +134,7 @@ Future<void> main() async {
       child: const LibraryApp(),
     ),
   );
+
+  // الفحص الدوري للتذكيرات (عند الفتح، عند العودة، عند تغير البيانات، وكل 6 ساعات).
+  ReminderCoordinator(database).start();
 }

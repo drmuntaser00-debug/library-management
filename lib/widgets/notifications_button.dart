@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/database/app_database.dart';
 import '../data/repositories/order_repository.dart';
+import '../data/repositories/reminder_repository.dart';
 import '../data/repositories/product_batch_repository.dart';
 import '../data/repositories/product_repository.dart';
 import '../data/repositories/subscriber_repository.dart';
@@ -61,10 +63,17 @@ class _NotificationsButtonState extends State<NotificationsButton>
         productBatchRepository: context.read<ProductBatchRepository>(),
         orderRepository: context.read<OrderRepository>(),
       );
+      final database = context.read<AppDatabase>();
       final items = await loader.load(branchId: branchId, tracksExpiry: tracksExpiry);
       final seen = await NotificationReadStore.instance.seenIds();
+      var historyUnread = 0;
+      try {
+        historyUnread = await ReminderRepository(database).unreadHistoryCount();
+      } catch (_) {
+        historyUnread = 0;
+      }
       if (!mounted) return;
-      setState(() => _count = unreadNotificationCount(items, seen));
+      setState(() => _count = unreadNotificationCount(items, seen) + historyUnread);
     } catch (_) {
       if (mounted) setState(() => _count = 0);
     } finally {

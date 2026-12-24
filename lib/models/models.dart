@@ -1,5 +1,6 @@
 export 'audit_log_entry.dart';
 export 'branch.dart';
+export 'custom_reminder.dart';
 export 'employee.dart';
 export 'loyalty_transaction.dart';
 export 'payment.dart';
