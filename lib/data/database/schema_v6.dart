@@ -1,5 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
+import 'sync_triggers.dart';
+
 /// إضافات المخطط للإصدار 6: التذكيرات المخصصة وسجل الإشعارات.
 /// تُنشأ بـ IF NOT EXISTS عند كل فتح لتعمل على القواعد القديمة والجديدة.
 class SchemaV6 {
@@ -23,9 +25,11 @@ class SchemaV6 {
       if (!sql.contains('CHECK')) return;
       if (!sql.contains("role IN ('superAdmin', 'admin', 'employee')")) return;
       await db.execute('PRAGMA foreign_keys = OFF');
-      await db.execute('ALTER TABLE users RENAME TO users_legacy_v6');
+      // ننشئ جدولاً جديداً وننسخ إليه بدل إعادة تسمية users: إعادة التسمية
+      // كانت تُحوّل المفاتيح الأجنبية في employees وغيرها لجدول قديم محذوف.
+      await db.execute('DROP TABLE IF EXISTS users_v6_new');
       await db.execute('''
-        CREATE TABLE users (
+        CREATE TABLE users_v6_new (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           username TEXT NOT NULL UNIQUE,
           email TEXT,
@@ -41,13 +45,21 @@ class SchemaV6 {
         )
       ''');
       await db.execute('''
-        INSERT INTO users (id, username, email, full_name, phone, password_hash, password_salt, role, is_active, created_at, updated_at, deleted_at)
+        INSERT INTO users_v6_new (id, username, email, full_name, phone, password_hash, password_salt, role, is_active, created_at, updated_at, deleted_at)
         SELECT id, username, email, full_name, phone, password_hash, password_salt, role, is_active, created_at, updated_at, deleted_at
-        FROM users_legacy_v6
+        FROM users
       ''');
-      await db.execute('DROP TABLE users_legacy_v6');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_users_role ON users(role)');
+      await db.transaction((txn) async {
+        await txn.execute('DROP TABLE users');
+        await txn.execute('ALTER TABLE users_v6_new RENAME TO users');
+        await txn.execute('CREATE INDEX IF NOT EXISTS idx_users_role ON users(role)');
+      });
+      // الجدول الجديد فقد مشغلات المزامنة الخاصة به، فأعد إنشاءها.
+      await SyncTriggers.ensure(db);
     } catch (_) {
+      try {
+        await db.execute('DROP TABLE IF EXISTS users_v6_new');
+      } catch (_) {}
       // لو فشل التوسيع لأي سبب يبقى القيد القديم كما هو ولا يتوقف فتح التطبيق.
     } finally {
       try {

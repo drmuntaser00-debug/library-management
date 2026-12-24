@@ -205,6 +205,8 @@ class LocalNotificationService {
         when,
         _details(silent: silent, high: high),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
         payload: payload,
       );
       return true;

@@ -45,7 +45,7 @@ void main() {
       await archive.writeBackup(
         directory: dir,
         content: '{"products":[$i]}',
-        at: base.add(Duration(minutes: i)),
+        at: base.add(Duration(seconds: i)),
       );
     }
     final entries = await archive.listBackups(dir);

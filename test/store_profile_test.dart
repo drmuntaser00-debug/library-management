@@ -125,16 +125,24 @@ void main() {
   });
 
   test('loads legacy keys when no profile is saved yet', () async {
-    await database.db.insert('settings', <String, Object?>{
-      'key': 'app_name',
-      'value': 'مكتبة قديمة',
-      'updated_at': '2026-01-01T00:00:00.000',
-    });
-    await database.db.insert('settings', <String, Object?>{
-      'key': 'tax_rate',
-      'value': '12',
-      'updated_at': '2026-01-01T00:00:00.000',
-    });
+    await database.db.insert(
+      'settings',
+      <String, Object?>{
+        'key': 'app_name',
+        'value': 'مكتبة قديمة',
+        'updated_at': '2026-01-01T00:00:00.000',
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    await database.db.insert(
+      'settings',
+      <String, Object?>{
+        'key': 'tax_rate',
+        'value': '12',
+        'updated_at': '2026-01-01T00:00:00.000',
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
     final legacy = await repository.load();
     expect(legacy.name, 'مكتبة قديمة');
     expect(legacy.defaultTaxRate, 12);

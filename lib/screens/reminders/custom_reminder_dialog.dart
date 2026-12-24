@@ -6,6 +6,7 @@ import '../../models/custom_reminder.dart';
 import '../../theme/app_spacing.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/app_text_field.dart';
+import 'reminder_ui.dart';
 
 /// نتيجة حوار التذكير المخصص: حفظ أو حذف.
 class CustomReminderEdit {

@@ -6,6 +6,7 @@ import '../../data/database/app_database.dart';
 import '../../data/repositories/reminder_repository.dart';
 import '../../domain/verticals/business_template.dart';
 import '../../l10n/app_strings.dart';
+import '../../l10n/reminder_strings.dart';
 import '../notifications/local_notification_service.dart';
 import 'reminder_models.dart';
 import 'reminder_planner.dart';

@@ -4,6 +4,8 @@ import 'package:flutter/widgets.dart';
 import 'strings_ar.dart';
 import 'strings_en.dart';
 
+export 'strings_en.dart' show AppStringsEn;
+
 /// كل نصوص الواجهة مجمعة هنا. لإضافة لغة جديدة: أضف ملف خريطة جديد
 /// (مثل strings_fr.dart) وأضفه إلى supportedLocales وforLocale.
 class AppStrings {
