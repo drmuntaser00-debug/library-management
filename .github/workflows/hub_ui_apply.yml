@@ -69,7 +69,7 @@ jobs:
           git add lib/services/sync/hub_login_flow.dart \
                   lib/screens/hub_login_screen.dart \
                   lib/screens/home_shell.dart \
-                  lib/screens/hub_screen.dart \
+                  lib/screens/hub_mode_screen.dart \
                   lib/l10n/feature_strings.dart
           git commit \
             -m "feat(sync): server account card, server-device badge and live sync state in the hub UI" \
