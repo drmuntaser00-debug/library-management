@@ -4,8 +4,14 @@ import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
+import android.content.ContentUris
+import android.content.ContentValues
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import java.io.File
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -14,14 +20,21 @@ import java.util.UUID
 
 /**
  * FlutterFragmentActivity حتى يعمل local_auth (بصمة/وجه) على أندرويد،
- * مع قناة الطباعة عبر البلوتوث الكلاسيكي (SPP) لطابعات ESC/POS الحرارية.
- * أي استدعاء على منصة أخرى يرجع MissingPluginException ويتم التعامل معه
- * في Dart كـ BLUETOOTH_UNSUPPORTED.
+ * مع قناة الطباعة عبر البلوتوث الكلاسيكي (SPP) لطابعات ESC/POS الحرارية
+ * وقناة النسخ الاحتياطي في مجلد التنزيلات العام.
  */
 class MainActivity : FlutterFragmentActivity() {
     private val channelName = "pally/library_management/bluetooth_printer"
+    private val backupChannelName = "pally/library_management/public_backup"
     private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     private var socket: BluetoothSocket? = null
+
+    private val backupFolder = "LibraryManagerBackups"
+    private val backupPrefix = "library_backup_"
+    private val backupRequestCode = 9010
+    private var pendingSaveName: String? = null
+    private var pendingSaveContent: String? = null
+    private var pendingSaveResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -53,6 +66,195 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, backupChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "saveBackup" -> {
+                        val name = call.argument<String>("name") ?: ""
+                        val content = call.argument<String>("content") ?: ""
+                        savePublicBackup(name, content, result)
+                    }
+                    "listBackups" -> result.success(listPublicBackups())
+                    "readBackup" -> {
+                        val path = call.argument<String>("path") ?: ""
+                        try {
+                            result.success(readPublicBackup(path))
+                        } catch (e: Exception) {
+                            result.error("READ_FAILED", e.message ?: "read failed", null)
+                        }
+                    }
+                    "deleteBackup" -> {
+                        val path = call.argument<String>("path") ?: ""
+                        try {
+                            result.success(deletePublicBackup(path))
+                        } catch (e: Exception) {
+                            result.error("DELETE_FAILED", e.message ?: "delete failed", null)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun hasBackupStoragePermission(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return true
+        return checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun savePublicBackup(name: String, content: String, result: MethodChannel.Result) {
+        if (!hasBackupStoragePermission()) {
+            pendingSaveName = name
+            pendingSaveContent = content
+            pendingSaveResult = result
+            requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), backupRequestCode)
+            return
+        }
+        doSavePublicBackup(name, content, result)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == backupRequestCode) {
+            val result = pendingSaveResult
+            val name = pendingSaveName
+            val content = pendingSaveContent
+            pendingSaveResult = null
+            pendingSaveName = null
+            pendingSaveContent = null
+            if (result == null || name == null || content == null) return
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                doSavePublicBackup(name, content, result)
+            } else {
+                result.error("PERMISSION_REQUIRED", "Storage permission needed", null)
+            }
+        }
+    }
+
+    private fun doSavePublicBackup(name: String, content: String, result: MethodChannel.Result) {
+        try {
+            val bytes = content.toByteArray(Charsets.UTF_8)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, name)
+                    put(MediaStore.Downloads.MIME_TYPE, "application/json")
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + backupFolder)
+                }
+                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                if (uri == null) {
+                    result.error("SAVE_FAILED", "Could not create file", null)
+                    return
+                }
+                contentResolver.openOutputStream(uri)?.use { out -> out.write(bytes) }
+                result.success(
+                    mapOf(
+                        "name" to name,
+                        "path" to uri.toString(),
+                        "size" to bytes.size.toLong(),
+                        "modified" to System.currentTimeMillis()
+                    )
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), backupFolder)
+                if (!dir.exists()) dir.mkdirs()
+                val file = File(dir, name)
+                file.writeText(content, Charsets.UTF_8)
+                result.success(
+                    mapOf(
+                        "name" to name,
+                        "path" to file.absolutePath,
+                        "size" to file.length(),
+                        "modified" to file.lastModified()
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            result.error("SAVE_FAILED", e.message ?: "save failed", null)
+        }
+    }
+
+    private fun listPublicBackups(): List<Map<String, Any>> {
+        val items = ArrayList<Map<String, Any>>()
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val projection = arrayOf(
+                    MediaStore.Downloads._ID,
+                    MediaStore.Downloads.DISPLAY_NAME,
+                    MediaStore.Downloads.SIZE,
+                    MediaStore.Downloads.DATE_MODIFIED
+                )
+                val selection = MediaStore.Downloads.RELATIVE_PATH + " LIKE ? AND " +
+                    MediaStore.Downloads.DISPLAY_NAME + " LIKE ?"
+                val args = arrayOf("%$backupFolder%", "$backupPrefix%")
+                contentResolver.query(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    projection,
+                    selection,
+                    args,
+                    null
+                )?.use { cursor ->
+                    val idCol = cursor.getColumnIndexOrThrow(MediaStore.Downloads._ID)
+                    val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Downloads.DISPLAY_NAME)
+                    val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Downloads.SIZE)
+                    val dateCol = cursor.getColumnIndexOrThrow(MediaStore.Downloads.DATE_MODIFIED)
+                    while (cursor.moveToNext()) {
+                        val id = cursor.getLong(idCol)
+                        val name = cursor.getString(nameCol) ?: continue
+                        if (!name.startsWith(backupPrefix)) continue
+                        val uri = ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id)
+                        items.add(
+                            mapOf(
+                                "name" to name,
+                                "path" to uri.toString(),
+                                "size" to cursor.getLong(sizeCol),
+                                "modified" to cursor.getLong(dateCol) * 1000L
+                            )
+                        )
+                    }
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), backupFolder)
+                if (dir.exists() && dir.isDirectory) {
+                    val files = dir.listFiles() ?: emptyArray()
+                    for (file in files) {
+                        if (file.isFile && file.name.startsWith(backupPrefix)) {
+                            items.add(
+                                mapOf(
+                                    "name" to file.name,
+                                    "path" to file.absolutePath,
+                                    "size" to file.length(),
+                                    "modified" to file.lastModified()
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            // نرجع اللي اتبنى لحد الآن.
+        }
+        return items
+    }
+
+    private fun readPublicBackup(path: String): String {
+        if (path.startsWith("content://")) {
+            val stream = contentResolver.openInputStream(Uri.parse(path)) ?: return ""
+            return stream.use { it.readBytes().toString(Charsets.UTF_8) }
+        }
+        return File(path).readText(Charsets.UTF_8)
+    }
+
+    private fun deletePublicBackup(path: String): Boolean {
+        if (path.startsWith("content://")) {
+            return contentResolver.delete(Uri.parse(path), null, null) > 0
+        }
+        val file = File(path)
+        return if (file.exists()) file.delete() else true
     }
 
     private fun hasConnectPermission(): Boolean {
