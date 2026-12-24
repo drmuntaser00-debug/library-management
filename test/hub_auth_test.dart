@@ -74,11 +74,12 @@ void main() {
       expect(HubPermissions.canWriteTable(UserRole.superAdmin, 'not_a_table'), isFalse);
     });
 
-    test('cashier can push sales but not products or users', () {
+    test('cashier can push sales and read products but cannot write stock or touch users', () {
       expect(HubPermissions.canWriteTable(UserRole.cashier, 'sales'), isTrue);
       expect(HubPermissions.canReadTable(UserRole.cashier, 'sales'), isTrue);
+      expect(HubPermissions.canReadTable(UserRole.cashier, 'products'), isTrue);
       expect(HubPermissions.canWriteTable(UserRole.cashier, 'products'), isFalse);
-      expect(HubPermissions.canReadTable(UserRole.cashier, 'products'), isFalse);
+      expect(HubPermissions.canWriteTable(UserRole.cashier, 'product_stock'), isFalse);
       expect(HubPermissions.canWriteTable(UserRole.cashier, 'users'), isFalse);
       expect(HubPermissions.canReadTable(UserRole.cashier, 'users'), isFalse);
       expect(HubPermissions.canReadTable(UserRole.cashier, 'employees'), isFalse);
