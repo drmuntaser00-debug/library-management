@@ -32,7 +32,7 @@ class _StudyKioskScreenState extends State<StudyKioskScreen> {
     final strings = context.s;
     final raw = await scanStudyCode(context);
     if (raw == null || !mounted) return;
-    final member = await resolveMemberFomScan(context, raw, branchId: context.read<BranchState>().currentBranchId);
+    final member = await resolveMemberByScan(context, raw, branchId: context.read<BranchState>().currentBranchId);
     if (!mounted) return;
     if (member == null || member.id == null) {
       showAppSnackBar(context, studyCafeText(strings, 'sc_no_members'), type: AppSnackType.error);
@@ -137,7 +137,7 @@ class _StudyKioskScreenState extends State<StudyKioskScreen> {
                   const SizedBox(height: AppSpacing.xs),
                   Text(
                     total.toStringAsFixed(2),
-                    style: TextStyle(fontWeight: FontWeight.w3000, fontSize: 30, color: colors.primary),
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 30, color: colors.primary),
                   ),
                   const SizedBox(height: AppSpacing.md),
                   SizedBox(
