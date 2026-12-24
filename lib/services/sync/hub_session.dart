@@ -11,6 +11,10 @@ class HubSession {
     required this.role,
     required this.fullName,
     this.jobTitle,
+    this.branchId,
+    this.deviceId = '',
+    this.deviceName = '',
+    this.deviceModel = '',
     required this.expiresAt,
   });
 
@@ -20,12 +24,15 @@ class HubSession {
   final UserRole role;
   final String fullName;
   final String? jobTitle;
+  final int? branchId;
+  final String deviceId;
+  final String deviceName;
+  final String deviceModel;
   final DateTime expiresAt;
 
   bool isExpired(DateTime now) => !now.isBefore(expiresAt);
 }
 
-/// مخزن جلسات قصيرة العمر في ذاكرة المركز (تنتهي تلقائياً بعد المدة أو بعد إعادة تشغيل المركز).
 class HubSessionStore {
   HubSessionStore({this.ttl = const Duration(hours: 12), Random? random})
       : _random = random ?? Random.secure();
@@ -42,6 +49,10 @@ class HubSessionStore {
     required UserRole role,
     String fullName = '',
     String? jobTitle,
+    int? branchId,
+    String deviceId = '',
+    String deviceName = '',
+    String deviceModel = '',
     DateTime? now,
   }) {
     final at = now ?? DateTime.now();
@@ -57,6 +68,10 @@ class HubSessionStore {
       role: role,
       fullName: fullName,
       jobTitle: jobTitle,
+      branchId: branchId,
+      deviceId: deviceId,
+      deviceName: deviceName,
+      deviceModel: deviceModel,
       expiresAt: at.add(ttl),
     );
     return token;
@@ -74,6 +89,25 @@ class HubSessionStore {
 
   void revoke(String token) {
     _sessions.remove(token);
+  }
+
+  int revokeForDevice(String deviceId) {
+    final trimmed = deviceId.trim();
+    if (trimmed.isEmpty) return 0;
+    final tokens = _sessions.entries
+        .where((entry) => entry.value.deviceId == trimmed)
+        .map((entry) => entry.key)
+        .toList();
+    for (final token in tokens) {
+      _sessions.remove(token);
+    }
+    return tokens.length;
+  }
+
+  int countForDevice(String deviceId) {
+    final trimmed = deviceId.trim();
+    if (trimmed.isEmpty) return 0;
+    return _sessions.values.where((session) => session.deviceId == trimmed).length;
   }
 
   void clear() => _sessions.clear();
