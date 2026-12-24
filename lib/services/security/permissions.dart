@@ -96,8 +96,8 @@ Set<AppPermission> permissionsForRole(UserRole role) {
 }
 
 /// هل يملك المستخدم هذه الصلاحية؟ المستخدم الموقوف أو غير المسجل لا يملك شيئاً.
-bool can(User? user, AppPermission permission) {
-  if (user == null || !user.isActive) return false;
+bool can(User? user, AppPermission? permission) {
+  if (user == null || !user.isActive || permission == null) return false;
   return permissionsForRole(user.role).contains(permission);
 }
 
