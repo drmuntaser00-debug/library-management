@@ -37,6 +37,7 @@ class EmployeeRepository {
     String? username,
     String? password,
     String? notes,
+    int? branchId,
   }) async {
     final trimmedName = name.trim();
     if (trimmedName.isEmpty) throw const DataException('اسم الموظف مطلوب');
@@ -73,6 +74,7 @@ class EmployeeRepository {
           'password_hash': hash,
           'password_salt': salt,
           'role': role ?? 'employee',
+          'branch_id': branchId,
           'is_active': 1,
           'created_at': now,
           'updated_at': now,
@@ -89,6 +91,7 @@ class EmployeeRepository {
         'is_active': 1,
         'hire_date': now,
         'notes': notes?.trim(),
+        'branch_id': branchId,
         'created_at': now,
         'updated_at': now,
       });
@@ -104,6 +107,7 @@ class EmployeeRepository {
         isActive: true,
         hireDate: nowDate,
         notes: notes?.trim(),
+        branchId: branchId,
         createdAt: nowDate,
         updatedAt: nowDate,
       );
@@ -116,6 +120,15 @@ class EmployeeRepository {
     final data = employee.toMap()..remove('id');
     data['updated_at'] = isoNow();
     await _db.update('employees', data, where: 'id = ?', whereArgs: <Object?>[id]);
+    // نحافظ على ربط حساب الموظف بنفس الفرع.
+    if (employee.userId != null) {
+      await _db.update(
+        'users',
+        <String, Object?>{'branch_id': employee.branchId, 'updated_at': isoNow()},
+        where: 'id = ?',
+        whereArgs: <Object?>[employee.userId],
+      );
+    }
   }
 
   Future<void> toggleActive(int id, bool isActive) async {

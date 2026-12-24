@@ -12,6 +12,7 @@ class Employee {
     this.isActive = true,
     this.hireDate,
     this.notes,
+    this.branchId,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -27,6 +28,7 @@ class Employee {
   final bool isActive;
   final DateTime? hireDate;
   final String? notes;
+  final int? branchId;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -44,6 +46,7 @@ class Employee {
       isActive: parseBool(map['is_active']),
       hireDate: parseDate(map['hire_date']),
       notes: map['notes'] as String?,
+      branchId: parseIntOrNull(map['branch_id']),
       createdAt: createdAt,
       updatedAt: parseDate(map['updated_at']) ?? createdAt,
       deletedAt: parseDate(map['deleted_at']),
@@ -61,6 +64,7 @@ class Employee {
         'is_active': boolToInt(isActive),
         'hire_date': isoOrNull(hireDate),
         'notes': notes,
+        'branch_id': branchId,
         'created_at': createdAt.toIso8601String(),
         'updated_at': updatedAt.toIso8601String(),
         'deleted_at': isoOrNull(deletedAt),
@@ -74,6 +78,8 @@ class Employee {
     double? salary,
     bool? isActive,
     String? notes,
+    int? branchId,
+    bool clearBranch = false,
     DateTime? updatedAt,
   }) {
     return Employee(
@@ -87,6 +93,7 @@ class Employee {
       isActive: isActive ?? this.isActive,
       hireDate: hireDate,
       notes: notes ?? this.notes,
+      branchId: clearBranch ? null : (branchId ?? this.branchId),
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt,

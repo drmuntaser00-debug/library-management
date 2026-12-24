@@ -5,6 +5,7 @@ import '../utils/type_parsers.dart';
 enum UserRole {
   superAdmin,
   admin,
+  branch_manager,
   employee,
   cashier,
   kitchen,
@@ -20,17 +21,29 @@ enum UserRole {
       if (role.name == value) return role;
     }
     if (value == 'manager') return UserRole.admin;
+    if (value == 'branchManager' || value == 'branch_manager' || value == 'branch') {
+      return UserRole.branch_manager;
+    }
     return UserRole.employee;
   }
 
   String get value => name;
+
+  /// المدير العام (admin/superAdmin) يرى كل الفروع ويستطيع التبديل بينها.
+  bool get isGeneralManager =>
+      this == UserRole.admin || this == UserRole.superAdmin;
+
+  /// بقية الأدوار مربوطة بفرع واحد فقط.
+  bool get isBranchBound => !isGeneralManager;
 
   String get labelAr {
     switch (this) {
       case UserRole.superAdmin:
         return 'مسؤول عام';
       case UserRole.admin:
-        return 'مدير';
+        return 'مدير عام';
+      case UserRole.branch_manager:
+        return 'مدير فرع';
       case UserRole.employee:
         return 'موظف';
       case UserRole.cashier:
@@ -64,6 +77,7 @@ class User {
     required this.passwordSalt,
     required this.role,
     this.jobTitle,
+    this.branchId,
     required this.isActive,
     required this.createdAt,
     required this.updatedAt,
@@ -81,6 +95,9 @@ class User {
 
   /// المسمى الوظيفي (من الوظائف الجاهزة للنشاط) لتحديد شاشة البداية بعد الدخول.
   final String? jobTitle;
+
+  /// الفرع المربوط به المستخدم. null للمدير العام (يرى كل الفروع).
+  final int? branchId;
   final bool isActive;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -103,6 +120,7 @@ class User {
       passwordSalt: (map['password_salt'] as String?) ?? '',
       role: UserRole.fromString(map['role'] as String?),
       jobTitle: map['job_title'] as String?,
+      branchId: parseIntOrNull(map['branch_id']),
       isActive: parseBool(map['is_active']),
       createdAt: createdAt,
       updatedAt: parseDate(map['updated_at']) ?? createdAt,
@@ -120,6 +138,7 @@ class User {
         'password_salt': passwordSalt,
         'role': role.value,
         'job_title': jobTitle,
+        'branch_id': branchId,
         'is_active': boolToInt(isActive),
         'created_at': createdAt.toIso8601String(),
         'updated_at': updatedAt.toIso8601String(),
@@ -132,6 +151,8 @@ class User {
     String? phone,
     UserRole? role,
     String? jobTitle,
+    int? branchId,
+    bool clearBranch = false,
     bool? isActive,
     DateTime? updatedAt,
   }) {
@@ -145,6 +166,7 @@ class User {
       passwordSalt: passwordSalt,
       role: role ?? this.role,
       jobTitle: jobTitle ?? this.jobTitle,
+      branchId: clearBranch ? null : (branchId ?? this.branchId),
       isActive: isActive ?? this.isActive,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,

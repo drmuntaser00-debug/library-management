@@ -58,6 +58,7 @@ class AuthRepository {
     String? phone,
     UserRole role = UserRole.employee,
     String? jobTitle,
+    int? branchId,
     bool isActive = true,
   }) async {
     final trimmed = username.trim();
@@ -86,6 +87,7 @@ class AuthRepository {
       'password_salt': salt,
       'role': role.value,
       'job_title': jobTitle?.trim(),
+      'branch_id': branchId,
       'is_active': boolToInt(isActive),
       'created_at': now,
       'updated_at': now,
@@ -101,6 +103,7 @@ class AuthRepository {
       passwordSalt: salt,
       role: role,
       jobTitle: jobTitle?.trim(),
+      branchId: branchId,
       isActive: isActive,
       createdAt: nowDate,
       updatedAt: nowDate,
@@ -129,6 +132,15 @@ class AuthRepository {
     await _db.update(
       'users',
       <String, Object?>{'job_title': jobTitle?.trim(), 'updated_at': isoNow()},
+      where: 'id = ?',
+      whereArgs: <Object?>[userId],
+    );
+  }
+
+  Future<void> updateBranch(int userId, int? branchId) async {
+    await _db.update(
+      'users',
+      <String, Object?>{'branch_id': branchId, 'updated_at': isoNow()},
       where: 'id = ?',
       whereArgs: <Object?>[userId],
     );
