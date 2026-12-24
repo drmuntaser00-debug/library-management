@@ -226,51 +226,93 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  Widget _branchSelector(BuildContext context) {
+  /// اختيار الفرع كقائمة منسدلة مختصرة (أيقونة فقط) حتى لا يزدحم الشريط العلوي.
+  Widget _branchMenu(BuildContext context) {
     final strings = context.s;
     final branchState = context.watch<BranchState>();
-    final items = <DropdownMenuItem<int?>>[
-      DropdownMenuItem<int?>(value: null, child: Text(strings.t('all_branches'))),
-      for (final branch in branchState.branches)
-        DropdownMenuItem<int?>(value: branch.id, child: Text(branch.name)),
-    ];
-    final valid = items.any((item) => item.value == branchState.currentBranchId);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<int?>(
-          value: valid ? branchState.currentBranchId : null,
-          items: items,
-          onChanged: (value) => branchState.select(value),
-        ),
-      ),
+    final branches = branchState.branches;
+    final current = branches.where((b) => b.id == branchState.currentBranchId).toList();
+    final tooltip = current.isEmpty ? strings.t('all_branches') : current.first.name;
+    return PopupMenuButton<int?>(
+      tooltip: tooltip,
+      icon: const Icon(Icons.store_mall_directory_outlined),
+      onSelected: (value) => branchState.select(value),
+      itemBuilder: (context) => <PopupMenuEntry<int?>>[
+        PopupMenuItem<int?>(value: null, child: Text(strings.t('all_branches'))),
+        for (final branch in branches)
+          PopupMenuItem<int?>(value: branch.id, child: Text(branch.name)),
+      ],
     );
   }
 
-  List<Widget> _actions(BuildContext context) => <Widget>[
-        IconButton(
-          tooltip: context.s.t('search'),
-          icon: const Icon(Icons.search),
-          onPressed: _openSearch,
-        ),
-        IconButton(
-          tooltip: 'المزايا',
-          icon: const Icon(Icons.apps),
-          onPressed: _openHub,
-        ),
-        IconButton(
-          tooltip: 'إضافات التشغيل',
-          icon: const Icon(Icons.tune),
-          onPressed: _openExtras,
-        ),
-        const NotificationsButton(),
-        _branchSelector(context),
-        IconButton(
-          tooltip: context.s.t('logout'),
-          icon: const Icon(Icons.logout),
-          onPressed: _logout,
-        ),
-      ];
+  /// الشريط العلوي: بحث + إشعارات + فرع + قائمة المزيد (المزايا/الإضافات/الإعدادات/خروج).
+  List<Widget> _actions(BuildContext context, List<HomeSection> sections) {
+    final strings = context.s;
+    return <Widget>[
+      IconButton(
+        tooltip: strings.t('search'),
+        icon: const Icon(Icons.search),
+        onPressed: _openSearch,
+      ),
+      const NotificationsButton(),
+      _branchMenu(context),
+      PopupMenuButton<String>(
+        tooltip: Localizations.localeOf(context).languageCode == 'en' ? 'More' : 'المزيد',
+        icon: const Icon(Icons.more_vert),
+        onSelected: (value) {
+          if (value == 'hub') {
+            _openHub();
+          } else if (value == 'extras') {
+            _openExtras();
+          } else if (value == 'settings') {
+            _open(HomeSection.settings);
+          } else if (value == 'logout') {
+            _logout();
+          }
+        },
+        itemBuilder: (context) => <PopupMenuEntry<String>>[
+          const PopupMenuItem<String>(
+            value: 'hub',
+            child: ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.apps),
+              title: Text('المزايا'),
+            ),
+          ),
+          const PopupMenuItem<String>(
+            value: 'extras',
+            child: ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.tune),
+              title: Text('إضافات التشغيل'),
+            ),
+          ),
+          if (sections.contains(HomeSection.settings))
+            PopupMenuItem<String>(
+              value: 'settings',
+              child: ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.settings_outlined),
+                title: Text(strings.t('nav_settings')),
+              ),
+            ),
+          const PopupMenuDivider(),
+          PopupMenuItem<String>(
+            value: 'logout',
+            child: ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.logout),
+              title: Text(strings.t('logout')),
+            ),
+          ),
+        ],
+      ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -282,7 +324,7 @@ class _HomeShellState extends State<HomeShell> {
     if (sections.isEmpty) {
       return Scaffold(
         appBar: AppBar(
-          title: Text(strings.t('app_name')),
+          title: Text(strings.t('app_name'), maxLines: 1, overflow: TextOverflow.ellipsis),
           actions: <Widget>[
             IconButton(tooltip: strings.t('logout'), icon: const Icon(Icons.logout), onPressed: _logout),
           ],
@@ -302,7 +344,11 @@ class _HomeShellState extends State<HomeShell> {
     if (wide) {
       final extended = MediaQuery.of(context).size.width >= AppSpacing.railExtendedBreakpoint;
       return Scaffold(
-        appBar: AppBar(title: Text(title), actions: _actions(context)),
+        appBar: AppBar(
+          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          titleSpacing: 4,
+          actions: _actions(context, sections),
+        ),
         body: Column(
           children: <Widget>[
             const BackupReminderBanner(),
@@ -339,7 +385,11 @@ class _HomeShellState extends State<HomeShell> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(title), actions: _actions(context)),
+      appBar: AppBar(
+        title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        titleSpacing: 4,
+        actions: _actions(context, sections),
+      ),
       drawer: Drawer(
         child: SafeArea(
           child: Column(
@@ -351,8 +401,18 @@ class _HomeShellState extends State<HomeShell> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(user.displayName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                    Text(roleText, style: Theme.of(context).textTheme.bodySmall),
+                    Text(
+                      user.displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                    ),
+                    Text(
+                      roleText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                   ],
                 ),
               ),
@@ -389,6 +449,15 @@ class _HomeShellState extends State<HomeShell> {
                   _openExtras();
                 },
               ),
+              if (sections.contains(HomeSection.settings))
+                ListTile(
+                  leading: const Icon(Icons.settings_outlined),
+                  title: Text(strings.t('nav_settings')),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _open(HomeSection.settings);
+                  },
+                ),
               ListTile(
                 leading: const Icon(Icons.logout),
                 title: Text(strings.t('logout')),

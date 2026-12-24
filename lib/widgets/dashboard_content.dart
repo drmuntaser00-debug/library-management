@@ -194,10 +194,22 @@ class _DashboardContentState extends State<DashboardContent>
         children: <Widget>[
           if (user != null)
             Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.md),
-              child: Text(
-                strings.f('welcome_user', <String, Object>{'name': user.displayName}),
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+              padding: const EdgeInsets.only(top: AppSpacing.xs, bottom: AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    strings.f('welcome_user', <String, Object>{'name': user.displayName}),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    settings.business.label(settings.languageCode),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.muted),
+                  ),
+                ],
               ),
             ),
           _kpiGrid(strings, financial, colors, activeCount, outCount, lowCount, settings),
