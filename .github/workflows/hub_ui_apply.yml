@@ -1,0 +1,80 @@
+name: Apply hub UI patch (one-off)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    name: Apply hub UI patch and push
+    runs-on: ubuntu-latest
+    env:
+      GIT_AUTHOR_NAME: منتصر محمد احمد محمد
+      GIT_AUTHOR_EMAIL: drmuntaser00@icloud.com
+      GIT_COMMITTER_NAME: منتصر محمد احمد محمد
+      GIT_COMMITTER_EMAIL: drmuntaser00@icloud.com
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Restore clean baseline for the login error map
+        run: |
+          git checkout a14280895755e33b2d0780a31a9ddd7570578252 -- lib/services/sync/hub_login_flow.dart
+          echo "baseline blob: $(git hash-object lib/services/sync/hub_login_flow.dart)"
+
+      - name: Apply the staged patches
+        run: |
+          set -e
+          for p in tmp/apply/01_hub_login_flow.patch \
+                   tmp/apply/02_hub_login_screen.patch \
+                   tmp/apply/03_home_shell.patch \
+                   tmp/apply/04_hub_mode_screen.patch \
+                   tmp/apply/05_feature_strings.patch; do
+            echo "== applying $p"
+            git apply --verbose --whitespace=nowarn "$p"
+          done
+          git status --short
+
+      - name: Verify the patched files
+        run: |
+          python3 - <<'EOF'
+          import hashlib
+          import sys
+
+          expected = {
+              'lib/services/sync/hub_login_flow.dart': '3895941d9538ade607d701a7ed6147c20bbf8eb1',
+              'lib/screens/hub_login_screen.dart': '39dbc0c98628550caca743ba07d3eacce0b0d2da',
+              'lib/screens/home_shell.dart': '6a4d1e13630490389cdc4bfc36ea3bb4ccf420c3',
+              'lib/screens/hub_mode_screen.dart': '5f378da923b2e788f3ee189333401218858b2214',
+              'lib/l10n/feature_strings.dart': '141dccb1acb9687a4e81a2968450f29a3e886157',
+          }
+          bad = []
+          for path, sha in expected.items():
+              data = open(path, 'rb').read()
+              got = hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()
+              ok = got == sha
+              print(('OK  ' if ok else 'BAD ') + path + ' ' + got)
+              if not ok:
+                  bad.append(path)
+          if bad:
+              print('blob mismatch:', bad)
+              sys.exit(1)
+          EOF
+
+      - name: Commit and push to main
+        run: |
+          git add lib/services/sync/hub_login_flow.dart \
+                  lib/screens/hub_login_screen.dart \
+                  lib/screens/home_shell.dart \
+                  lib/screens/hub_screen.dart \
+                  lib/l10n/feature_strings.dart
+          git commit \
+            -m "feat(sync): server account card, server-device badge and live sync state in the hub UI" \
+            -m "hub_mode_screen: server account card with a set-password dialog, the server-device badge on its row, and a live sync state row fed by SyncRealtime." \
+            -m "home_shell: the server account lands on the network and devices page only." \
+            -m "hub_login_screen and hub_mode_screen: start SyncRealtime right after a hub sign-in." \
+            -m "feature_strings: hub_server_account_*, sync_state_*, sync_err_* and hub_login_err_* keys in Arabic and English; hub_login_flow maps MANAGER_SERVER_DEVICE_ONLY, SERVER_ACCOUNT_SERVER_DEVICE_ONLY and RATE_LIMITED to their messages."
+          git push origin HEAD:main
