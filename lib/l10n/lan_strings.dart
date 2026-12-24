@@ -3,14 +3,14 @@ import 'strings_en.dart';
 
 /// نصوص الشبكة المحلية والطلبات (منيو الزبون عبر QR).
 const Map<String, String> _lanAr = <String, String>{
-  'lan_title': 'الشبكة المحلية والطلبات',
+  'lan_title': 'الشبكة المحلية / منيو الطلبات',
   'lan_desc': 'شغّل سيرفر محلي على الجهاز؛ الزبون يصور QR الطاولة ويفتح المنيو ويطلب بدون إنترنت.',
   'lan_enabled': 'تشغيل السيرفر المحلي',
   'lan_port': 'المنفذ (Port)',
   'lan_require_token': 'طلب رمز الجلسة الموجود في QR',
   'lan_save': 'حفظ إعدادات الشبكة',
-  'lan_running': 'السررفر شغال',
-  'lan_stopped': 'السررفر متوقف',
+  'lan_running': 'السيرفر شغال',
+  'lan_stopped': 'السيرفر متوقف',
   'lan_start_failed': 'تعذر تشغيل السيرفر — تأكد أن المنفذ غير مستخدم',
   'lan_no_ip': 'لم يتم العثور على عنوان شبكة محلية — تأكد من اتصال الجهاز بالواي فاي',
   'lan_url_menu': 'رابط المنيو',
@@ -47,7 +47,7 @@ const Map<String, String> _lanAr = <String, String>{
 };
 
 const Map<String, String> _lanEn = <String, String>{
-  'lan_title': 'LAN & local orders',
+  'lan_title': 'LAN / order menu',
   'lan_desc': 'Run a local server on this device; customers scan the table QR, open the menu and order without internet.',
   'lan_enabled': 'Enable local server',
   'lan_port': 'Port',
