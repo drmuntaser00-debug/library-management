@@ -71,6 +71,15 @@ class AuthState extends ChangeNotifier {
     return user;
   }
 
+  /// تسجيل دخول مستخدم أعده المركز/المزامنة (وضع الموظف) بدون التحقق المحلي
+  /// لأن كلمة المرور اتحققت على السيرفر.
+  Future<void> signInWithUser(User user) async {
+    currentUser = user;
+    final prefs = await SharedPreferences.getInstance();
+    if (user.id != null) await prefs.setInt(_sessionKey, user.id!);
+    notifyListeners();
+  }
+
   Future<void> logout() async {
     currentUser = null;
     final prefs = await SharedPreferences.getInstance();

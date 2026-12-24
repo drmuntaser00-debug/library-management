@@ -10,6 +10,7 @@ import '../services/security/permissions.dart';
 import '../state/app_settings_state.dart';
 import '../state/auth_state.dart';
 import '../state/branch_state.dart';
+import '../state/license_controller.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/backup_reminder_banner.dart';
 import '../widgets/confirm_dialog.dart';
@@ -29,15 +30,16 @@ import 'financial_reports_screen.dart';
 import 'global_search_screen.dart';
 import 'inventory_screen.dart';
 import 'kitchen_display_screen.dart';
+import 'licensing/plan_license_screen.dart';
 import 'login_screen.dart';
 import 'loyalty_screen.dart';
 import 'pos_screen.dart';
 import 'products_screen.dart';
 import 'purchases_screen.dart';
 import 'sales_history_screen.dart';
+import 'settings/settings_hub_screen.dart';
 import 'subscription_plans_screen.dart';
 import 'super_admin_dashboard.dart';
-import 'settings/settings_hub_screen.dart';
 import 'tables_screen.dart';
 import 'tenant_subscription_screen.dart';
 import 'tools_screen.dart';
@@ -51,7 +53,7 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  HomeSection _current = HomeSection.dashboard;
+  HomeSection? _current;
 
   static const Map<HomeSection, String> _titleKey = <HomeSection, String>{
     HomeSection.dashboard: 'nav_dashboard',
@@ -119,6 +121,16 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Widget _buildSection(HomeSection section) {
+    final license = context.watch<LicenseController>();
+    final gate = licenseFeatureForSection(section);
+    if (gate != null && !license.state.hasFeature(gate)) {
+      final strings = context.s;
+      final settings = context.watch<AppSettingsState>();
+      return LicenseLockedView(
+        section: section,
+        title: _sectionLabel(settings, strings, section),
+      );
+    }
     switch (section) {
       case HomeSection.dashboard:
         final user = context.watch<AuthState>().currentUser;
@@ -278,9 +290,10 @@ class _HomeShellState extends State<HomeShell> {
         body: Center(child: Text(saasText(strings, 'forbidden'))),
       );
     }
-    final active = sections.contains(_current)
-        ? _current
-        : (landingSectionFor(user, sections) ?? sections.first);
+    final landing = landingSectionFor(user, sections, businessId: settings.business.id);
+    final active = (_current != null && sections.contains(_current))
+        ? _current!
+        : (landing ?? sections.first);
     final title = _sectionLabel(settings, strings, active);
     final wide = MediaQuery.of(context).size.width >= AppSpacing.wideBreakpoint;
     final body = _buildSection(active);
