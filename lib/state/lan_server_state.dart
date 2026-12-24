@@ -15,12 +15,14 @@ class LanServerState extends ChangeNotifier {
   static const String kRequireToken = 'lan_server_require_token';
   static const String kWifiSsid = 'lan_wifi_ssid';
   static const String kWifiPassword = 'lan_wifi_password';
+  static const String kCaptivePortal = 'lan_captive_portal_enabled';
 
   bool enabled = false;
   int port = 8080;
   bool requireToken = true;
   String wifiSsid = '';
   String wifiPassword = '';
+  bool captivePortal = false;
   bool busy = false;
   String? error;
 
@@ -36,8 +38,13 @@ class LanServerState extends ChangeNotifier {
     requireToken = await settingsRepository.getBool(kRequireToken, fallback: true);
     wifiSsid = await settingsRepository.getString(kWifiSsid, fallback: '');
     wifiPassword = await settingsRepository.getString(kWifiPassword, fallback: '');
+    captivePortal = await settingsRepository.getBool(kCaptivePortal, fallback: false);
     if (enabled) {
-      await server.start(port: port, requireToken: requireToken);
+      await server.start(
+        port: port,
+        requireToken: requireToken,
+        captivePortal: captivePortal,
+      );
     }
     notifyListeners();
   }
@@ -48,6 +55,7 @@ class LanServerState extends ChangeNotifier {
     required bool requireToken,
     String? wifiSsid,
     String? wifiPassword,
+    bool? captivePortal,
   }) async {
     final safePort = port <= 0 || port > 65535 ? 8080 : port;
     this.enabled = enabled;
@@ -55,6 +63,7 @@ class LanServerState extends ChangeNotifier {
     this.requireToken = requireToken;
     if (wifiSsid != null) this.wifiSsid = wifiSsid.trim();
     if (wifiPassword != null) this.wifiPassword = wifiPassword;
+    if (captivePortal != null) this.captivePortal = captivePortal;
     error = null;
     await settingsRepository.setValues(<String, String>{
       kEnabled: enabled ? '1' : '0',
@@ -62,12 +71,17 @@ class LanServerState extends ChangeNotifier {
       kRequireToken: requireToken ? '1' : '0',
       if (wifiSsid != null) kWifiSsid: this.wifiSsid,
       if (wifiPassword != null) kWifiPassword: this.wifiPassword,
+      if (captivePortal != null) kCaptivePortal: this.captivePortal ? '1' : '0',
     });
     busy = true;
     notifyListeners();
     try {
       if (enabled) {
-        final ok = await server.start(port: safePort, requireToken: requireToken);
+        final ok = await server.start(
+          port: safePort,
+          requireToken: requireToken,
+          captivePortal: this.captivePortal,
+        );
         if (!ok) {
           error = 'START_FAILED';
           this.enabled = false;
@@ -84,4 +98,5 @@ class LanServerState extends ChangeNotifier {
   }
 
   String? menuUrl({int? tableId}) => server.menuUrl(tableId: tableId);
+  String? portalUrl() => server.portalUrl();
 }
