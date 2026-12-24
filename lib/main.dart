@@ -25,6 +25,7 @@ import 'services/backup/backup_service.dart';
 import 'services/customer_display/customer_display_server.dart';
 import 'services/export/export_file_service.dart';
 import 'services/lan/lan_order_server.dart';
+import 'services/sync/lan_sync_hub.dart';
 import 'services/notifications/local_notification_service.dart';
 import 'services/printing/printer_service.dart';
 import 'services/sync/outbox_sync_service.dart';
@@ -34,6 +35,7 @@ import 'state/auth_state.dart';
 import 'state/branch_state.dart';
 import 'state/financial_state_manager.dart';
 import 'state/lan_server_state.dart';
+import 'state/lan_sync_state.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -72,6 +74,10 @@ Future<void> main() async {
   final lanState = LanServerState(server: lanServer, settingsRepository: settingsRepository);
   await lanState.load();
 
+  final lanSyncHub = LanSyncHub(appDatabase: database, settingsRepository: settingsRepository);
+  final lanSyncState = LanSyncState(hub: lanSyncHub, settingsRepository: settingsRepository, appDatabase: database);
+  await lanSyncState.load();
+
   final prefs = await SharedPreferences.getInstance();
   final appSettings = AppSettingsState(prefs)..load();
 
@@ -104,6 +110,7 @@ Future<void> main() async {
         Provider<SyncService>.value(value: syncService),
         Provider<LanOrderServer>.value(value: lanServer),
         ChangeNotifierProvider<LanServerState>.value(value: lanState),
+        ChangeNotifierProvider<LanSyncState>.value(value: lanSyncState),
         ChangeNotifierProvider<AppSettingsState>.value(value: appSettings),
         ChangeNotifierProvider<AuthState>(create: (_) => AuthState(authRepository)),
         ChangeNotifierProvider<BranchState>(
