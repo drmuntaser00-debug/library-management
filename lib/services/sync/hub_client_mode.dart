@@ -3,10 +3,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite/sqflite.dart';
 
 import '../../data/database/app_database.dart';
 import '../../data/repositories/settings_repository.dart';
 import 'lan_sync_client.dart';
+import 'lan_sync_merge.dart';
+import 'sync_tables.dart';
 
 /// وضع الجهاز تجاه المركز: مستقل، مضيف (مركز ببياناته)، أو عميل للمركز.
 enum HubDeviceMode { standalone, host, client }
@@ -90,6 +93,7 @@ class HubClientSession {
     required this.username,
     this.role = '',
     this.displayName = '',
+    this.jobTitle = '',
   });
 
   final String hubUrl;
@@ -97,6 +101,7 @@ class HubClientSession {
   final String username;
   final String role;
   final String displayName;
+  final String jobTitle;
 }
 
 class HubAuthException implements Exception {
@@ -146,6 +151,7 @@ class HubClientAuth {
         username: username.trim(),
         role: '${decoded['role'] ?? ''}',
         displayName: '${decoded['fullName'] ?? decoded['full_name'] ?? username.trim()}',
+        jobTitle: '${decoded['jobTitle'] ?? decoded['job_title'] ?? ''}',
       );
     } on HubAuthException {
       rethrow;
@@ -361,25 +367,226 @@ class HubClientService {
     await saveConfig(current.copyWith(mode: HubDeviceMode.standalone, token: ''));
   }
 
-  /// يزامن مع المركز إن كان الجهاز في وضع العميل؛ ويرجع النتيجة
-  /// (وعند فشل الاتصال تبقى البيانات المحلية والطابور كما هي للعمل أوفلاين).
+  static const String kLastSyncKey = 'hub_client_last_sync_at';
+
+  Future<int> pendingCount() async {
+    try {
+      final rows = await _appDatabase.db.rawQuery(
+        'SELECT COUNT(*) AS c FROM sync_outbox WHERE synced_at IS NULL',
+      );
+      return (rows.first['c'] as int?) ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  Future<DateTime?> lastSyncAt() async {
+    final raw = await _settingsRepository.getString(kLastSyncKey, fallback: '');
+    return DateTime.tryParse(raw);
+  }
+
+  /// يدفع كل تغييرات صندوق الصادر المحلي (طابور أوفلاين) للمركز ثم يسحب
+  /// تغييرات المركز المسموحة لدور المستخدم ويطبقها محلياً. عند فشل الاتصال
+  /// تبقى البيانات والطابور كما هي ويستمر العمل محلياً.
   Future<LanSyncClientResult> syncNow({
     required String deviceId,
     required String deviceName,
   }) async {
     final config = await loadConfig();
+    final result = LanSyncClientResult();
     if (!config.isClient || !config.isConfigured) {
-      final result = LanSyncClientResult();
       result.error = 'HUB_NOT_CONFIGURED';
       return result;
     }
-    return LanSyncClient.sync(
-      hubUrl: config.hubUrl,
-      token: config.token,
-      deviceId: deviceId,
-      deviceName: deviceName,
-      appDatabase: _appDatabase,
-      settingsRepository: _settingsRepository,
+    final base = Uri.tryParse(config.hubUrl.trim().replaceAll(RegExp(r'/+$'), ''));
+    if (base == null || !base.hasScheme) {
+      result.error = 'HUB_URL_INVALID';
+      return result;
+    }
+    const timeout = Duration(seconds: 15);
+    final client = HttpClient()..connectionTimeout = timeout;
+    try {
+      var pushedCount = 0;
+      while (true) {
+        final rows = await _appDatabase.db.query(
+          'sync_outbox',
+          where: 'synced_at IS NULL',
+          orderBy: 'id ASC',
+          limit: 200,
+        );
+        if (rows.isEmpty) break;
+        final changes = <Map<String, dynamic>>[];
+        final doneIds = <Object?>[];
+        for (final row in rows) {
+          final entity = row['entity'] as String?;
+          final entityId = row['entity_id'] as String?;
+          final operation = (row['operation'] as String?) ?? 'upsert';
+          doneIds.add(row['id']);
+          if (entity == null || entityId == null || operation == 'delete') continue;
+          if (!SyncTables.entities.contains(entity)) continue;
+          final idValue = int.tryParse(entityId) ?? entityId;
+          final existing = await _appDatabase.db.query(
+            entity,
+            where: 'id = ?',
+            whereArgs: <Object?>[idValue],
+            limit: 1,
+          );
+          if (existing.isEmpty) continue;
+          changes.add(<String, dynamic>{
+            'table': entity,
+            'row': Map<String, dynamic>.from(existing.first),
+          });
+        }
+        if (changes.isNotEmpty) {
+          final request = await client.postUrl(_uri(base, '/api/sync/push')).timeout(timeout);
+          request.headers.contentType = ContentType.json;
+          request.headers.set(HttpHeaders.authorizationHeader, 'Bearer ${config.token}');
+          request.write(jsonEncode(<String, dynamic>{
+            'deviceId': deviceId,
+            'deviceName': deviceName,
+            'changes': changes,
+          }));
+          final response = await request.close().timeout(timeout);
+          final body = await utf8.decoder.bind(response).join().timeout(timeout);
+          if (response.statusCode == 401 || response.statusCode == 403) {
+            result.error = 'HUB_AUTH_REQUIRED';
+            return result;
+          }
+          if (response.statusCode != 200) {
+            result.error = 'PUSH_${response.statusCode}';
+            return result;
+          }
+          pushedCount += changes.length;
+          if (body.trim().isNotEmpty) {
+            final decoded = jsonDecode(body);
+            if (decoded is Map && decoded['stats'] is Map) {
+              final stats = decoded['stats'] as Map;
+              result.conflicts += (stats['conflicts'] as num?)?.toInt() ?? 0;
+            }
+          }
+        }
+        final nowIso = DateTime.now().toIso8601String();
+        await _appDatabase.db.transaction((txn) async {
+          for (final id in doneIds) {
+            await txn.update(
+              'sync_outbox',
+              <String, Object?>{'synced_at': nowIso},
+              where: 'id = ?',
+              whereArgs: <Object?>[id],
+            );
+          }
+        });
+        if (rows.length < 200) break;
+      }
+      result.pushed = pushedCount;
+
+      final previous = await lastSyncAt();
+      final since = (previous ?? DateTime.fromMillisecondsSinceEpoch(0))
+          .subtract(const Duration(minutes: 2));
+      final pullUri = _uri(base, '/api/sync/pull', query: <String, String>{
+        'since': since.toIso8601String(),
+        'device': deviceId,
+        'name': deviceName,
+      });
+      final pullRequest = await client.getUrl(pullUri).timeout(timeout);
+      pullRequest.headers.set(HttpHeaders.authorizationHeader, 'Bearer ${config.token}');
+      final pullResponse = await pullRequest.close().timeout(timeout);
+      final pullBody = await utf8.decoder.bind(pullResponse).join().timeout(timeout);
+      if (pullResponse.statusCode == 401 || pullResponse.statusCode == 403) {
+        result.error = 'HUB_AUTH_REQUIRED';
+        return result;
+      }
+      if (pullResponse.statusCode != 200) {
+        result.error = 'PULL_${pullResponse.statusCode}';
+        return result;
+      }
+      if (pullBody.trim().isNotEmpty) {
+        final decoded = jsonDecode(pullBody);
+        if (decoded is Map) {
+          final changes = decoded['changes'];
+          if (changes is List) {
+            result.pulled = changes.length;
+            final stats = await _applyRemoteChanges(changes);
+            result.applied = stats.applied;
+            result.skipped = stats.skipped;
+            result.conflicts += stats.conflicts;
+          }
+          result.serverTime = DateTime.tryParse('${decoded['serverTime'] ?? ''}') ?? DateTime.now();
+        }
+      }
+      result.serverTime ??= DateTime.now();
+      await _settingsRepository.setValue(kLastSyncKey, result.serverTime!.toIso8601String());
+    } catch (error) {
+      result.error = '$error';
+    } finally {
+      client.close(force: true);
+    }
+    return result;
+  }
+
+  /// يطبق تغييرات المركز محلياً: الأحدث يفوز وعند التعادل يفوز المركز.
+  Future<LanSyncPushStats> _applyRemoteChanges(List<dynamic> changes) async {
+    final stats = LanSyncPushStats();
+    final db = _appDatabase.db;
+    for (final raw in changes) {
+      if (raw is! Map) {
+        stats.rejected++;
+        continue;
+      }
+      final table = raw['table']?.toString() ?? '';
+      final rowRaw = raw['row'];
+      if (!SyncTables.entities.contains(table) || rowRaw is! Map) {
+        stats.rejected++;
+        continue;
+      }
+      final row = Map<String, dynamic>.from(rowRaw);
+      final id = row['id'];
+      if (id == null) {
+        stats.rejected++;
+        continue;
+      }
+      final incomingUpdated = LanSyncMerge.updatedAtOf(row);
+      if (incomingUpdated == null) {
+        stats.rejected++;
+        continue;
+      }
+      try {
+        final existing = await db.query(table, where: 'id = ?', whereArgs: <Object?>[id], limit: 1);
+        final localUpdated = existing.isEmpty
+            ? null
+            : LanSyncMerge.updatedAtOf(Map<String, dynamic>.from(existing.first));
+        final apply = LanSyncMerge.shouldApplyIncoming(
+          localUpdatedAt: localUpdated,
+          incomingUpdatedAt: incomingUpdated,
+          preferIncomingOnTie: true,
+        );
+        if (localUpdated != null && !apply) {
+          stats.conflicts++;
+          stats.skipped++;
+          continue;
+        }
+        if (!apply) {
+          stats.skipped++;
+          continue;
+        }
+        if (existing.isEmpty) {
+          await db.insert(table, row, conflictAlgorithm: ConflictAlgorithm.abort);
+        } else {
+          await db.update(table, row, where: 'id = ?', whereArgs: <Object?>[id]);
+        }
+        stats.applied++;
+      } catch (_) {
+        stats.rejected++;
+      }
+    }
+    return stats;
+  }
+
+  static Uri _uri(Uri base, String path, {Map<String, String>? query}) {
+    final prefix = base.path.replaceAll(RegExp(r'/+$'), '');
+    return base.replace(
+      path: '$prefix$path',
+      queryParameters: query == null || query.isEmpty ? null : query,
     );
   }
 }
