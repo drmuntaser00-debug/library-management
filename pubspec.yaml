@@ -1,7 +1,7 @@
 name: library_management
 description: "نظام إدارة المكتبة - إدارة شاملة للمشتركين والمبيعات والمنتجات (يعمل محلياً بقاعدة بيانات SQLite)"
 publish_to: 'none'
-version: 2.4.0+6
+version: 2.4.1+7
 
 environment:
   sdk: '>=3.0.0 <4.0.0'

@@ -19,7 +19,7 @@ android {
     }
 
     kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
+        jmvTarget = JavaVersion.VERSION_11.toString()
     }
 
     defaultConfig {
@@ -30,9 +30,26 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            // مفتاح توقيع ثابت مستقر داخل الريبو (android/app/release.p12) عشان
+            // كل بناء من GitHub Actions يطلع بنفس التوقيع وتحديث التطبيق يتثبت فوق القديم.
+            // يمكن استبداله لاحقاً عبر GitHub Secrets (شوف docs/RELEASE_SIGNING.md).
+            val keystoreFile = file("release.p12")
+            require(keystoreFile.exists()) {
+                "Missing release keystore: android/app/release.p12 (see docs/RELEASH_SIGNING.md)"
+            }
+            storeFile = keystoreFile
+            storeType = "PKCS12"
+            storePassword = System.getenv("KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() } ?: "library123"
+            keyAlias = System.getenv("KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "library"
+            keyPassword = System.getenv("KEY_PASSWORD")?.takeIf { it.isNotBlank() } ?: "library123"
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }
