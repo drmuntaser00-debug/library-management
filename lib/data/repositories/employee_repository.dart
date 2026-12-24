@@ -22,10 +22,24 @@ class EmployeeRepository {
     return rows.map(Employee.fromMap).toList();
   }
 
-  Future<int> count() async {
-    final rows = await _db.rawQuery('SELECT COUNT(*) AS c FROM employees WHERE deleted_at IS NULL');
+  Future<int> count({bool activeOnly = false, int? branchId}) async {
+    final where = <String>['deleted_at IS NULL'];
+    final args = <Object?>[];
+    if (activeOnly) where.add('is_active = 1');
+    if (branchId != null) {
+      where.add('branch_id = ?');
+      args.add(branchId);
+    }
+    final rows = await _db.rawQuery(
+      'SELECT COUNT(*) AS c FROM employees WHERE ${where.join(' AND ')}',
+      args,
+    );
     return (rows.first['c'] as int?) ?? 0;
   }
+
+  /// عدد الموظفين على رأس العمل (نشط + غير محذوف).
+  Future<int> countActive({int? branchId}) =>
+      count(activeOnly: true, branchId: branchId);
 
   Future<Employee> addEmployee({
     required String name,
