@@ -2,15 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../data/repositories/auth_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/feature_strings.dart';
-import '../models/user.dart';
 import '../navigation/home_section.dart';
 import '../services/licensing/license_plans.dart';
 import '../services/sync/hub_client_mode.dart';
 import '../state/auth_state.dart';
+import '../state/branch_state.dart';
 import '../state/hub_mode_state.dart';
 import '../state/lan_sync_state.dart';
 import '../state/license_controller.dart';
@@ -28,7 +27,6 @@ import '../widgets/section_header.dart';
 import 'home_shell.dart';
 import 'licensing/plan_license_screen.dart';
 
-/// شاشة وضع جهاز المدير (سيرفر) ووضع الموظف (كلاينت) على الشبكة المحلية.
 class HubModeScreen extends StatefulWidget {
   const HubModeScreen({super.key});
 
@@ -113,10 +111,14 @@ class _HubModeScreenState extends State<HubModeScreen> {
       showAppSnackBar(context, featureText(strings, 'hub_mode_need_url'), type: AppSnackType.warning);
       return;
     }
+    final lanSync = context.read<LanSyncState>();
     final ok = await _state.login(
       hubUrl: url,
       username: _usernameController.text.trim(),
       password: _passwordController.text,
+      deviceId: lanSync.deviceId,
+      deviceName: lanSync.deviceName,
+      deviceModel: lanSync.deviceModel,
     );
     if (!mounted) return;
     if (!ok) {
@@ -125,37 +127,35 @@ class _HubModeScreenState extends State<HubModeScreen> {
     }
     final session = _state.lastSession;
     if (session != null) {
-      await _adoptLocalUser(session);
+      await _completeHubLogin(session);
     }
   }
 
-  /// بعد نجاح الدخول على المركز: ننشئ/نحدّث مستخدماً محلياً بنفس الدور والوظيفة
-  /// حتى تعمل الشاشات والصلاحيات وشاشة البداية حسب الوظيفة على جهاز الموظف.
-  Future<void> _adoptLocalUser(HubClientSession session) async {
-    final authRepository = context.read<AuthRepository>();
+  Future<void> _completeHubLogin(HubClientSession session) async {
     final authState = context.read<AuthState>();
-    final role = UserRole.fromString(session.role);
-    final jobTitle = session.jobTitle.trim().isEmpty ? null : session.jobTitle.trim();
+    final hubService = context.read<HubClientService>();
+    final lanSync = context.read<LanSyncState>();
     try {
-      final existing = await authRepository.findByUsername(session.username);
-      User user;
-      if (existing == null) {
-        user = await authRepository.createUser(
-          username: session.username,
-          password: _passwordController.text.length >= 6 ? _passwordController.text : 'hubuser123',
-          fullName: session.displayName,
-          role: role,
-          jobTitle: jobTitle,
-        );
-      } else {
-        user = existing.copyWith(
-          fullName: session.displayName.isEmpty ? existing.fullName : session.displayName,
-          role: role,
-          jobTitle: jobTitle ?? existing.jobTitle,
-        );
-        await authRepository.updateUser(user);
+      await authState.signInWithHubSession(session);
+      hubService.startHeartbeat(
+        deviceId: lanSync.deviceId,
+        deviceName: lanSync.deviceName,
+        deviceModel: lanSync.deviceModel,
+        onError: (error) {
+          if ((error == 'HUB_AUTH_REQUIRED' || error == 'HUB_DEVICE_MISMATCH') &&
+              authState.isHubSession) {
+            authState.logout();
+          }
+        },
+      );
+      try {
+        await _state.syncNow();
+      } catch (_) {}
+      if (mounted) {
+        try {
+          await context.read<BranchState>().load();
+        } catch (_) {}
       }
-      await authState.signInWithUser(user);
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute<void>(builder: (_) => const HomeShell()),
@@ -166,6 +166,90 @@ class _HubModeScreenState extends State<HubModeScreen> {
         showAppSnackBar(context, '$error', type: AppSnackType.error);
       }
     }
+  }
+
+  Future<void> _revokeDevice(Map<String, dynamic> device) async {
+    final strings = context.s;
+    final deviceId = '${device['deviceId'] ?? ''}';
+    if (deviceId.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(featureText(strings, 'hub_device_revoke')),
+        content: Text(featureFormat(strings, 'hub_device_revoke_confirm', <String, Object>{
+          'name': '${device['name'] ?? deviceId}',
+        })),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(strings.t('cancel')),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(featureText(strings, 'hub_device_revoke')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _state.revokeDevice(deviceId);
+    if (!mounted) return;
+    showAppSnackBar(context, featureText(strings, 'hub_device_revoked'), type: AppSnackType.success);
+  }
+
+  void _showPresence(Map<String, dynamic> device) {
+    final strings = context.s;
+    final log = device['presenceLog'];
+    final entries = log is List
+        ? log
+            .whereType<Map>()
+            .map((item) => <String, dynamic>{
+                  for (final entry in item.entries) '${entry.key}': entry.value,
+                })
+            .toList()
+        : <Map<String, dynamic>>[];
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                '${featureText(strings, 'hub_presence_log')}: ${device['name'] ?? device['deviceId']}',
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              if (entries.isEmpty)
+                Text(featureText(strings, 'hub_presence_empty'))
+              else
+                SizedBox(
+                  height: 240,
+                  child: ListView(
+                    children: <Widget>[
+                      for (final entry in entries.reversed)
+                        ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(
+                            entry['type'] == 'left' ? Icons.logout : Icons.login,
+                            size: 18,
+                          ),
+                          title: Text(entry['type'] == 'left'
+                              ? featureText(strings, 'hub_presence_left')
+                              : featureText(strings, 'hub_presence_joined')),
+                          subtitle: Text('${entry['at'] ?? ''}'),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _syncNow() async {
@@ -196,6 +280,7 @@ class _HubModeScreenState extends State<HubModeScreen> {
   Widget build(BuildContext context) {
     final strings = context.s;
     final colors = AppColors.of(context);
+    final lanSync = context.watch<LanSyncState>();
     final license = context.watch<LicenseController>().state;
     if (!license.hasFeature(LicenseFeature.hub) && !license.isTrial) {
       return AppPage(
@@ -293,21 +378,85 @@ class _HubModeScreenState extends State<HubModeScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
                   Text(
-                    '${featureText(strings, 'hub_mode_devices')}: ${_state.lanSync.devices.length}',
+                    '${featureText(strings, 'hub_mode_devices')}: ${lanSync.devices.length}',
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  if (_state.lanSync.devices.isEmpty)
+                  if (lanSync.devices.isEmpty)
                     Text(
                       featureText(strings, 'hub_mode_no_devices'),
                       style: TextStyle(color: colors.muted, fontSize: 12),
                     ),
-                  for (final device in _state.lanSync.devices)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        '• ${device['name']} (${device['deviceId']})',
-                        style: const TextStyle(fontSize: 12),
-                      ),
+                  for (final device in lanSync.devices)
+                    Builder(
+                      builder: (context) {
+                        final online = device['online'] == true;
+                        final deviceId = '${device['deviceId'] ?? ''}';
+                        final user = '${device['user'] ?? ''}';
+                        final role = '${device['role'] ?? ''}';
+                        final model = '${device['model'] ?? ''}';
+                        final lastSeen = '${device['lastSeen'] ?? ''}';
+                        return Container(
+                          margin: const EdgeInsets.only(top: AppSpacing.sm),
+                          padding: const EdgeInsets.all(AppSpacing.sm),
+                          decoration: BoxDecoration(
+                            color: colors.infoSurface.withValues(alpha: 0.35),
+                            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Icon(
+                                online ? Icons.smartphone : Icons.phonelink_erase_outlined,
+                                size: 20,
+                                color: online ? colors.success : colors.muted,
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text(
+                                      '${device['name'] ?? deviceId} • ${featureText(strings, online ? 'hub_device_online' : 'hub_device_offline')}',
+                                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+                                    ),
+                                    Text(
+                                      '${featureText(strings, 'hub_device_id')}: $deviceId',
+                                      style: TextStyle(color: colors.muted, fontSize: 11),
+                                    ),
+                                    if (model.isNotEmpty)
+                                      Text(
+                                        '${featureText(strings, 'hub_device_model')}: $model',
+                                        style: TextStyle(color: colors.muted, fontSize: 11),
+                                      ),
+                                    Text(
+                                      user.isEmpty
+                                          ? featureText(strings, 'hub_device_no_user')
+                                          : '${featureText(strings, 'hub_device_user')}: $user${role.isEmpty ? '' : ' ($role)'}',
+                                      style: TextStyle(color: colors.muted, fontSize: 11),
+                                    ),
+                                    if (lastSeen.isNotEmpty)
+                                      Text(
+                                        '${featureText(strings, 'hub_device_last_seen')}: $lastSeen',
+                                        style: TextStyle(color: colors.muted, fontSize: 11),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: featureText(strings, 'hub_presence_log'),
+                                icon: const Icon(Icons.history, size: 18),
+                                onPressed: () => _showPresence(device),
+                              ),
+                              if (_state.hostActive)
+                                IconButton(
+                                  tooltip: featureText(strings, 'hub_device_revoke'),
+                                  icon: const Icon(Icons.link_off, size: 18),
+                                  onPressed: () => _revokeDevice(device),
+                                ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
                 ],
               ],
@@ -324,6 +473,11 @@ class _HubModeScreenState extends State<HubModeScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 Text(featureText(strings, 'hub_mode_staff_desc'), style: TextStyle(color: colors.muted)),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  '${featureText(strings, 'hub_device_current')}: ${lanSync.deviceName} • ${lanSync.deviceId} • ${lanSync.deviceModel}',
+                  style: TextStyle(color: colors.muted, fontSize: 11),
+                ),
                 const SizedBox(height: AppSpacing.md),
                 if (_state.clientActive && clientConfig.hubUrl.isNotEmpty) ...<Widget>[
                   Text(
