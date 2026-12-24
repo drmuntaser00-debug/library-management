@@ -3,24 +3,27 @@ import Flutter
 import UIKit
 
 @main
-@objc class AppDelegate: FlutterAppDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var blePrinterChannel: BlePrinterChannel?
 
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    GeneratedPluginRegistrant.register(with: self)
-    if let controller = window?.rootViewController as? FlutterViewController {
-      let channel = FlutterMethodChannel(
-        name: "pally/library_management/bluetooth_printer",
-        binaryMessenger: controller.binaryMessenger
-      )
-      let ble = BlePrinterChannel(channel: channel)
-      blePrinterChannel = ble
-      ble.register()
-    }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  /// مع UIScene بقى الـ FlutterViewController والـ engine الضمني بيتعملوا بعد
+  /// didFinishLaunching، فقناة طابعة البلوتوث بتتسجّل هنا بدل window?.rootViewController.
+  func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+    GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    let channel = FlutterMethodChannel(
+      name: "pally/library_management/bluetooth_printer",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+    let ble = BlePrinterChannel(channel: channel)
+    blePrinterChannel = ble
+    ble.register()
   }
 }
 
