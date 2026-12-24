@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:sqflite/sqflite.dart';
 
 import '../../models/product.dart';
+import '../../services/security/branch_scope.dart';
 import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
@@ -60,8 +61,9 @@ class ProductRepository {
       orderBy: 'name ASC',
     );
     final products = rows.map(Product.fromMap).toList();
-    if (branchId == null) return products;
-    final stockMap = await _stockMapForBranch(branchId);
+    final effectiveBranch = BranchScope.effectiveBranchId(branchId);
+    if (effectiveBranch == null) return products;
+    final stockMap = await _stockMapForBranch(effectiveBranch);
     return products
         .map((p) => p.copyWith(stock: stockMap[p.id] ?? 0))
         .toList();
@@ -128,8 +130,9 @@ class ProductRepository {
     );
     if (rows.isEmpty) return null;
     final product = Product.fromMap(rows.first);
-    if (branchId == null) return product;
-    final stock = await stockForBranch(product.id!, branchId);
+    final effectiveBranch = BranchScope.effectiveBranchId(branchId);
+    if (effectiveBranch == null) return product;
+    final stock = await stockForBranch(product.id!, effectiveBranch);
     return product.copyWith(stock: stock);
   }
 
@@ -150,10 +153,11 @@ class ProductRepository {
     if (buyPrice < 0 || sellPrice < 0) throw const DataException('السعر لا يمكن أن يكون سالباً');
     if (stock < 0) throw const DataException('الكمية لا يمكن أن تكون سالبة');
 
+    final scopedBranchId = BranchScope.resolveWritableBranch(branchId);
     return _db.transaction<Product>((txn) async {
       final nowDate = DateTime.now();
       final now = nowDate.toIso8601String();
-      final targetBranch = branchId ?? await defaultBranchId(txn);
+      final targetBranch = scopedBranchId ?? await defaultBranchId(txn);
       final id = await txn.insert('products', <String, Object?>{
         'name': trimmedName,
         'barcode': barcode?.trim(),
@@ -242,6 +246,7 @@ class ProductRepository {
     int? branchId,
   }) async {
     if (quantity == 0) throw const DataException('الكمية يجب أن تكون مختلفة عن صفر');
+    final scopedBranchId = BranchScope.resolveWritableBranch(branchId);
     return _db.transaction<Product>((txn) async {
       final rows = await txn.query(
         'products',
@@ -251,7 +256,7 @@ class ProductRepository {
       );
       if (rows.isEmpty) throw const DataException('المنتج غير موجود');
       final product = Product.fromMap(rows.first);
-      final targetBranch = branchId ?? product.branchId ?? await defaultBranchId(txn);
+      final targetBranch = scopedBranchId ?? product.branchId ?? await defaultBranchId(txn);
       final oldStock = await _stockInTxn(txn, productId, targetBranch, fallback: product.stock);
       final newStock = math.max(0.0, oldStock + quantity);
       final nowDate = DateTime.now();
@@ -336,9 +341,10 @@ class ProductRepository {
   Future<List<InventoryMovement>> stockHistory(int productId, {int? branchId}) async {
     final where = <String>['product_id = ?'];
     final args = <Object?>[productId];
-    if (branchId != null) {
+    final effectiveBranch = BranchScope.effectiveBranchId(branchId);
+    if (effectiveBranch != null) {
       where.add('(branch_id = ? OR branch_id IS NULL)');
-      args.add(branchId);
+      args.add(effectiveBranch);
     }
     final rows = await _db.query(
       'inventory_movements',
