@@ -19,6 +19,7 @@ class Sale {
     this.orderStatus = 'completed',
     this.notes,
     required this.saleDate,
+    this.branchId,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -47,6 +48,9 @@ class Sale {
   final String orderStatus;
   final String? notes;
   final DateTime saleDate;
+
+  /// الفرع الذي تمت فيه الفاتورة (إن وُجد).
+  final int? branchId;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -82,6 +86,7 @@ class Sale {
       orderStatus: (map['order_status'] as String?) ?? 'completed',
       notes: map['notes'] as String?,
       saleDate: parseDate(map['sale_date']) ?? createdAt,
+      branchId: parseIntOrNull(map['branch_id']),
       createdAt: createdAt,
       updatedAt: parseDate(map['updated_at']) ?? createdAt,
       deletedAt: parseDate(map['deleted_at']),
@@ -106,6 +111,7 @@ class Sale {
         'order_status': orderStatus,
         'notes': notes,
         'sale_date': saleDate.toIso8601String(),
+        'branch_id': branchId,
         'created_at': createdAt.toIso8601String(),
         'updated_at': updatedAt.toIso8601String(),
         'deleted_at': isoOrNull(deletedAt),
@@ -130,6 +136,7 @@ class Sale {
       orderStatus: orderStatus ?? this.orderStatus,
       notes: notes,
       saleDate: saleDate,
+      branchId: branchId,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt,

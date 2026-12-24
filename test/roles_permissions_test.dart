@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:library_management/domain/verticals/app_module.dart';
 import 'package:library_management/domain/verticals/business_template.dart';
 import 'package:library_management/domain/verticals/role_templates.dart';
 import 'package:library_management/models/user.dart';
