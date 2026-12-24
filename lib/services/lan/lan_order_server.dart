@@ -231,6 +231,7 @@ class LanOrderServer {
           'invoiceNumber': order.invoiceNumber,
           'status': order.orderStatus,
           'total': order.totalAmount,
+          'orderType': order.orderType,
           'createdAt': order.saleDate.toIso8601String(),
         });
         return;
@@ -378,6 +379,10 @@ class LanOrderServer {
     }
     final data = Map<String, dynamic>.from(decoded);
     final tableId = data['tableId'] is num ? (data['tableId'] as num).toInt() : int.tryParse('${data['tableId'] ?? ''}');
+    final rawOrderType = (data['orderType'] ?? data['order_type'] ?? '').toString().trim().toLowerCase();
+    final orderType = <String>{'dine_in', 'takeaway', 'delivery'}.contains(rawOrderType)
+        ? rawOrderType
+        : 'dine_in';
     final rawItems = data['items'];
     if (rawItems is! List || rawItems.isEmpty) {
       await _writeJson(request, 400, <String, dynamic>{'error': 'ORDER_EMPTY'});
@@ -401,20 +406,23 @@ class LanOrderServer {
     }
     final tables = await tableRepository.list();
     final table = _tableById(tables, tableId);
+    final effectiveTableId = orderType == 'dine_in' ? (table?.id ?? tableId) : null;
     try {
       final order = await orderRepository.createCustomerOrder(
-        tableId: table?.id ?? tableId,
+        tableId: effectiveTableId,
         branchId: table?.branchId,
         customerName: data['customerName']?.toString(),
         notes: data['notes']?.toString(),
         items: inputs,
-        orderType: 'dine_in',
+        orderType: orderType,
       );
       await _writeJson(request, 201, <String, dynamic>{
         'id': order.id,
         'invoiceNumber': order.invoiceNumber,
         'status': order.orderStatus,
         'total': order.totalAmount,
+        'orderType': order.orderType,
+        'createdAt': order.saleDate.toIso8601String(),
       });
     } catch (error) {
       await _writeJson(request, 400, <String, dynamic>{'error': '$error'});

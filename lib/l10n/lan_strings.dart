@@ -71,6 +71,26 @@ const Map<String, String> _lanAr = <String, String>{
   'lan_router_guide_step4': 'اقفل AP/Client Isolation (عزل الأجهزة) عشان الزبون يقدر يوصل لسيرفر الطلبات على نفس الشبكة.',
   'lan_router_guide_step5': 'اضبط DNS في الراوتر (أو dnsmasq) يوجّه كل النطاقات لعنوان الجهاز: address=/#/192.168.1.50 — مع تشغيل البوابة في التطبيق.',
   'lan_router_guide_step6': 'لو الراوتر OpenWrt: استخدم nodogsplash بـ GatewayAddress 192.168.1.50:8080 وRedirectURL http://192.168.1.50:8080/portal (التفاصيل في docs/CAPTIVE_PORTAL_AR.md).',
+  'lan_order_type': 'نوع الطلب',
+  'lan_order_dine_in': 'في المطعم',
+  'lan_order_takeaway': 'استلام',
+  'lan_order_delivery': 'توصيل',
+  'lan_cart_title': 'السلة',
+  'lan_view_cart': 'عرض السلة',
+  'lan_all_categories': 'الكل',
+  'lan_menu_loading': 'جاري تحميل المنيو...',
+  'lan_menu_load_failed': 'تعذر تحميل المنيو',
+  'lan_order_confirmed': 'تم تأكيد الطلب',
+  'lan_order_confirmed_hint': 'طلبك وصل للمطبخ وهيتحضّر حالاً',
+  'lan_track_order': 'تتبع الطلب',
+  'lan_order_status_title': 'حالة الطلب',
+  'lan_back_to_menu': 'رجوع للمنيو',
+  'lan_order_submit_failed': 'تعذر إرسال الطلب، حاول تاني',
+  'lan_order_cancelled_hint': 'تم إلغاء هذا الطلب',
+  'lan_order_served_hint': 'استمتع بوجبتك!',
+  'lan_order_updates_auto': 'الحالة بتتحدث تلقائياً',
+  'lan_table_label': 'طاولة',
+  'lan_order_items': 'الأصناف',
 };
 
 const Map<String, String> _lanEn = <String, String>{
@@ -142,9 +162,34 @@ const Map<String, String> _lanEn = <String, String>{
   'lan_router_guide_step4': 'Turn off AP/Client Isolation so customers can reach the order server on the same network.',
   'lan_router_guide_step5': 'Set DNS on the router (or dnsmasq) to point every domain to the server IP: address=/#/192.168.1.50 — with the captive portal enabled in the app.',
   'lan_router_guide_step6': 'On OpenWrt use nodogsplash with GatewayAddress 192.168.1.50:8080 and RedirectURL http://192.168.1.50:8080/portal (details in docs/CAPTIVE_PORTAL_AR.md).',
+  'lan_order_type': 'Order type',
+  'lan_order_dine_in': 'Dine in',
+  'lan_order_takeaway': 'Takeaway',
+  'lan_order_delivery': 'Delivery',
+  'lan_cart_title': 'Cart',
+  'lan_view_cart': 'View cart',
+  'lan_all_categories': 'All',
+  'lan_menu_loading': 'Loading menu...',
+  'lan_menu_load_failed': 'Could not load the menu',
+  'lan_order_confirmed': 'Order confirmed',
+  'lan_order_confirmed_hint': 'Your order reached the kitchen and is being prepared',
+  'lan_track_order': 'Track order',
+  'lan_order_status_title': 'Order status',
+  'lan_back_to_menu': 'Back to menu',
+  'lan_order_submit_failed': 'Could not send the order, please try again',
+  'lan_order_cancelled_hint': 'This order was cancelled',
+  'lan_order_served_hint': 'Enjoy your meal!',
+  'lan_order_updates_auto': 'Status updates automatically',
+  'lan_table_label': 'Table',
+  'lan_order_items': 'Items',
 };
 
 String lanText(AppStrings strings, String key) {
   final map = identical(strings, AppStringsEn) ? _lanEn : _lanAr;
   return map[key] ?? strings.t(key);
 }
+
+/// حزمة نصوص الشبكة المحلية كاملةً بلغة واحدة (true = English).
+/// تُستخدم في صفحة منيو الزبون (HTML) لدعم العربي والإنجليزي معاً.
+Map<String, String> lanStringsPack({required bool english}) =>
+    Map<String, String>.unmodifiable(english ? _lanEn : _lanAr);
