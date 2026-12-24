@@ -9,6 +9,7 @@ import '../../data/database/app_database.dart';
 import '../../data/database/database_schema.dart';
 import '../../l10n/app_strings.dart';
 import '../../l10n/settings_hub_strings.dart';
+import '../../l10n/update_strings.dart';
 import '../../services/backup/backup_service.dart';
 import '../../services/notifications/local_notification_service.dart';
 import '../../theme/app_colors.dart';
@@ -16,6 +17,7 @@ import '../../theme/app_spacing.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/section_header.dart';
+import '../update_screen.dart';
 
 /// شاشة حول التطبيق والتشخيص: الإصدار، إحصائيات القاعدة، حالة الإشعارات والنسخ.
 class AboutAppScreen extends StatefulWidget {
@@ -114,6 +116,12 @@ class _AboutAppScreenState extends State<AboutAppScreen> {
     } catch (_) {}
   }
 
+  Future<void> _openUpdate() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const UpdateScreen()),
+    );
+  }
+
   Widget _row(BuildContext context, String label, String value) {
     final colors = AppColors.of(context);
     return Padding(
@@ -182,6 +190,18 @@ class _AboutAppScreenState extends State<AboutAppScreen> {
           ),
           const SizedBox(height: AppSpacing.lg),
           SectionHeader(title: hubText(strings, 'about_links'), icon: Icons.link_outlined),
+          const SizedBox(height: AppSpacing.sm),
+          AppCard(
+            onTap: _openUpdate,
+            child: Row(
+              children: <Widget>[
+                Icon(Icons.system_update_alt, color: colors.info),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(child: Text(updateText(strings, 'update_title'))),
+                const Icon(Icons.chevron_left, size: 18),
+              ],
+            ),
+          ),
           const SizedBox(height: AppSpacing.sm),
           AppCard(
             onTap: _openRepo,

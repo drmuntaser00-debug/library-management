@@ -5,6 +5,7 @@ import '../../data/database/app_database.dart';
 import '../../l10n/app_strings.dart';
 import '../../l10n/feature_strings.dart';
 import '../../l10n/settings_hub_strings.dart';
+import '../../l10n/update_strings.dart';
 import '../../services/backup/backup_service.dart';
 import '../../state/app_events.dart';
 import '../../theme/app_colors.dart';
@@ -32,6 +33,7 @@ import '../subscription_plans_screen.dart';
 import '../system_settings_screen.dart';
 import '../tables_screen.dart';
 import '../tenant_subscription_screen.dart';
+import '../update_screen.dart';
 import '../user_management_screen.dart';
 import 'about_app_screen.dart';
 import 'store_profile_screen.dart';
@@ -399,6 +401,13 @@ class SettingsHubScreen extends StatelessWidget {
           subtitleKey: 'sh_erase_sub',
           danger: true,
           onTap: () => _eraseAllData(context),
+        ),
+        _featureTile(
+          context,
+          icon: Icons.system_update_alt,
+          title: updateText(strings, 'update_title'),
+          subtitle: updateText(strings, 'update_desc'),
+          onTap: () => _push(context, const UpdateScreen()),
         ),
         _tile(
           context,
