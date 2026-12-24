@@ -9,6 +9,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart'
 import 'audit_triggers.dart';
 import 'database_schema.dart';
 import 'schema_v4.dart';
+import 'schema_v5.dart';
 import 'sync_triggers.dart';
 
 /// الغلاف الرئيسي لاتصال SQLite المحلي.
@@ -38,6 +39,8 @@ class AppDatabase {
     await SyncTriggers.ensure(database);
     // إضافات الإصدار 4 (اشتراك المنصة، التدقيق، المشتريات، الولاء) — IF NOT EXISTS.
     await SchemaV4.ensure(database);
+    // إضافات الإصدار 5 (شيكات، مجموعات، جرد، ورديات، موردون، تراخيص، تقارير) — IF NOT EXISTS.
+    await SchemaV5.ensure(database);
     // مشغلات سجل التدقيق تُنشأ أيضاً بـ IF NOT EXISTS لكل قاعدة قائمة.
     await AuditTriggers.ensure(database);
     return AppDatabase._(database);
