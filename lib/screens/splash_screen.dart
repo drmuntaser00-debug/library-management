@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/repositories/auth_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../l10n/app_strings.dart';
+import '../l10n/feature_strings.dart';
+import '../l10n/saas_strings.dart';
+import '../services/backup/backup_service.dart';
+import '../services/backup/public_backup_service.dart';
 import '../services/security/app_lock_service.dart';
 import '../state/auth_state.dart';
+import '../utils/formatters.dart';
+import '../widgets/app_snackbar.dart';
 import 'extras/app_lock_screen.dart';
 import 'home_shell.dart';
 
@@ -32,6 +39,7 @@ class _SplashScreenState extends State<SplashScreen>
 
   Future<void> _bootstrap() async {
     await context.read<AuthState>().restoreSession();
+    await _maybeOfferPublicRestore();
     var locked = false;
     try {
       final lock = AppLockService(context.read<SettingsRepository>());
@@ -44,6 +52,89 @@ class _SplashScreenState extends State<SplashScreen>
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(builder: (_) => locked ? const AppLockScreen() : const HomeShell()),
     );
+  }
+
+  /// أول تشغيل بعد إعادة التثبيت: لو مفيش مستخدمين وفي نسخة احتياطية
+  /// في مجلد التنزيلات نعرض استعادتها.
+  Future<void> _maybeOfferPublicRestore() async {
+    try {
+      final authRepository = context.read<AuthRepository>();
+      if (await authRepository.countUsers() > 0) return;
+      final publicService = context.read<PublicBackupService>();
+      final latest = await publicService.latest();
+      if (latest == null || !mounted) return;
+      final strings = context.s;
+      final accepted = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(featureText(strings, 'backup_restore_found_title')),
+          content: Text(
+            featureFormat(strings, 'backup_restore_found_body', <String, Object>{
+              'date': Formatters.dateTime(latest.modifiedAt),
+            }),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(featureText(strings, 'backup_restore_later')),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(featureText(strings, 'backup_restore_accept')),
+            ),
+          ],
+        ),
+      );
+      if (accepted != true || !mounted) return;
+      String content;
+      try {
+        content = await publicService.read(latest);
+      } on FormatException {
+        if (!mounted) return;
+        final pin = await _askRestorePin();
+        if (pin == null) return;
+        try {
+          content = await publicService.read(latest, pin: pin);
+        } catch (_) {
+          if (mounted) {
+            showAppSnackBar(context, featureText(context.s, 'backup_public_pin_wrong'), type: AppSnackType.error);
+          }
+          return;
+        }
+      }
+      await context.read<BackupService>().importFromJson(content);
+      if (mounted) {
+        showAppSnackBar(context, saasText(context.s, 'backup_restored'), type: AppSnackType.success);
+      }
+    } catch (_) {
+      // لا نمنع فتح التطبيق لو الاستعادة فشلت.
+    }
+  }
+
+  Future<String?> _askRestorePin() async {
+    final strings = context.s;
+    final controller = TextEditingController();
+    final pin = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(featureText(strings, 'backup_public_pin_required')),
+        content: TextField(
+          controller: controller,
+          obscureText: true,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(labelText: featureText(strings, 'backup_public_pin_label')),
+        ),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(strings.t('cancel'))),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: Text(strings.t('ok')),
+          ),
+        ],
+      ),
+    );
+    return (pin == null || pin.isEmpty) ? null : pin;
   }
 
   @override

@@ -4,7 +4,9 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/database/app_database.dart';
+import '../../data/repositories/settings_repository.dart';
 import '../../state/app_events.dart';
+import '../backup/public_backup_service.dart';
 import '../notifications/local_notification_service.dart';
 import 'reminder_scheduler.dart';
 import 'reminder_settings_store.dart';
@@ -60,6 +62,12 @@ class ReminderCoordinator with WidgetsBindingObserver {
         }
       }
       await scheduler.reschedule();
+      try {
+        await PublicBackupService(
+          appDatabase: _database,
+          settingsRepository: SettingsRepository(_database),
+        ).autoBackupIfDue();
+      } catch (_) {}
       _notifying = true;
       AppEvents.instance.notifyDataChanged('reminders');
       _notifying = false;
