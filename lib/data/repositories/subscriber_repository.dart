@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:sqflite/sqflite.dart';
 
 import '../../models/models.dart';
+import '../../services/security/branch_scope.dart';
 import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
@@ -32,9 +33,10 @@ class SubscriberRepository {
       where.add('status = ?');
       args.add(status);
     }
-    if (branchId != null) {
+    final effectiveBranch = BranchScope.effectiveBranchId(branchId);
+    if (effectiveBranch != null) {
       where.add('(branch_id = ? OR branch_id IS NULL)');
-      args.add(branchId);
+      args.add(effectiveBranch);
     }
     final rows = await _db.query(
       'subscribers',
@@ -88,6 +90,7 @@ class SubscriberRepository {
     final nowDate = DateTime.now();
     final now = nowDate.toIso8601String();
     final effectiveEnd = endDate ?? nowDate.add(const Duration(days: 30));
+    final scopedBranchId = BranchScope.resolveWritableBranch(branchId);
 
     return _db.transaction<Subscriber>((txn) async {
       final id = await txn.insert('subscribers', <String, Object?>{
@@ -101,7 +104,7 @@ class SubscriberRepository {
         'registration_date': now,
         'end_date': effectiveEnd.toIso8601String(),
         'debts': 0,
-        'branch_id': branchId,
+        'branch_id': scopedBranchId,
         'created_at': now,
         'updated_at': now,
       });
