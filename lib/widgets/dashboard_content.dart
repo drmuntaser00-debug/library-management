@@ -13,6 +13,7 @@ import '../services/analytics/due_subscribers.dart';
 import '../services/analytics/insights.dart';
 import '../services/analytics/stock_alerts.dart';
 import '../services/analytics/top_products.dart';
+import '../services/security/permissions.dart';
 import '../state/app_settings_state.dart';
 import '../state/auth_state.dart';
 import '../state/branch_state.dart';
@@ -23,6 +24,7 @@ import '../theme/app_spacing.dart';
 import '../utils/formatters.dart';
 import 'app_bar_chart.dart';
 import 'app_card.dart';
+import 'app_map_section.dart';
 import 'error_state.dart';
 import 'loading_state.dart';
 import 'quick_action_grid.dart';
@@ -166,6 +168,7 @@ class _DashboardContentState extends State<DashboardContent>
     final financial = context.watch<FinancialStateManager>();
     final colors = AppColors.of(context);
     final user = context.watch<AuthState>().currentUser;
+    final sections = visibleSectionsFor(user, settings.business);
 
     if (_loading) return LoadingState(message: strings.t('loading'));
     if (_error != null) {
@@ -254,7 +257,9 @@ class _DashboardContentState extends State<DashboardContent>
           const SizedBox(height: AppSpacing.xl),
           SectionHeader(title: strings.t('quick_actions'), icon: Icons.bolt_outlined),
           const SizedBox(height: AppSpacing.sm),
-          _quickActions(strings, colors),
+          _quickActions(strings, colors, sections),
+          const SizedBox(height: AppSpacing.xl),
+          AppMapSection(onOpen: widget.onOpen),
           if (insights.isNotEmpty) ...<Widget>[
             const SizedBox(height: AppSpacing.xl),
             SectionHeader(title: strings.t('insights_title'), icon: Icons.auto_awesome_outlined),
@@ -463,53 +468,63 @@ class _DashboardContentState extends State<DashboardContent>
     );
   }
 
-  Widget _quickActions(AppStrings strings, AppColors colors) {
+  Widget _quickActions(
+    AppStrings strings,
+    AppColors colors,
+    List<HomeSection> sections,
+  ) {
     final actions = <QuickAction>[
-      QuickAction(
-        icon: Icons.point_of_sale_outlined,
-        label: strings.t('nav_pos'),
-        color: colors.success,
-        onTap: () => widget.onOpen(HomeSection.pos),
-      ),
-      QuickAction(
-        icon: Icons.person_add_alt_1_outlined,
-        label: strings.t('add_subscriber'),
-        color: colors.info,
-        onTap: () => widget.onOpen(HomeSection.clients),
-      ),
-      QuickAction(
-        icon: Icons.people_alt_outlined,
-        label: strings.t('nav_clients'),
-        color: Theme.of(context).colorScheme.primary,
-        onTap: () => widget.onOpen(HomeSection.clients),
-      ),
-      QuickAction(
-        icon: Icons.account_balance_wallet_outlined,
-        label: strings.t('nav_debts'),
-        color: colors.danger,
-        onTap: () => widget.onOpen(HomeSection.debts),
-      ),
-      QuickAction(
-        icon: Icons.inventory_2_outlined,
-        label: strings.t('nav_products'),
-        color: colors.warning,
-        onTap: () => widget.onOpen(HomeSection.products),
-      ),
-      if (widget.showAdminActions) ...<QuickAction>[
+      if (sections.contains(HomeSection.pos))
+        QuickAction(
+          icon: Icons.point_of_sale_outlined,
+          label: strings.t('nav_pos'),
+          color: colors.success,
+          onTap: () => widget.onOpen(HomeSection.pos),
+        ),
+      if (sections.contains(HomeSection.clients)) ...<QuickAction>[
+        QuickAction(
+          icon: Icons.person_add_alt_1_outlined,
+          label: strings.t('add_subscriber'),
+          color: colors.info,
+          onTap: () => widget.onOpen(HomeSection.clients),
+        ),
+        QuickAction(
+          icon: Icons.people_alt_outlined,
+          label: strings.t('nav_clients'),
+          color: Theme.of(context).colorScheme.primary,
+          onTap: () => widget.onOpen(HomeSection.clients),
+        ),
+      ],
+      if (sections.contains(HomeSection.debts))
+        QuickAction(
+          icon: Icons.account_balance_wallet_outlined,
+          label: strings.t('nav_debts'),
+          color: colors.danger,
+          onTap: () => widget.onOpen(HomeSection.debts),
+        ),
+      if (sections.contains(HomeSection.products))
+        QuickAction(
+          icon: Icons.inventory_2_outlined,
+          label: strings.t('nav_products'),
+          color: colors.warning,
+          onTap: () => widget.onOpen(HomeSection.products),
+        ),
+      if (widget.showAdminActions && sections.contains(HomeSection.reports))
         QuickAction(
           icon: Icons.insert_chart_outlined,
           label: strings.t('nav_reports'),
           color: colors.info,
           onTap: () => widget.onOpen(HomeSection.reports),
         ),
+      if (widget.showAdminActions && sections.contains(HomeSection.branches))
         QuickAction(
           icon: Icons.store_mall_directory_outlined,
           label: strings.t('nav_branches'),
           color: Theme.of(context).colorScheme.primary,
           onTap: () => widget.onOpen(HomeSection.branches),
         ),
-      ],
     ];
+    if (actions.isEmpty) return const SizedBox.shrink();
     return QuickActionGrid(actions: actions);
   }
 }
