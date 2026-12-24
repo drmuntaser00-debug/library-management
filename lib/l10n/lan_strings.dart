@@ -44,6 +44,20 @@ const Map<String, String> _lanAr = <String, String>{
   'lan_refresh': 'تحديث',
   'lan_menu_empty': 'المنيو فاضي حالياً',
   'lan_restaurant_hint': 'مخصص للمطاعم والكافيهات — فعّل نوع نشاط مطعم/كافيه للطاولات.',
+  'lan_wifi_section': 'واي فاي المحل (كود QR للاتصال)',
+  'lan_wifi_ssid': 'اسم شبكة الواي فاي (SSID)',
+  'lan_wifi_password': 'باسوورد الواي فاي (سيبه فاضي لو الشبكة مفتوحة)',
+  'lan_wifi_qr_hint': 'اكتب اسم شبكة الواي فاي وهيتولد كود QR يدخل الزباين على الشبكة تلقائياً.',
+  'lan_wifi_qr_preview': 'معاينة كود الواي فاي',
+  'lan_wifi_qr_title': 'ادخل على واي فاي المحل',
+  'lan_wifi_qr_desc': 'صوّر الكود بكاميرا الموبايل وهيدخلك على الشبكة تلقائياً بدون كتابة باسوورد، وبعدها صوّر كود الطاولة واطلب.',
+  'lan_wifi_qr_print': 'طباعة QR الواي فاي',
+  'lan_wifi_qr_save': 'حفظ ورقة QR الواي فاي PDF',
+  'lan_wifi_qr_saved': 'تم حفظ ورقة الواي فاي',
+  'lan_wifi_qr_empty': 'اكتب اسم شبكة الواي فاي أولاً',
+  'lan_wifi_ssid_label': 'الشبكة',
+  'lan_wifi_password_label': 'الباسوورد',
+  'lan_wifi_open': 'شبكة مفتوحة بدون باسوورد',
 };
 
 const Map<String, String> _lanEn = <String, String>{
@@ -88,6 +102,20 @@ const Map<String, String> _lanEn = <String, String>{
   'lan_refresh': 'Refresh',
   'lan_menu_empty': 'Menu is empty',
   'lan_restaurant_hint': 'For restaurants and cafes — enable the restaurant template for tables.',
+  'lan_wifi_section': 'Shop Wi-Fi (join QR)',
+  'lan_wifi_ssid': 'Wi-Fi network name (SSID)',
+  'lan_wifi_password': 'Wi-Fi password (leave empty for an open network)',
+  'lan_wifi_qr_hint': 'Enter the Wi-Fi name to generate a QR that joins customers to the network automatically.',
+  'lan_wifi_qr_preview': 'Wi-Fi QR preview',
+  'lan_wifi_qr_title': 'Join our Wi-Fi',
+  'lan_wifi_qr_desc': 'Scan the code with the phone camera to join the network automatically, then scan the table QR to order.',
+  'lan_wifi_qr_print': 'Print Wi-Fi QR',
+  'lan_wifi_qr_save': 'Save Wi-Fi QR sheet (PDF)',
+  'lan_wifi_qr_saved': 'Wi-Fi sheet saved',
+  'lan_wifi_qr_empty': 'Enter the Wi-Fi network name first',
+  'lan_wifi_ssid_label': 'Network',
+  'lan_wifi_password_label': 'Password',
+  'lan_wifi_open': 'Open network (no password)',
 };
 
 String lanText(AppStrings strings, String key) {
