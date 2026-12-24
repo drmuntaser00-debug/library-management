@@ -301,7 +301,7 @@ class _PosScreenState extends State<PosScreen> {
           ),
         )
         .toList();
-    final paid = double.tryParse(_paidController.text.trim()) ||
+    final paid = double.tryParse(_paidController.text.trim()) ??
         (_paymentMethod == 'credit' ? 0.0 : _grandTotal);
     final salesRepo = context.read<SalesRepository>();
     final loyaltyRepo = context.read<LoyaltyRepository>();
