@@ -4,14 +4,10 @@ import 'package:flutter/foundation.dart';
 
 import '../data/database/app_database.dart';
 import '../data/repositories/settings_repository.dart';
+import '../services/sync/device_identity.dart';
 import '../services/sync/lan_sync_client.dart';
 import '../services/sync/lan_sync_hub.dart';
 
-/// حالة المزامنة المحلية على الشبكة (متوقفة افتراضياً مثل باقي ميزات LAN).
-///
-/// وضعان لكل جهاز:
-/// * مركز (Hub): يفتح منفذاً ويستقبل دفع/سحب الأجهزة الأخرى.
-/// * عميل: يدفع تغييراته ويسحب تغييرات الآخرين من عنوان المركز.
 class LanSyncState extends ChangeNotifier {
   LanSyncState({required this.hub, required this.settingsRepository, required AppDatabase appDatabase})
       : _appDatabase = appDatabase;
@@ -35,6 +31,7 @@ class LanSyncState extends ChangeNotifier {
   String hubUrl = '';
   String deviceId = '';
   String deviceName = '';
+  String deviceModel = '';
   DateTime? lastSyncAt;
   String? error;
   bool busy = false;
@@ -69,6 +66,11 @@ class LanSyncState extends ChangeNotifier {
       kDeviceName,
       fallback: 'جهاز ${deviceId.length >= 4 ? deviceId.substring(0, 4) : deviceId}',
     );
+    final savedModel = await settingsRepository.getString(DeviceIdentity.modelKey, fallback: '');
+    deviceModel = savedModel.trim().isEmpty ? DeviceIdentity.describeCurrent() : savedModel.trim();
+    if (savedModel.trim().isEmpty) {
+      await settingsRepository.setValue(DeviceIdentity.modelKey, deviceModel);
+    }
     lastSyncAt = DateTime.tryParse(await settingsRepository.getString(kLastSync, fallback: ''));
     hub.updates.listen((_) {
       devices = hub.devices;
@@ -127,7 +129,6 @@ class LanSyncState extends ChangeNotifier {
     return error == null;
   }
 
-  /// يدفع تغييرات هذا الجهاز للمركز ثم يسحب تغييرات الآخرين.
   Future<LanSyncClientResult?> syncNow() async {
     if (!enabled) {
       error = 'SYNC_DISABLED';
@@ -164,7 +165,6 @@ class LanSyncState extends ChangeNotifier {
     }
   }
 
-  /// يحدّث قائمة الأجهزة من المركز المحلي إن كان يعمل.
   Future<void> refreshDevices() async {
     devices = hub.devices;
     notifyListeners();

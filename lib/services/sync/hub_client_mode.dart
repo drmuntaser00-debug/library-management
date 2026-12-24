@@ -11,10 +11,8 @@ import 'lan_sync_client.dart';
 import 'lan_sync_merge.dart';
 import 'sync_tables.dart';
 
-/// وضع الجهاز تجاه المركز: مستقل، مضيف (مركز ببياناته)، أو عميل للمركز.
 enum HubDeviceMode { standalone, host, client }
 
-/// إعدادات وضع المركز المحفوظة على الجهاز.
 class HubClientConfig {
   const HubClientConfig({
     this.mode = HubDeviceMode.standalone,
@@ -22,6 +20,9 @@ class HubClientConfig {
     this.token = '',
     this.username = '',
     this.role = '',
+    this.branchId,
+    this.displayName = '',
+    this.jobTitle = '',
   });
 
   final HubDeviceMode mode;
@@ -29,6 +30,9 @@ class HubClientConfig {
   final String token;
   final String username;
   final String role;
+  final int? branchId;
+  final String displayName;
+  final String jobTitle;
 
   bool get isClient => mode == HubDeviceMode.client;
   bool get isConfigured => hubUrl.trim().isNotEmpty && token.trim().isNotEmpty;
@@ -39,6 +43,10 @@ class HubClientConfig {
     String? token,
     String? username,
     String? role,
+    int? branchId,
+    bool clearBranch = false,
+    String? displayName,
+    String? jobTitle,
   }) {
     return HubClientConfig(
       mode: mode ?? this.mode,
@@ -46,8 +54,21 @@ class HubClientConfig {
       token: token ?? this.token,
       username: username ?? this.username,
       role: role ?? this.role,
+      branchId: clearBranch ? null : (branchId ?? this.branchId),
+      displayName: displayName ?? this.displayName,
+      jobTitle: jobTitle ?? this.jobTitle,
     );
   }
+
+  HubClientSession toSession() => HubClientSession(
+        hubUrl: hubUrl,
+        token: token,
+        username: username,
+        role: role,
+        displayName: displayName.isEmpty ? username : displayName,
+        jobTitle: jobTitle,
+        branchId: branchId,
+      );
 
   Map<String, Object?> toJson() => <String, Object?>{
         'mode': mode.name,
@@ -55,6 +76,9 @@ class HubClientConfig {
         'token': token,
         'username': username,
         'role': role,
+        'branch_id': branchId,
+        'display_name': displayName,
+        'job_title': jobTitle,
       };
 
   String encode() => jsonEncode(toJson());
@@ -72,12 +96,20 @@ class HubClientConfig {
         if (value.name == map['mode']) mode = value;
       }
       String text(String key) => map[key] is String ? map[key] as String : '';
+      int? integer(String key) {
+        final value = map[key];
+        if (value is int) return value;
+        return int.tryParse('${value ?? ''}');
+      }
       return HubClientConfig(
         mode: mode,
         hubUrl: text('hub_url'),
         token: text('token'),
         username: text('username'),
         role: text('role'),
+        branchId: integer('branch_id'),
+        displayName: text('display_name'),
+        jobTitle: text('job_title'),
       );
     } catch (_) {
       return const HubClientConfig();
@@ -85,7 +117,6 @@ class HubClientConfig {
   }
 }
 
-/// جلسة دخول عميل على المركز بعد التحقق من اسم المستخدم وكلمة المرور.
 class HubClientSession {
   const HubClientSession({
     required this.hubUrl,
@@ -94,6 +125,8 @@ class HubClientSession {
     this.role = '',
     this.displayName = '',
     this.jobTitle = '',
+    this.branchId,
+    this.userId,
   });
 
   final String hubUrl;
@@ -102,6 +135,8 @@ class HubClientSession {
   final String role;
   final String displayName;
   final String jobTitle;
+  final int? branchId;
+  final int? userId;
 }
 
 class HubAuthException implements Exception {
@@ -111,7 +146,6 @@ class HubAuthException implements Exception {
   String toString() => message;
 }
 
-/// تسجيل دخول عميل المركز بالاسم وكلمة المرور والحصول على رمز جلسة.
 class HubClientAuth {
   HubClientAuth._();
 
@@ -119,12 +153,17 @@ class HubClientAuth {
     required String hubUrl,
     required String username,
     required String password,
+    String deviceId = '',
+    String deviceName = '',
+    String deviceModel = '',
     Duration timeout = const Duration(seconds: 15),
   }) async {
     final base = hubUrl.trim().replaceAll(RegExp(r'/+$'), '');
     if (base.isEmpty) throw const HubAuthException('HUB_URL_INVALID');
     final uri = Uri.tryParse('$base/api/auth/login');
-    if (uri == null) throw const HubAuthException('HUB_URL_INVALID');
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
+      throw const HubAuthException('HUB_URL_INVALID');
+    }
     final client = HttpClient()..connectionTimeout = timeout;
     try {
       final request = await client.postUrl(uri).timeout(timeout);
@@ -132,6 +171,9 @@ class HubClientAuth {
       request.write(jsonEncode(<String, String>{
         'username': username.trim(),
         'password': password,
+        'deviceId': deviceId.trim(),
+        'deviceName': deviceName.trim(),
+        'deviceModel': deviceModel.trim(),
       }));
       final response = await request.close().timeout(timeout);
       final body = await utf8.decoder.bind(response).join().timeout(timeout);
@@ -145,6 +187,10 @@ class HubClientAuth {
       if (decoded is! Map) throw const HubAuthException('HUB_AUTH_BAD_RESPONSE');
       final token = '${decoded['token'] ?? ''}'.trim();
       if (token.isEmpty) throw const HubAuthException('HUB_AUTH_NO_TOKEN');
+      int? integer(dynamic value) {
+        if (value is int) return value;
+        return int.tryParse('${value ?? ''}');
+      }
       return HubClientSession(
         hubUrl: base,
         token: token,
@@ -152,6 +198,8 @@ class HubClientAuth {
         role: '${decoded['role'] ?? ''}',
         displayName: '${decoded['fullName'] ?? decoded['full_name'] ?? username.trim()}',
         jobTitle: '${decoded['jobTitle'] ?? decoded['job_title'] ?? ''}',
+        branchId: integer(decoded['branchId'] ?? decoded['branch_id']),
+        userId: integer(decoded['userId'] ?? decoded['user_id']),
       );
     } on HubAuthException {
       rethrow;
@@ -163,7 +211,6 @@ class HubClientAuth {
   }
 }
 
-/// تغيير محلي في انتظار الدفع للمركز عند عودة الاتصال.
 class PendingSyncChange {
   const PendingSyncChange({
     required this.entity,
@@ -205,13 +252,11 @@ class PendingSyncChange {
   }
 }
 
-/// تخزين طابور التغييرات المعلقة (قابل للاستبدال في الاختبارات).
 abstract class HubQueueStorage {
   Future<List<String>> read();
   Future<void> write(List<String> items);
 }
 
-/// تخزين الطابور في SharedPreferences على الجهاز.
 class SharedPreferencesHubQueueStorage implements HubQueueStorage {
   const SharedPreferencesHubQueueStorage();
 
@@ -236,7 +281,6 @@ class SharedPreferencesHubQueueStorage implements HubQueueStorage {
   }
 }
 
-/// ذاكرة بسيطة للاختبارات.
 class MemoryHubQueueStorage implements HubQueueStorage {
   List<String> _items = <String>[];
 
@@ -249,8 +293,6 @@ class MemoryHubQueueStorage implements HubQueueStorage {
   }
 }
 
-/// طابور التغييرات المعلقة: يدمج آخر تعديل لكل سجل، ويحفظه محلياً،
-/// ولا يفرغه إلا بعد نجاح الإرسال للمركز (عمل بلا إنترنت أولاً).
 class HubPendingQueue {
   HubPendingQueue(this._storage, {this.maxEntries = 500});
 
@@ -277,7 +319,6 @@ class HubPendingQueue {
 
   Future<int> count() async => (await pending()).length;
 
-  /// يضيف تغييراً؛ لو نفس السجل موجود يستبدله بأحدث نسخة.
   Future<void> enqueue(PendingSyncChange change) async {
     final items = await pending();
     items.removeWhere((item) => item.identity == change.identity);
@@ -296,7 +337,6 @@ class HubPendingQueue {
 
   Future<void> clear() => _storage.write(const <String>[]);
 
-  /// يرسل كل المعلّق عبر [sender]؛ عند النجاح يفرغ الطابور، وعند الفشل يبقيه.
   Future<int> flush(Future<void> Function(List<PendingSyncChange> batch) sender) async {
     final items = await pending();
     if (items.isEmpty) return 0;
@@ -316,8 +356,6 @@ class HubPendingQueue {
   }
 }
 
-/// خدمة وضع عميل المركز: حفظ الإعدادات، الدخول، والمزامنة مع تراجع
-/// تلقائي للعمل المحلي عند تعذر الوصول للمركز.
 class HubClientService {
   HubClientService({
     required AppDatabase appDatabase,
@@ -344,11 +382,17 @@ class HubClientService {
     required String hubUrl,
     required String username,
     required String password,
+    String deviceId = '',
+    String deviceName = '',
+    String deviceModel = '',
   }) async {
     final session = await HubClientAuth.login(
       hubUrl: hubUrl,
       username: username,
       password: password,
+      deviceId: deviceId,
+      deviceName: deviceName,
+      deviceModel: deviceModel,
     );
     await saveConfig(
       HubClientConfig(
@@ -357,6 +401,9 @@ class HubClientService {
         token: session.token,
         username: session.username,
         role: session.role,
+        branchId: session.branchId,
+        displayName: session.displayName,
+        jobTitle: session.jobTitle,
       ),
     );
     return session;
@@ -368,6 +415,126 @@ class HubClientService {
   }
 
   static const String kLastSyncKey = 'hub_client_last_sync_at';
+
+  Timer? _heartbeatTimer;
+
+  void startHeartbeat({
+    required String deviceId,
+    required String deviceName,
+    required String deviceModel,
+    Duration interval = const Duration(seconds: 25),
+    void Function(String? error)? onError,
+  }) {
+    stopHeartbeat();
+    Future<void> tick() async {
+      String? error;
+      try {
+        error = await heartbeat(
+          deviceId: deviceId,
+          deviceName: deviceName,
+          deviceModel: deviceModel,
+        );
+      } catch (_) {
+        error = 'HUB_UNREACHABLE';
+      }
+      if (error != null) onError?.call(error);
+    }
+
+    tick();
+    _heartbeatTimer = Timer.periodic(interval, (_) {
+      tick();
+    });
+  }
+
+  void stopHeartbeat() {
+    _heartbeatTimer?.cancel();
+    _heartbeatTimer = null;
+  }
+
+  Future<String?> heartbeat({
+    required String deviceId,
+    required String deviceName,
+    required String deviceModel,
+    Duration timeout = const Duration(seconds: 8),
+  }) async {
+    final config = await loadConfig();
+    if (!config.isClient || !config.isConfigured) return 'HUB_NOT_CONFIGURED';
+    final base = Uri.tryParse(config.hubUrl.trim().replaceAll(RegExp(r'/+$'), ''));
+    if (base == null || !base.hasScheme) return 'HUB_URL_INVALID';
+    final client = HttpClient()..connectionTimeout = timeout;
+    try {
+      final uri = _uri(base, '/api/sync/ping', query: <String, String>{
+        'device': deviceId,
+        'name': deviceName,
+        'model': deviceModel,
+      });
+      final request = await client.getUrl(uri).timeout(timeout);
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer ${config.token}');
+      final response = await request.close().timeout(timeout);
+      await response.drain<void>().timeout(timeout);
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        return response.statusCode == 403 ? 'HUB_DEVICE_MISMATCH' : 'HUB_AUTH_REQUIRED';
+      }
+      if (response.statusCode != 200) return 'PING_${response.statusCode}';
+      return null;
+    } catch (_) {
+      return 'HUB_UNREACHABLE';
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<Map<String, dynamic>> checkInAtGate({
+    required String siteId,
+    required String deviceId,
+    required String deviceName,
+    required String deviceModel,
+    Duration timeout = const Duration(seconds: 12),
+  }) async {
+    final config = await loadConfig();
+    if (!config.isClient || !config.isConfigured) {
+      return <String, dynamic>{'ok': false, 'error': 'HUB_NOT_CONFIGURED'};
+    }
+    final base = Uri.tryParse(config.hubUrl.trim().replaceAll(RegExp(r'/+$'), ''));
+    if (base == null || !base.hasScheme) {
+      return <String, dynamic>{'ok': false, 'error': 'HUB_URL_INVALID'};
+    }
+    final client = HttpClient()..connectionTimeout = timeout;
+    try {
+      final uri = _uri(base, '/api/attendance/checkin');
+      final request = await client.postUrl(uri).timeout(timeout);
+      request.headers.contentType = ContentType.json;
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer ${config.token}');
+      request.write(jsonEncode(<String, dynamic>{
+        'siteId': siteId,
+        'deviceId': deviceId,
+        'deviceName': deviceName,
+        'deviceModel': deviceModel,
+      }));
+      final response = await request.close().timeout(timeout);
+      final body = await utf8.decoder.bind(response).join().timeout(timeout);
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        return <String, dynamic>{
+          'ok': false,
+          'error': response.statusCode == 403 ? 'HUB_DEVICE_MISMATCH' : 'HUB_AUTH_REQUIRED',
+        };
+      }
+      if (response.statusCode != 200) {
+        return <String, dynamic>{'ok': false, 'error': 'CHECKIN_${response.statusCode}'};
+      }
+      final decoded = jsonDecode(body);
+      if (decoded is! Map) {
+        return <String, dynamic>{'ok': false, 'error': 'CHECKIN_BAD_RESPONSE'};
+      }
+      return <String, dynamic>{
+        for (final entry in decoded.entries) '${entry.key}': entry.value,
+      };
+    } catch (_) {
+      return <String, dynamic>{'ok': false, 'error': 'HUB_UNREACHABLE'};
+    } finally {
+      client.close(force: true);
+    }
+  }
 
   Future<int> pendingCount() async {
     try {
@@ -385,9 +552,6 @@ class HubClientService {
     return DateTime.tryParse(raw);
   }
 
-  /// يدفع كل تغييرات صندوق الصادر المحلي (طابور أوفلاين) للمركز ثم يسحب
-  /// تغييرات المركز المسموحة لدور المستخدم ويطبقها محلياً. عند فشل الاتصال
-  /// تبقى البيانات والطابور كما هي ويستمر العمل محلياً.
   Future<LanSyncClientResult> syncNow({
     required String deviceId,
     required String deviceName,
@@ -524,7 +688,6 @@ class HubClientService {
     return result;
   }
 
-  /// يطبق تغييرات المركز محلياً: الأحدث يفوز وعند التعادل يفوز المركز.
   Future<LanSyncPushStats> _applyRemoteChanges(List<dynamic> changes) async {
     final stats = LanSyncPushStats();
     final db = _appDatabase.db;

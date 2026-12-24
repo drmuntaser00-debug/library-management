@@ -7,13 +7,10 @@ import 'package:flutter/foundation.dart';
 import '../data/repositories/settings_repository.dart';
 import '../services/sync/hub_client_mode.dart';
 import '../services/sync/hub_discovery.dart';
+import '../services/sync/hub_login_flow.dart';
 import '../services/sync/lan_sync_client.dart';
 import 'lan_sync_state.dart';
 
-/// حالة شاشة وضع السيرفر/الموظف (مركز البيانات):
-/// * جهاز المدير يشغّل المركز المحلي على الشبكة ويعرض الرابط ورمز PIN.
-/// * جهاز الموظف يكتشف المركز أو يدخل بعنوانه باسم مستخدم وكلمة مرور،
-///   ثم يزامن تغييراته المعلقة ويسحب ما يسمح به دوره.
 class HubModeState extends ChangeNotifier {
   HubModeState({
     required HubClientService service,
@@ -27,7 +24,6 @@ class HubModeState extends ChangeNotifier {
   final LanSyncState _lanSync;
   final SettingsRepository _settingsRepository;
 
-  /// حفظ اختيار المستخدم لتشغيل وضع جهاز المدير (سيرفر).
   static const String kHostEnabledKey = 'hub_host_mode_enabled';
 
   HubClientConfig config = const HubClientConfig();
@@ -40,23 +36,12 @@ class HubModeState extends ChangeNotifier {
   List<Map<String, dynamic>> hubDevices = <Map<String, dynamic>>[];
 
   LanSyncState get lanSync => _lanSync;
-
-  /// هل مركز البيانات شغال على هذا الجهاز؟
   bool get hostActive => _lanSync.hubRunning;
-
-  /// هل وضع جهاز المدير (سيرفر) مفعّل ومحفوظ؟
   bool get hostRequested => _hostRequested;
-
-  /// عنوان المركز على الشبكة المحلية (مثال http://192.168.1.20:8090).
   String? get hostAddress => _lanSync.hubAddress;
-
-  /// رمز PIN للربط (نفس رمز المركز المحلي).
   String get pin => _lanSync.token;
-
-  /// هل هذا الجهاز داخل كعميل على المركز؟
   bool get clientActive => config.isClient && config.isConfigured;
 
-  /// تحميل الإعدادات المحفوظة وحالة المزامنة.
   Future<void> load() async {
     config = await _service.loadConfig();
     pendingCount = await _service.pendingCount();
@@ -66,7 +51,6 @@ class HubModeState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// البحث التلقائي عن مركز على نفس شبكة الواي فاي.
   Future<List<String>> discover() async {
     busy = true;
     error = null;
@@ -82,7 +66,6 @@ class HubModeState extends ChangeNotifier {
     }
   }
 
-  /// تشغيل وضع جهاز المدير (سيرفر) على هذا الجهاز.
   Future<void> enableHost() async {
     busy = true;
     error = null;
@@ -117,7 +100,6 @@ class HubModeState extends ChangeNotifier {
     }
   }
 
-  /// إيقاف وضع جهاز المدير (سيرفر).
   Future<void> disableHost() async {
     busy = true;
     error = null;
@@ -145,18 +127,20 @@ class HubModeState extends ChangeNotifier {
     }
   }
 
-  /// دخول جهاز الموظف على المركز باسم المستخدم وكلمة المرور.
   Future<bool> login({
     required String hubUrl,
     required String username,
     required String password,
+    String deviceId = '',
+    String deviceName = '',
+    String deviceModel = '',
   }) async {
     busy = true;
     error = null;
     lastSession = null;
     notifyListeners();
     try {
-      final url = hubUrl.trim();
+      final url = normalizeHubUrl(hubUrl);
       if (url.isEmpty) {
         error = 'HUB_URL_INVALID';
         return false;
@@ -165,6 +149,9 @@ class HubModeState extends ChangeNotifier {
         hubUrl: url,
         username: username,
         password: password,
+        deviceId: deviceId,
+        deviceName: deviceName,
+        deviceModel: deviceModel,
       );
       lastSession = session;
       config = await _service.loadConfig();
@@ -183,7 +170,6 @@ class HubModeState extends ChangeNotifier {
     }
   }
 
-  /// دفع التغييرات المعلقة للمركز وسحب ما يسمح به دور المستخدم.
   Future<LanSyncClientResult?> syncNow() async {
     if (!clientActive) {
       error = 'HUB_NOT_CONFIGURED';
@@ -214,7 +200,21 @@ class HubModeState extends ChangeNotifier {
     }
   }
 
-  /// فصل الجهاز عن المركز والعودة للعمل المحلي المستقل.
+  Future<int> revokeDevice(String deviceId) async {
+    final revoked = _lanSync.hub.revokeDevice(deviceId);
+    hubDevices = _lanSync.hub.devices;
+    notifyListeners();
+    return revoked;
+  }
+
+  Future<String?> heartbeat() async {
+    return _service.heartbeat(
+      deviceId: _lanSync.deviceId,
+      deviceName: _lanSync.deviceName,
+      deviceModel: _lanSync.deviceModel,
+    );
+  }
+
   Future<void> disconnectClient() async {
     busy = true;
     error = null;
@@ -232,7 +232,6 @@ class HubModeState extends ChangeNotifier {
     }
   }
 
-  /// قراءة قائمة الأجهزة المسجلة على المركز (GET /api/sync/devices).
   Future<List<Map<String, dynamic>>> fetchHubDevices({
     Duration timeout = const Duration(seconds: 10),
   }) async {
