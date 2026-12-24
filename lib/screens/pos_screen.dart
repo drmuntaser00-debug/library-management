@@ -86,17 +86,41 @@ class _PosScreenState extends State<PosScreen> {
       final branchId = context.read<BranchState>().currentBranchId;
       final tracksTables = context.read<AppSettingsState>().business.tracksTables;
       final products = await context.read<ProductRepository>().list(branchId: branchId);
-      final subscribers = await context.read<SubscriberRepository>().list(branchId: branchId);
-      final tables = tracksTables
-          ? await context.read<RestaurantTableRepository>().list(branchId: branchId)
-          : <RestaurantTable>[];
+      var subscribers = <Subscriber>[];
+      try {
+        subscribers = await context.read<SubscriberRepository>().list(branchId: branchId);
+      } catch (_) {
+        subscribers = <Subscriber>[];
+      }
+      var tables = <RestaurantTable>[];
+      if (tracksTables) {
+        try {
+          tables = await context.read<RestaurantTableRepository>().list(branchId: branchId);
+        } catch (_) {
+          tables = <RestaurantTable>[];
+        }
+      }
       final settingsRepo = context.read<SettingsRepository>();
-      final taxRate = await settingsRepo.getDouble('tax_rate', fallback: 15);
-      final loyalty = LoyaltyRules.fromSettings(await settingsRepo.getAll());
+      var taxRate = 15.0;
+      try {
+        taxRate = await settingsRepo.getDouble('tax_rate', fallback: 15);
+      } catch (_) {
+        taxRate = 15.0;
+      }
+      var loyalty = LoyaltyRules.defaults;
+      try {
+        loyalty = LoyaltyRules.fromSettings(await settingsRepo.getAll());
+      } catch (_) {
+        loyalty = LoyaltyRules.defaults;
+      }
       var points = 0;
       final selectedId = _selectedSubscriberId;
       if (selectedId != null && loyalty.enabled) {
-        points = (await context.read<LoyaltyRepository>().pointsFor(selectedId)).round();
+        try {
+          points = (await context.read<LoyaltyRepository>().pointsFor(selectedId)).round();
+        } catch (_) {
+          points = 0;
+        }
       }
       if (!mounted) return;
       setState(() {
@@ -154,7 +178,7 @@ class _PosScreenState extends State<PosScreen> {
       list = list.where((p) => p.category == _category).toList();
     }
     if (_query.trim().isEmpty) return list;
-    return filtetByFuzzy<Product>(list, _query, (p) => '${p.name} ${p.barcode ?? ''}', threshold: 40);
+    return filterByFuzzy<Product>(list, _query, (p) => '${p.name} ${p.barcode ?? ''}', threshold: 40);
   }
 
   List<String> get _categories {
@@ -450,40 +474,25 @@ class _PosScreenState extends State<PosScreen> {
     if (_isLoading) {
       return Center(child: Text(strings.t('loading')));
     }
-    if (_products.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            const Icon(Icons.inventory_2_outlined, size: 48),
-            const SizedBox(height: 8),
-            Text(strings.t('pos_no_products')),
-            Text(strings.t('pos_no_products_desc')),
-          ],
-        ),
-      );
-    }
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 820;
-        final products = _buildProductSection(strings);
-        final cart = _buildCartSection(strings);
         if (wide) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Expanded(flex: 3, child: products),
+              Expanded(flex: 3, child: _buildProductSection(strings, expanded: true)),
               const VerticalDivider(width: 1),
-              Expanded(flex: 2, child: cart),
+              Expanded(flex: 2, child: _buildCartSection(strings)),
             ],
           );
         }
         return ListView(
           padding: AppSpacing.pagePadding,
           children: <Widget>[
-            products,
+            _buildProductSection(strings, expanded: false),
             const SizedBox(height: AppSpacing.lg),
-            cart,
+            _buildCartSection(strings),
             const SizedBox(height: AppSpacing.xxl),
           ],
         );
@@ -491,9 +500,70 @@ class _PosScreenState extends State<PosScreen> {
     );
   }
 
-  Widget _buildProductSection(AppStrings strings) {
+  Widget _buildProductSection(AppStrings strings, {bool expanded = true}) {
     final products = _filteredProducts;
     final colors = AppColors.of(context);
+    final Widget grid;
+    if (_products.isEmpty) {
+      grid = Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Icon(Icons.inventory_2_outlined, size: 48),
+            const SizedBox(height: 8),
+            Text(strings.t('pos_no_products'), textAlign: TextAlign.center),
+            Text(strings.t('pos_no_products_desc'), textAlign: TextAlign.center),
+          ],
+        ),
+      );
+    } else if (products.isEmpty) {
+      grid = Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Center(child: Text(strings.t('search_no_results'))),
+      );
+    } else {
+      grid = GridView.builder(
+        shrinkWrap: !expanded,
+        physics: expanded ? null : const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 170,
+          childAspectRatio: 0.95,
+          crossAxisSpacing: 8,
+          mainAxisSpacing: 8,
+        ),
+        itemCount: products.length,
+        itemBuilder: (context, index) {
+          final product = products[index];
+          final out = product.stock <= 0;
+          return AppCard(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            onTap: () => _addToCart(product),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                Icon(Icons.inventory_2_outlined, color: out ? colors.danger : colors.success),
+                const SizedBox(height: 4),
+                Text(
+                  product.name,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+                ),
+                Text(Formatters.money(product.sellPrice),
+                    style: TextStyle(fontSize: 11, color: colors.muted)),
+                Text(
+                  strings.f('available_qty', <String, Object>{'qty': product.stock.toStringAsFixed(0)}),
+                  style: TextStyle(fontSize: 11, color: out ? colors.danger : colors.success),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    }
     return Column(
       children: <Widget>[
         Padding(
@@ -534,48 +604,7 @@ class _PosScreenState extends State<PosScreen> {
             ],
           ),
         ),
-        Expanded(
-          child: products.isEmpty
-              ? Center(child: Text(strings.t('search_no_results')))
-              : GridView.builder(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 170,
-                    childAspectRatio: 0.95,
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 8,
-                  ),
-                  itemCount: products.length,
-                  itemBuilder: (context, index) {
-                    final product = products[index];
-                    final out = product.stock <= 0;
-                    return AppCard(
-                      padding: const EdgeInsets.all(AppSpacing.sm),
-                      onTap: () => _addToCart(product),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: <Widget>[
-                          Icon(Icons.inventory_2_outlined, color: out ? colors.danger : colors.success),
-                          const SizedBox(height: 4),
-                          Text(
-                            product.name,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
-                          ),
-                          Text(Formatters.money(product.sellPrice),
-                              style: TextStyle(fontSize: 11, color: colors.muted)),
-                          Text(
-                            strings.f('available_qty', <String, Object>{'qty': product.stock.toStringAsFixed(0)}),
-                            style: TextStyle(fontSize: 11, color: out ? colors.danger : colors.success),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-        ),
+        if (expanded) Expanded(child: grid) else grid,
       ],
     );
   }
