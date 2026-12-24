@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 
 import '../data/repositories/restaurant_table_repository.dart';
+import '../data/repositories/settings_repository.dart';
 import '../l10n/app_strings.dart';
+import '../l10n/lan_strings.dart';
 import '../models/models.dart';
+import '../services/export/pdf_table_qr_sheet.dart';
 import '../state/branch_state.dart';
+import '../state/lan_server_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/app_card.dart';
@@ -14,9 +19,10 @@ import '../widgets/confirm_dialog.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/loading_state.dart';
 import '../widgets/primary_button.dart';
+import '../widgets/secondary_button.dart';
 import '../widgets/status_badge.dart';
 
-/// إدارة طاولات المطعم/الكافيه: إضافة، تعديل، تبديل الحالة، حذف.
+/// إدارة طاولات المطعم/الكافيه: إضافة، تعديل، تبديل الحالة، حذف، وطباعة QR.
 class TablesScreen extends StatefulWidget {
   const TablesScreen({super.key});
 
@@ -89,6 +95,36 @@ class _TablesScreenState extends State<TablesScreen> {
     await repo.setStatus(table.id!, _nextStatus(table.status));
     if (!mounted) return;
     await _load();
+  }
+
+  Future<void> _printQrSheet() async {
+    final strings = context.s;
+    final state = context.read<LanServerState>();
+    if (!state.isRunning) {
+      showAppSnackBar(context, lanText(strings, 'lan_stopped'), type: AppSnackType.warning);
+      return;
+    }
+    if (_tables.isEmpty) {
+      showAppSnackBar(context, lanText(strings, 'lan_no_tables'), type: AppSnackType.warning);
+      return;
+    }
+    final storeName = await context.read<SettingsRepository>().getString('app_name', fallback: strings.t('app_name'));
+    final entries = <TableQrEntry>[];
+    for (final table in _tables) {
+      final url = state.menuUrl(tableId: table.id);
+      if (url == null) continue;
+      entries.add(TableQrEntry(title: table.displayName, url: url));
+    }
+    if (entries.isEmpty) {
+      showAppSnackBar(context, lanText(strings, 'lan_no_tables'), type: AppSnackType.warning);
+      return;
+    }
+    try {
+      final bytes = await buildTableQrSheetPdf(strings: strings, storeName: storeName, entries: entries);
+      await Printing.layoutPdf(onLayout: (format) async => bytes);
+    } catch (error) {
+      if (mounted) showAppSnackBar(context, '$error', type: AppSnackType.error);
+    }
   }
 
   Future<void> _openEditor([RestaurantTable? table]) async {
@@ -200,19 +236,29 @@ class _TablesScreenState extends State<TablesScreen> {
       children: <Widget>[
         Padding(
           padding: AppSpacing.pagePadding,
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Expanded(
-                child: Text(
-                  strings.t('tables_desc'),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.muted),
-                ),
+              Text(
+                strings.t('tables_desc'),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.muted),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              AppPrimaryButton(
-                label: strings.t('add_table'),
-                icon: Icons.add,
-                onPressed: () => _openEditor(),
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: <Widget>[
+                  AppSecondaryButton(
+                    label: lanText(strings, 'lan_print_tables_qr'),
+                    icon: Icons.qr_code_2,
+                    onPressed: _tables.isEmpty ? null : _printQrSheet,
+                  ),
+                  AppPrimaryButton(
+                    label: strings.t('add_table'),
+                    icon: Icons.add,
+                    onPressed: () => _openEditor(),
+                  ),
+                ],
               ),
             ],
           ),
