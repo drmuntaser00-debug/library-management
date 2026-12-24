@@ -2,11 +2,20 @@
 enum ReceiptAlign { start, center, end }
 
 class ReceiptLine {
-  const ReceiptLine(this.text, {this.bold = false, this.align = ReceiptAlign.start, this.doubleHeight = false});
+  const ReceiptLine(
+    this.text, {
+    this.bold = false,
+    this.align = ReceiptAlign.start,
+    this.doubleHeight = false,
+    this.barcode = false,
+  });
   final String text;
   final bool bold;
   final bool doubleHeight;
   final ReceiptAlign align;
+
+  /// سطر باركود Code 39 يُطبع كباركود أصلي على الطابعة الحرارية (GS k).
+  final bool barcode;
 }
 
 /// يقسّم نصاً طويلاً على عرض الأحرف المتاح للورق الحرارى (32 لـ 58mm، 42 لـ 80mm).
@@ -34,6 +43,22 @@ String twoColumnLine(String left, String right, int width) {
   final space = safeWidth - left.length - right.length;
   if (space < 1) return '$left $right';
   return '$left${' ' * space}$right';
+}
+
+/// سطر فاصل بعرض الورق بالكامل.
+String separatorLine(int width, {String char = '-'}) {
+  final safeWidth = width <= 0 ? 32 : width;
+  return List<String>.filled(safeWidth, char).join();
+}
+
+/// نص في منتصف سطر بعرض [width] (للاستخدام في النص العادي/الحراري النصي).
+String centerLine(String text, int width) {
+  final safeWidth = width <= 0 ? 32 : width;
+  final trimmed = text.length > safeWidth ? text.substring(0, safeWidth) : text;
+  final pad = safeWidth - trimmed.length;
+  if (pad <= 0) return trimmed;
+  final left = pad ~/ 2;
+  return '${' ' * left}$trimmed${' ' * (pad - left)}';
 }
 
 int charsPerLineForPaperWidth(int paperWidthMm) {

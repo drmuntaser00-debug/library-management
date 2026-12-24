@@ -61,10 +61,32 @@ class EscPosBuilder {
     _add(<int>[0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30]);
   }
 
+  /// باركود Code 39 أصلي (أمر GS k بالمعرّف 4): النص بدون نجمتي البداية والنهاية
+  /// لأن الطابعة تضيفهما تلقائياً.
+  void barcodeCode39(String data) {
+    final clean = data.replaceAll('*', '').toUpperCase();
+    final payload = utf8
+        .encode(clean)
+        .where((byte) => byte > 0 && byte < 128)
+        .toList();
+    if (payload.isEmpty) return;
+    _add(<int>[0x1D, 0x6B, 0x04]);
+    _add(payload);
+    _add(<int>[0x00]);
+  }
+
   void buildFromLines(List<ReceiptLine> lines) {
     init();
     for (final line in lines) {
       align(line.align);
+      if (line.barcode) {
+        bold(false);
+        doubleHeight(false);
+        barcodeCode39(line.text);
+        feed(1);
+        text(line.text);
+        continue;
+      }
       bold(line.bold);
       doubleHeight(line.doubleHeight);
       text(line.text);
