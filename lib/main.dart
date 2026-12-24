@@ -22,9 +22,11 @@ import 'data/repositories/subscription_plan_repository.dart';
 import 'data/repositories/supplier_repository.dart';
 import 'data/repositories/tenant_subscription_repository.dart';
 import 'services/backup/backup_service.dart';
+import 'services/backup/public_backup_service.dart';
 import 'services/customer_display/customer_display_server.dart';
 import 'services/export/export_file_service.dart';
 import 'services/lan/lan_order_server.dart';
+import 'services/sync/hub_client_mode.dart';
 import 'services/sync/lan_sync_hub.dart';
 import 'services/notifications/local_notification_service.dart';
 import 'services/notifications/notification_navigation.dart';
@@ -38,6 +40,7 @@ import 'state/branch_state.dart';
 import 'state/financial_state_manager.dart';
 import 'state/lan_server_state.dart';
 import 'state/lan_sync_state.dart';
+import 'state/license_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -88,6 +91,18 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   final appSettings = AppSettingsState(prefs)..load();
 
+  final backupService = BackupService(database);
+  final publicBackupService = PublicBackupService(
+    appDatabase: database,
+    settingsRepository: settingsRepository,
+  );
+  final hubClientService = HubClientService(
+    appDatabase: database,
+    settingsRepository: settingsRepository,
+  );
+  final licenseController = LicenseController(settingsRepository);
+  await licenseController.load();
+
   runApp(
     MultiProvider(
       providers: [
@@ -110,7 +125,10 @@ Future<void> main() async {
         Provider<AuditLogRepository>.value(value: auditLogRepository),
         Provider<AttendanceRepository>.value(value: attendanceRepository),
         Provider<CustomerDisplayServer>.value(value: CustomerDisplayServer.instance),
-        Provider<BackupService>.value(value: BackupService(database)),
+        Provider<BackupService>.value(value: backupService),
+        Provider<PublicBackupService>.value(value: publicBackupService),
+        Provider<HubClientService>.value(value: hubClientService),
+        ChangeNotifierProvider<LicenseController>.value(value: licenseController),
         Provider<ExportFileService>.value(value: ExportFileService()),
         Provider<PrinterService>.value(value: PrinterService(settingsRepository)),
         ChangeNotifierProvider<OutboxSyncService>.value(value: syncService),
@@ -137,4 +155,14 @@ Future<void> main() async {
 
   // الفحص الدوري للتذكيرات (عند الفتح، عند العودة، عند تغير البيانات، وكل 6 ساعات).
   ReminderCoordinator(database).start();
+
+  // مزامنة صامتة لو الجهاز في وضع الموظف (عميل مركز).
+  hubClientService.loadConfig().then((config) {
+    if (config.isClient && config.isConfigured) {
+      hubClientService.syncNow(
+        deviceId: lanSyncState.deviceId,
+        deviceName: lanSyncState.deviceName,
+      );
+    }
+  }).catchError((_) {});
 }

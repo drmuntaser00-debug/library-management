@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/database/app_database.dart';
 import '../../l10n/app_strings.dart';
+import '../../l10n/feature_strings.dart';
 import '../../l10n/settings_hub_strings.dart';
 import '../../services/backup/backup_service.dart';
 import '../../state/app_events.dart';
@@ -22,13 +23,16 @@ import '../employees_screen.dart';
 import '../erp_settings_screen.dart';
 import '../extras/app_lock_settings_screen.dart';
 import '../extras/extras_hub_screen.dart';
+import '../hub_mode_screen.dart';
+import '../licensing/plan_license_screen.dart';
 import '../loyalty_screen.dart';
 import '../notifications_screen.dart';
+import '../public_backup_screen.dart';
+import '../subscription_plans_screen.dart';
 import '../system_settings_screen.dart';
 import '../tables_screen.dart';
 import '../tenant_subscription_screen.dart';
 import '../user_management_screen.dart';
-import '../subscription_plans_screen.dart';
 import 'about_app_screen.dart';
 import 'store_profile_screen.dart';
 
@@ -124,6 +128,47 @@ class SettingsHubScreen extends StatelessWidget {
                     hubText(strings, subtitleKey),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_left),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _featureTile(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    final colors = AppColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: AppCard(
+        onTap: onTap,
+        child: Row(
+          children: <Widget>[
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: colors.info.withOpacity(0.14),
+                borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+              ),
+              child: Icon(icon, color: colors.info),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: Theme.of(context).textTheme.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
                 ],
               ),
             ),
@@ -298,12 +343,33 @@ class SettingsHubScreen extends StatelessWidget {
           icon: Icons.settings_suggest_outlined,
         ),
         const SizedBox(height: AppSpacing.sm),
+        _featureTile(
+          context,
+          icon: Icons.dns_outlined,
+          title: featureText(strings, 'hub_mode_title'),
+          subtitle: featureText(strings, 'hub_mode_desc'),
+          onTap: () => _push(context, const HubModeScreen()),
+        ),
+        _featureTile(
+          context,
+          icon: Icons.workspace_premium_outlined,
+          title: featureText(strings, 'license_title'),
+          subtitle: featureText(strings, 'license_tier_basic_desc'),
+          onTap: () => _push(context, const PlanLicenseScreen()),
+        ),
         _tile(
           context,
           icon: Icons.backup_outlined,
           titleKey: 'sh_backup',
           subtitleKey: 'sh_backup_sub',
           onTap: () => _push(context, const BackupCenterScreen()),
+        ),
+        _featureTile(
+          context,
+          icon: Icons.folder_shared_outlined,
+          title: featureText(strings, 'backup_public_title'),
+          subtitle: featureText(strings, 'backup_public_desc'),
+          onTap: () => _push(context, const PublicBackupScreen()),
         ),
         _tile(
           context,
