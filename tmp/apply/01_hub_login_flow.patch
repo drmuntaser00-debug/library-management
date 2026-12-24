@@ -1,0 +1,15 @@
+--- a/lib/services/sync/hub_login_flow.dart
++++ b/lib/services/sync/hub_login_flow.dart
+@@ -26,6 +26,12 @@
+       return 'hub_login_err_wrong_credentials';
+     case 'HUB_UNREACHABLE':
+       return 'hub_login_err_unreachable';
++    case 'MANAGER_SERVER_DEVICE_ONLY':
++      return 'hub_login_err_manager_server_device_only';
++    case 'SERVER_ACCOUNT_SERVER_DEVICE_ONLY':
++      return 'hub_login_err_server_account_device_only';
++    case 'RATE_LIMITED':
++      return 'hub_login_err_rate_limited';
+     case 'HUB_AUTH_BAD_RESPONSE':
+     case 'HUB_AUTH_NO_TOKEN':
+       return 'hub_login_err_bad_response';
