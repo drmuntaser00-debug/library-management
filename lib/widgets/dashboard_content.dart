@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/repositories/employee_repository.dart';
 import '../data/repositories/product_batch_repository.dart';
 import '../data/repositories/product_repository.dart';
 import '../data/repositories/sales_repository.dart';
@@ -58,6 +59,8 @@ class _DashboardContentState extends State<DashboardContent>
   List<SaleItem> _items = <SaleItem>[];
   List<ProductBatch> _expiring = <ProductBatch>[];
   Map<String, double> _monthly = <String, double>{};
+  int _employeesTotal = 0;
+  int _employeesActive = 0;
 
   @override
   void initState() {
@@ -89,6 +92,7 @@ class _DashboardContentState extends State<DashboardContent>
       final subscriberRepo = context.read<SubscriberRepository>();
       final productRepo = context.read<ProductRepository>();
       final salesRepo = context.read<SalesRepository>();
+      final employeeRepo = context.read<EmployeeRepository>();
       final tracksExpiry = context.read<AppSettingsState>().business.tracksExpiry;
       final subscribers = await subscriberRepo.list(branchId: branchId);
       final products = await productRepo.list(branchId: branchId);
@@ -104,6 +108,15 @@ class _DashboardContentState extends State<DashboardContent>
               .read<ProductBatchRepository>()
               .nearExpiry(withinDays: 30, branchId: branchId)
           : <ProductBatch>[];
+      var employeesTotal = 0;
+      var employeesActive = 0;
+      try {
+        employeesTotal = await employeeRepo.count();
+        employeesActive = await employeeRepo.countActive();
+      } catch (_) {
+        employeesTotal = 0;
+        employeesActive = 0;
+      }
       await financial.loadFinancialOverview();
       if (!mounted) return;
       setState(() {
@@ -113,6 +126,8 @@ class _DashboardContentState extends State<DashboardContent>
         _items = items;
         _monthly = monthly;
         _expiring = expiring;
+        _employeesTotal = employeesTotal;
+        _employeesActive = employeesActive;
         _error = null;
         _loading = false;
       });
@@ -215,7 +230,7 @@ class _DashboardContentState extends State<DashboardContent>
                 ],
               ),
             ),
-          _kpiGrid(strings, financial, colors, activeCount, outCount, lowCount, settings),
+          _kpiGrid(strings, financial, colors, activeCount, outCount, lowCount, settings, sections),
           if (_expiring.isNotEmpty) ...<Widget>[
             const SizedBox(height: AppSpacing.xl),
             SectionHeader(
@@ -384,21 +399,33 @@ class _DashboardContentState extends State<DashboardContent>
     int outCount,
     int lowCount,
     AppSettingsState settings,
+    List<HomeSection> sections,
   ) {
     final t = (String key) => settings.term(strings, key);
+    final showSales = sections.contains(HomeSection.pos) ||
+        sections.contains(HomeSection.sales) ||
+        sections.contains(HomeSection.reports) ||
+        sections.contains(HomeSection.dashboard) && widget.showFinancials;
+    final showDebts = sections.contains(HomeSection.debts);
+    final showSubscribers = sections.contains(HomeSection.clients);
+    final showProducts = sections.contains(HomeSection.products) ||
+        sections.contains(HomeSection.inventory);
+    final showEmployees = sections.contains(HomeSection.employees);
     final cards = <Widget>[
-      StatCard(
-        title: t('kpi_today_sales'),
-        value: Formatters.money(financial.todaySales),
-        icon: Icons.today_outlined,
-        color: colors.success,
-      ),
-      StatCard(
-        title: t('kpi_month_sales'),
-        value: Formatters.money(financial.monthSales),
-        icon: Icons.calendar_month_outlined,
-        color: colors.info,
-      ),
+      if (showSales) ...<Widget>[
+        StatCard(
+          title: t('kpi_today_sales'),
+          value: Formatters.money(financial.todaySales),
+          icon: Icons.today_outlined,
+          color: colors.success,
+        ),
+        StatCard(
+          title: t('kpi_month_sales'),
+          value: Formatters.money(financial.monthSales),
+          icon: Icons.calendar_month_outlined,
+          color: colors.info,
+        ),
+      ],
       if (widget.showFinancials) ...<Widget>[
         StatCard(
           title: t('kpi_total_sales'),
@@ -413,38 +440,50 @@ class _DashboardContentState extends State<DashboardContent>
           color: colors.success,
         ),
       ],
-      StatCard(
-        title: t('kpi_debts'),
-        value: Formatters.money(financial.totalDebts),
-        icon: Icons.account_balance_wallet_outlined,
-        color: colors.danger,
-        subtitle: '${financial.debtorsCount}',
-      ),
-      StatCard(
-        title: t('kpi_subscribers'),
-        value: '${_subscribers.length}',
-        icon: Icons.people_alt_outlined,
-        color: colors.info,
-        subtitle: strings.f('kpi_active_subscribers') + ': $activeCount',
-      ),
-      StatCard(
-        title: t('kpi_products'),
-        value: '${_products.length}',
-        icon: Icons.inventory_2_outlined,
-        color: Theme.of(context).colorScheme.primary,
-      ),
-      StatCard(
-        title: t('kpi_low_stock'),
-        value: '$lowCount',
-        icon: Icons.warning_amber_outlined,
-        color: colors.warning,
-      ),
-      StatCard(
-        title: t('kpi_out_of_stock'),
-        value: '$outCount',
-        icon: Icons.remove_shopping_cart_outlined,
-        color: colors.danger,
-      ),
+      if (showDebts)
+        StatCard(
+          title: t('kpi_debts'),
+          value: Formatters.money(financial.totalDebts),
+          icon: Icons.account_balance_wallet_outlined,
+          color: colors.danger,
+          subtitle: '${financial.debtorsCount}',
+        ),
+      if (showSubscribers)
+        StatCard(
+          title: t('kpi_subscribers'),
+          value: '${_subscribers.length}',
+          icon: Icons.people_alt_outlined,
+          color: colors.info,
+          subtitle: strings.f('kpi_active_subscribers') + ': $activeCount',
+        ),
+      if (showEmployees)
+        StatCard(
+          title: t('kpi_employees'),
+          value: '$_employeesTotal',
+          icon: Icons.badge_outlined,
+          color: colors.info,
+          subtitle: strings.f('kpi_employees_active', <String, Object>{'count': _employeesActive}),
+        ),
+      if (showProducts) ...<Widget>[
+        StatCard(
+          title: t('kpi_products'),
+          value: '${_products.length}',
+          icon: Icons.inventory_2_outlined,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+        StatCard(
+          title: t('kpi_low_stock'),
+          value: '$lowCount',
+          icon: Icons.warning_amber_outlined,
+          color: colors.warning,
+        ),
+        StatCard(
+          title: t('kpi_out_of_stock'),
+          value: '$outCount',
+          icon: Icons.remove_shopping_cart_outlined,
+          color: colors.danger,
+        ),
+      ],
       if (widget.showFinancials)
         StatCard(
           title: t('kpi_inventory_value'),
@@ -453,6 +492,7 @@ class _DashboardContentState extends State<DashboardContent>
           color: colors.info,
         ),
     ];
+    if (cards.isEmpty) return const SizedBox.shrink();
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = (constraints.maxWidth / 190).floor().clamp(2, 6);
