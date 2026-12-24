@@ -315,31 +315,24 @@ void main() {
     });
 
     test('single branch: auto-selected and switcher hidden for everyone', () async {
-      final singleDb = await AppDatabase.open(
-        path: inMemoryDatabasePath,
-        factory: databaseFactoryFfi,
-      );
-      try {
-        final repo = BranchRepository(singleDb);
-        final only = await repo.create(name: 'الفرع الوحيد');
-        final settings = SettingsRepository(singleDb);
-        final gm = _user(UserRole.admin, null);
-        final state = BranchState(repo, settings);
-        await state.load();
-        state.applyUserScope(gm);
-        expect(state.currentBranchId, only.id);
-        expect(state.showBranchMenu, isFalse);
-        expect(state.locked, isFalse);
+      // امسح الفروع الموجودة (الافتراضي + فرعي setUp) عشان القاعدة تبقى بفرع واحد.
+      await database.db.delete('branches');
+      final repo = BranchRepository(database);
+      final only = await repo.create(name: 'الفرع الوحيد');
+      final settings = SettingsRepository(database);
+      final gm = _user(UserRole.admin, null);
+      final state = BranchState(repo, settings);
+      await state.load();
+      state.applyUserScope(gm);
+      expect(state.currentBranchId, only.id);
+      expect(state.showBranchMenu, isFalse);
+      expect(state.locked, isFalse);
 
-        final employee = _user(UserRole.employee, null);
-        state.applyUserScope(employee);
-        expect(state.currentBranchId, only.id);
-        expect(state.locked, isTrue);
-        expect(state.showBranchMenu, isFalse);
-      } finally {
-        BranchScope.clear();
-        await singleDb.close();
-      }
+      final employee = _user(UserRole.employee, null);
+      state.applyUserScope(employee);
+      expect(state.currentBranchId, only.id);
+      expect(state.locked, isTrue);
+      expect(state.showBranchMenu, isFalse);
     });
   });
 }
