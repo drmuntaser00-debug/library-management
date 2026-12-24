@@ -141,7 +141,9 @@ class _HomeShellState extends State<HomeShell> {
       case HomeSection.dashboard:
         final user = context.watch<AuthState>().currentUser;
         final isSuper = user?.role == UserRole.superAdmin;
-        final isAdmin = user?.role == UserRole.admin || isSuper;
+        final isAdmin = user?.role == UserRole.admin ||
+            user?.role == UserRole.branch_manager ||
+            isSuper;
         if (isSuper) return SuperAdminDashboard(onOpen: _open);
         if (isAdmin) return AdminDashboard(onOpen: _open);
         return EmployeeDashboard(onOpen: _open);
@@ -256,27 +258,31 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  /// اختيار الفرع كقائمة منسدلة مختصرة (أيقونة فقطم حتى لا يزدحم الشريط الؚلوي).
+  /// اختيار الفرع كقائمة منسدلة مختصرة (أيقونة فقط حتى لا يزدحم الشريط العلوي).
+  /// تظهر الفروع المسموح بها فقط، وتُخفى تماماً لو الفرع الوحيد أو المستخدم مربوط بفرع.
   Widget _branchMenu(BuildContext context) {
     final strings = context.s;
     final branchState = context.watch<BranchState>();
-    final branches = branchState.branches;
+    if (!branchState.showBranchMenu) return const SizedBox.shrink();
+    final branches = branchState.visibleBranches;
     final current = branches.where((b) => b.id == branchState.currentBranchId).toList();
     final tooltip = current.isEmpty ? strings.t('all_branches') : current.first.name;
     return PopupMenuButton<int?>(
       tooltip: tooltip,
+      enabled: branchState.canSwitchBranch,
       icon: const Icon(Icons.store_mall_directory_outlined),
       onSelected: (value) => branchState.select(value),
-      itemBuilder: (context) => <PopupMenuEntry<String>>[
-        PopupMenuItem<String>(value: null, child: Text(strings.t('all_branches'))),
+      itemBuilder: (context) => <PopupMenuEntry<int?>>[
+        if (branchState.isGeneralManager)
+          PopupMenuItem<int?>(value: null, child: Text(strings.t('all_branches'))),
         for (final branch in branches)
-          PopupMenuItem<String>(value: branch.id, child: Text(branch.name)),
-        ],
+          PopupMenuItem<int?>(value: branch.id, child: Text(branch.name)),
+      ],
     );
   }
 
-  /// الشريب العلوي المنتصي علي$الموبايل: بحاأ + إدہفياربسا + ابتااد الفرع.
-  /// والمداخل الثانية كلها في القائمة الجانوية.
+  /// الشريط العلوي للموبايل: بحث + إشعارات + اختيار الفرع (لو متاح).
+  /// والمداخل الثانية كلها في القائمة الجانبية.
   List<Widget> _actions(BuildContext context, List<HomeSection> sections, {bool showMore = false}) {
     final strings = context.s;
     final isStudyCafe = context.watch<AppSettingsState>().business.id == BusinessTemplate.studyCafe.id;
@@ -387,6 +393,26 @@ class _HomeShellState extends State<HomeShell> {
     if (user == null) return const LoginScreen();
     final strings = context.s;
     final settings = context.watch<AppSettingsState>();
+    final branchState = context.watch<BranchState>();
+    if (branchState.scopeDenied) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(strings.t('app_name'), maxLines: 1, overflow: TextOverflow.ellipsis),
+          actions: <Widget>[
+            IconButton(tooltip: strings.t('logout'), icon: const Icon(Icons.logout), onPressed: _logout),
+          ],
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Text(
+              'حسابك غير مربوط بفرع. اطلب من المدير العام تعيين فرعك ثم أعد تسجيل الدخول.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      );
+    }
     final sections = visibleSectionsFor(user, settings.business);
     if (sections.isEmpty) {
       return Scaffold(
@@ -439,7 +465,7 @@ class _HomeShellState extends State<HomeShell> {
                   const VerticalDivider(width: 1),
                   Expanded(
                     child: KeyedSubtree(
-                      key: ValueKey<int?>(context.watch<BranchState>().currentBranchId),
+                      key: ValueKey<int?>(branchState.currentBranchId),
                       child: body,
                     ),
                   ),
@@ -584,7 +610,7 @@ class _HomeShellState extends State<HomeShell> {
           const BackupReminderBanner(),
           Expanded(
             child: KeyedSubtree(
-              key: ValueKey<int?>(context.watch<BranchState>().currentBranchId),
+              key: ValueKey<int?>(branchState.currentBranchId),
               child: body,
             ),
           ),
