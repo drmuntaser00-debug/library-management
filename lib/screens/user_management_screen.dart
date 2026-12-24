@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/repositories/auth_repository.dart';
+import '../data/repositories/branch_repository.dart';
 import '../domain/verticals/job_titles.dart';
 import '../domain/verticals/role_templates.dart';
 import '../l10n/app_strings.dart';
@@ -9,6 +10,7 @@ import '../l10n/feature_strings.dart';
 import '../models/models.dart';
 import '../state/app_settings_state.dart';
 import '../state/auth_state.dart';
+import '../state/branch_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/app_card.dart';
@@ -30,6 +32,7 @@ class UserManagementScreen extends StatefulWidget {
 class _UserManagementScreenState extends State<UserManagementScreen> {
   bool _loading = true;
   List<User> _users = <User>[];
+  List<Branch> _branches = <Branch>[];
 
   @override
   void initState() {
@@ -42,9 +45,11 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     setState(() => _loading = true);
     try {
       final users = await context.read<AuthRepository>().listUsers();
+      final branches = await context.read<BranchRepository>().list();
       if (!mounted) return;
       setState(() {
         _users = users;
+        _branches = branches;
         _loading = false;
       });
     } catch (_) {
@@ -54,7 +59,11 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
 
   List<UserRole> _availableRoles() {
     final settings = context.read<AppSettingsState>();
-    final roles = <UserRole>[UserRole.admin, ...rolesForTemplate(settings.business)];
+    final roles = <UserRole>[
+      UserRole.admin,
+      UserRole.branch_manager,
+      ...rolesForTemplate(settings.business),
+    ];
     final unique = <UserRole>[];
     for (final role in roles) {
       if (!unique.contains(role)) unique.add(role);
@@ -63,6 +72,13 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
   }
 
   String _roleLabel(UserRole role) => roleLabel(role, context.read<AppSettingsState>().languageCode);
+
+  String _branchName(int id) {
+    for (final b in _branches) {
+      if (b.id == id) return b.name;
+    }
+    return 'فرع #$id';
+  }
 
   Future<void> _addUser() async {
     final strings = context.s;
@@ -75,6 +91,17 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     UserRole role = roles.contains(UserRole.cashier) ? UserRole.cashier : roles.first;
     final businessId = context.read<AppSettingsState>().business.id;
     final jobPresets = jobTitlePresetsFor(businessId);
+    final branches = _branches.isNotEmpty
+        ? _branches
+        : await context.read<BranchRepository>().list();
+    final preferredBranchId = context.read<BranchState>().currentBranchId;
+    int? branchId;
+    if (branches.isNotEmpty) {
+      branchId = branches.any((b) => b.id == preferredBranchId)
+          ? preferredBranchId
+          : branches.first.id;
+    }
+    String? branchError;
     String? jobTitle;
     final formKey = GlobalKey<FormState>();
     final saved = await showDialog<bool>(
@@ -124,7 +151,12 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                         for (final r in roles)
                           DropdownMenuItem<UserRole>(value: r, child: Text(roleLabel(r, languageCode))),
                       ],
-                      onChanged: (value) => setDialogState(() => role = value ?? role),
+                      onChanged: (value) => setDialogState(() {
+                        role = value ?? role;
+                        if (!role.isGeneralManager && branchId == null && branches.isNotEmpty) {
+                          branchId = branches.first.id;
+                        }
+                      }),
                       decoration: InputDecoration(labelText: strings.t('user_role')),
                     ),
                     const SizedBox(height: AppSpacing.xs),
@@ -136,6 +168,39 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.md),
+                    if (branches.isNotEmpty) ...<Widget>[
+                      DropdownButtonFormField<int?>(
+                        value: branchId,
+                        items: <DropdownMenuItem<int?>>[
+                          if (role.isGeneralManager)
+                            const DropdownMenuItem<int?>(
+                              value: null,
+                              child: Text('كل الفروع (مدير عام)'),
+                            ),
+                          for (final branch in branches)
+                            DropdownMenuItem<int?>(
+                              value: branch.id,
+                              child: Text(branch.name),
+                            ),
+                        ],
+                        onChanged: (value) => setDialogState(() {
+                          branchId = value;
+                          branchError = null;
+                        }),
+                        decoration: InputDecoration(
+                          labelText: strings.t('branch'),
+                          errorText: branchError,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        role.isGeneralManager
+                            ? 'المدير العام يرى كل الفروع ويبدّل بينها.'
+                            : 'الموظف مربوط بفرعه فقط ولا يرى بيانات الفروع الأخرى.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                    ],
                     DropdownButtonFormField<String?>(
                       value: jobTitle,
                       items: <DropdownMenuItem<String?>>[
@@ -167,7 +232,12 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
             TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(strings.t('cancel'))),
             ElevatedButton(
               onPressed: () {
-                if (formKey.currentState!.validate()) Navigator.pop(dialogContext, true);
+                if (!formKey.currentState!.validate()) return;
+                if (!role.isGeneralManager && branches.length > 1 && branchId == null) {
+                  setDialogState(() => branchError = 'اختر الفرع الذي يتبعه الموظف');
+                  return;
+                }
+                Navigator.pop(dialogContext, true);
               },
               child: Text(strings.t('save')),
             ),
@@ -184,6 +254,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
             fullName: fullNameController.text.trim().isEmpty ? null : fullNameController.text.trim(),
             role: role,
             jobTitle: jobTitle,
+            branchId: role.isGeneralManager ? null : (branchId ?? (branches.length == 1 ? branches.first.id : null)),
           );
       if (!mounted) return;
       showAppSnackBar(context, strings.t('user_saved'), type: AppSnackType.success);
@@ -219,6 +290,55 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     } catch (error) {
       if (mounted) showAppSnackBar(context, '$error', type: AppSnackType.error);
     }
+  }
+
+  Future<void> _setBranch(User user) async {
+    final strings = context.s;
+    final branches = _branches.isNotEmpty
+        ? _branches
+        : await context.read<BranchRepository>().list();
+    if (branches.isEmpty) {
+      if (mounted) {
+        showAppSnackBar(context, strings.t('no_branches'), type: AppSnackType.error);
+      }
+      return;
+    }
+    final generalManager = user.role.isGeneralManager;
+    int? selected = user.branchId;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text('فرع ${user.displayName}'),
+          content: DropdownButtonFormField<int?>(
+            value: selected,
+            items: <DropdownMenuItem<int?>>[
+              if (generalManager)
+                const DropdownMenuItem<int?>(
+                  value: null,
+                  child: Text('كل الفروع (مدير عام)'),
+                ),
+              for (final branch in branches)
+                DropdownMenuItem<int?>(
+                  value: branch.id,
+                  child: Text(branch.name),
+                ),
+            ],
+            onChanged: (value) => setDialogState(() => selected = value),
+            decoration: InputDecoration(labelText: strings.t('branch')),
+          ),
+          actions: <Widget>[
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(strings.t('cancel'))),
+            ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(strings.t('save'))),
+          ],
+        ),
+      ),
+    );
+    if (saved != true || !mounted) return;
+    await context.read<AuthRepository>().updateBranch(user.id!, generalManager ? selected : (selected ?? branches.first.id));
+    if (!mounted) return;
+    showAppSnackBar(context, strings.t('user_saved'), type: AppSnackType.success);
+    await _load();
   }
 
   Future<void> _deleteUser(User user) async {
@@ -295,6 +415,13 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                                           label: strings.t(user.isActive ? 'user_active' : 'user_inactive'),
                                           color: user.isActive ? colors.success : colors.muted,
                                         ),
+                                        if (user.branchId != null) ...<Widget>[
+                                          const SizedBox(width: 6),
+                                          StatusBadge(
+                                            label: _branchName(user.branchId!),
+                                            color: colors.info,
+                                          ),
+                                        ],
                                       ],
                                     ),
                                   ],
@@ -310,6 +437,8 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                                   } else if (action == 'toggle') {
                                     await repo.setActive(user.id!, !user.isActive);
                                     await _load();
+                                  } else if (action == 'branch') {
+                                    _setBranch(user);
                                   } else if (action.startsWith('role:')) {
                                     await repo.updateRole(user.id!, UserRole.fromString(action.substring(5)));
                                     if (mounted) {
@@ -325,6 +454,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                                   ),
                                   for (final r in roles)
                                     PopupMenuItem<String>(value: 'role:${r.value}', child: Text(_roleLabel(r))),
+                                  PopupMenuItem<String>(value: 'branch', child: Text(strings.t('branch'))),
                                   PopupMenuItem<String>(value: 'password', child: Text(strings.t('reset_password'))),
                                   if (currentUser?.id != user.id)
                                     PopupMenuItem<String>(value: 'delete', child: Text(strings.t('delete'))),
