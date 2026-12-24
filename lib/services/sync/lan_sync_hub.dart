@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:sqflite/sqflite.dart';
 
 import '../../data/database/app_database.dart';
+import '../../data/repositories/attendance_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../models/user.dart';
 import '../lan/lan_order_server.dart';
@@ -15,17 +16,6 @@ import 'hub_session.dart';
 import 'lan_sync_merge.dart';
 import 'sync_tables.dart';
 
-/// مركز المزامنة المحلي على نفس الواي فاي (بدون إنترنت).
-///
-/// جهاز واحد (الكاشير/المدير) يشغّل المركز، وباقي الأجهزة تدفع تغييراتها
-/// وتسحب تغييرات الآخرين عبر HTTP:
-///   GET  /api/sync/ping            فحص/نبضة جهاز
-///   GET  /api/sync/devices         قائمة الأجهزة وآخر مزامنة لكل جهاز
-///   POST /api/sync/push            دفع صفوف متغيرة (آخر تعديل يفوز)
-///   GET  /api/sync/pull?since=..   سحب الصفوف المتغيرة بعد تاريخ
-///   POST /api/auth/login           دخول موظف باسم المستخدم وكلمة المرور واستلام رمز جلسة
-///
-/// متوقف افتراضياً ولا يفتح أي منفذ إلا عند تشغيله صراحة من الإعدادات.
 class LanSyncHub {
   LanSyncHub({required AppDatabase appDatabase, required SettingsRepository settingsRepository})
       : _appDatabase = appDatabase,
@@ -48,11 +38,14 @@ class LanSyncHub {
   final StreamController<void> _updates = StreamController<void>.broadcast();
   final HubSessionStore _sessions = HubSessionStore();
 
-  /// منفذ الاكتشاف التلقائي على الشبكة المحلية (UDP).
   static const int discoveryPort = 8095;
   static const String discoveryRequest = 'LIBHUB_DISCOVER';
 
+  static const Duration presenceOfflineAfter = Duration(seconds: 45);
+  static const Duration presenceSweepInterval = Duration(seconds: 10);
+
   RawDatagramSocket? _discovery;
+  Timer? _presenceTimer;
 
   bool get isRunning => _server != null;
   HubSessionStore get sessions => _sessions;
@@ -63,11 +56,61 @@ class LanSyncHub {
   String get deviceName => _deviceName;
   Stream<void> get updates => _updates.stream;
 
-  /// لقطات الأجهزة المعروفة مرتبة بآخر ظهور.
   List<Map<String, dynamic>> get devices {
-    final list = _devices.values.map((e) => Map<String, dynamic>.from(e)).toList();
+    _sweepPresence();
+    final list = _devices.values.map((e) {
+      final copy = Map<String, dynamic>.from(e);
+      final log = e['presenceLog'];
+      if (log is List) {
+        copy['presenceLog'] = log
+            .whereType<Map>()
+            .map((item) => <String, dynamic>{
+                  for (final entry in item.entries) '${entry.key}': entry.value,
+                })
+            .toList();
+      }
+      return copy;
+    }).toList();
     list.sort((a, b) => (b['lastSeen'] as String? ?? '').compareTo(a['lastSeen'] as String? ?? ''));
     return list;
+  }
+
+  void _sweepPresence({DateTime? now}) {
+    final at = now ?? DateTime.now();
+    final atIso = at.toIso8601String();
+    var changed = false;
+    for (final device in _devices.values) {
+      if (device['online'] != true) continue;
+      final lastSeen = DateTime.tryParse('${device['lastSeen'] ?? ''}');
+      if (lastSeen == null) continue;
+      if (at.difference(lastSeen) <= presenceOfflineAfter) continue;
+      device['online'] = false;
+      device['leftAt'] = atIso;
+      final log = device['presenceLog'];
+      if (log is List) {
+        log.add(<String, dynamic>{'type': 'left', 'at': atIso});
+        while (log.length > 50) {
+          log.removeAt(0);
+        }
+      }
+      changed = true;
+      final deviceId = '${device['deviceId'] ?? ''}';
+      if (deviceId.isNotEmpty) {
+        unawaited(_flagOfflineAttendance(deviceId, at));
+      }
+    }
+    if (changed) _notify();
+  }
+
+  void sweepPresence({DateTime? now}) => _sweepPresence(now: now);
+
+  Future<void> _flagOfflineAttendance(String deviceId, DateTime leftAt) async {
+    try {
+      await AttendanceRepository(_appDatabase).flagOfflineAfterCheckin(
+        deviceId: deviceId,
+        leftAt: leftAt,
+      );
+    } catch (_) {}
   }
 
   Future<String> ensureDeviceId() async {
@@ -95,6 +138,8 @@ class LanSyncHub {
       _token = token;
       server.listen(_handle, onError: (Object error, StackTrace stack) {}, cancelOnError: false);
       await _startDiscovery();
+      _presenceTimer?.cancel();
+      _presenceTimer = Timer.periodic(presenceSweepInterval, (_) => _sweepPresence());
       return true;
     } catch (_) {
       _server = null;
@@ -105,6 +150,8 @@ class LanSyncHub {
   Future<void> stop() async {
     final server = _server;
     _server = null;
+    _presenceTimer?.cancel();
+    _presenceTimer = null;
     if (server != null) {
       try {
         await server.close(force: true);
@@ -170,7 +217,6 @@ class LanSyncHub {
     return buffer.toString();
   }
 
-  /// المصادقة: رمز جلسة مستخدم (Authorization: Bearer / x-session-token) أو رمز المركز.
   _HubAuth _authFor(HttpRequest request) {
     final header = request.headers.value(HttpHeaders.authorizationHeader) ?? '';
     String? sessionToken;
@@ -204,10 +250,18 @@ class LanSyncHub {
         await _writeJson(request, 401, <String, dynamic>{'error': 'UNAUTHORIZED'});
         return;
       }
+      final remoteIp = request.connectionInfo?.remoteAddress.address ?? '';
       if (path == '/api/sync/ping' && request.method == 'GET') {
         final device = request.uri.queryParameters['device'] ?? '';
         final name = request.uri.queryParameters['name'] ?? '';
-        if (device.isNotEmpty) registerDevice(device, name);
+        final model = request.uri.queryParameters['model'] ?? '';
+        if (!_deviceAllowed(auth, device)) {
+          await _writeJson(request, 403, <String, dynamic>{'error': 'DEVICE_MISMATCH'});
+          return;
+        }
+        if (device.isNotEmpty) {
+          _touchDevice(auth, device, name, model, remoteIp);
+        }
         await _writeJson(request, 200, <String, dynamic>{
           'ok': true,
           'hubDeviceId': _deviceId,
@@ -219,12 +273,48 @@ class LanSyncHub {
       if (path == '/api/sync/devices' && request.method == 'GET') {
         final device = request.uri.queryParameters['device'] ?? '';
         final name = request.uri.queryParameters['name'] ?? '';
-        if (device.isNotEmpty) registerDevice(device, name);
+        final model = request.uri.queryParameters['model'] ?? '';
+        if (!_deviceAllowed(auth, device)) {
+          await _writeJson(request, 403, <String, dynamic>{'error': 'DEVICE_MISMATCH'});
+          return;
+        }
+        if (device.isNotEmpty) {
+          _touchDevice(auth, device, name, model, remoteIp);
+        }
         await _writeJson(request, 200, <String, dynamic>{
           'hubDeviceId': _deviceId,
           'devices': devices,
           'serverTime': DateTime.now().toIso8601String(),
         });
+        return;
+      }
+      if (path == '/api/sync/devices/revoke' && request.method == 'POST') {
+        if (!(auth.isMaster || (auth.role?.isGeneralManager ?? false))) {
+          await _writeJson(request, 403, <String, dynamic>{'error': 'FORBIDDEN'});
+          return;
+        }
+        final body = await utf8.decoder.bind(request).join();
+        dynamic decoded;
+        try {
+          decoded = jsonDecode(body);
+        } catch (_) {
+          decoded = null;
+        }
+        final deviceId = decoded is Map ? '${decoded['deviceId'] ?? ''}'.trim() : '';
+        if (deviceId.isEmpty) {
+          await _writeJson(request, 400, <String, dynamic>{'error': 'DEVICE_ID_REQUIRED'});
+          return;
+        }
+        final revoked = revokeDevice(deviceId);
+        await _writeJson(request, 200, <String, dynamic>{
+          'ok': true,
+          'deviceId': deviceId,
+          'revokedSessions': revoked,
+        });
+        return;
+      }
+      if (path == '/api/attendance/checkin' && request.method == 'POST') {
+        await _handleAttendanceCheckin(request, auth, remoteIp);
         return;
       }
       if (path == '/api/sync/push' && request.method == 'POST') {
@@ -243,6 +333,10 @@ class LanSyncHub {
         final data = Map<String, dynamic>.from(decoded);
         final deviceId = data['deviceId']?.toString() ?? '';
         final deviceName = data['deviceName']?.toString() ?? '';
+        if (!_deviceAllowed(auth, deviceId)) {
+          await _writeJson(request, 403, <String, dynamic>{'error': 'DEVICE_MISMATCH'});
+          return;
+        }
         if (deviceId.isEmpty) {
           await _writeJson(request, 400, <String, dynamic>{'error': 'DEVICE_ID_REQUIRED'});
           return;
@@ -255,7 +349,7 @@ class LanSyncHub {
           deviceName: deviceName,
           role: auth.role,
         );
-        final device = registerDevice(deviceId, deviceName);
+        final device = _touchDevice(auth, deviceId, deviceName, '', remoteIp);
         device['lastPushAt'] = DateTime.now().toIso8601String();
         device['pushedRows'] = (device['pushedRows'] as int? ?? 0) + stats.applied;
         _notify();
@@ -269,11 +363,16 @@ class LanSyncHub {
       if (path == '/api/sync/pull' && request.method == 'GET') {
         final device = request.uri.queryParameters['device'] ?? '';
         final name = request.uri.queryParameters['name'] ?? '';
+        final model = request.uri.queryParameters['model'] ?? '';
+        if (!_deviceAllowed(auth, device)) {
+          await _writeJson(request, 403, <String, dynamic>{'error': 'DEVICE_MISMATCH'});
+          return;
+        }
         final sinceRaw = request.uri.queryParameters['since'] ?? '';
         final since = DateTime.tryParse(sinceRaw) ?? DateTime.fromMillisecondsSinceEpoch(0);
         final changes = await collectChangesSince(since, role: auth.role);
         if (device.isNotEmpty) {
-          final d = registerDevice(device, name);
+          final d = _touchDevice(auth, device, name, model, remoteIp);
           d['lastPullAt'] = DateTime.now().toIso8601String();
           d['pulledRows'] = (d['pulledRows'] as int? ?? 0) + changes.length;
           _notify();
@@ -293,7 +392,178 @@ class LanSyncHub {
     }
   }
 
-  /// دخول موظف: يتحقق من اسم المستخدم وكلمة المرور من جدول users ويرجع رمز جلسة والدور.
+  bool _deviceAllowed(_HubAuth auth, String deviceId) {
+    final session = auth.session;
+    if (session == null || session.deviceId.isEmpty) return true;
+    return deviceId.trim() == session.deviceId;
+  }
+
+  Map<String, dynamic> _touchDevice(
+    _HubAuth auth,
+    String deviceId,
+    String name,
+    String model,
+    String ip,
+  ) {
+    final session = auth.session;
+    return registerDevice(
+      deviceId,
+      name.isNotEmpty ? name : (session?.deviceName ?? ''),
+      model: model.isNotEmpty ? model : (session?.deviceModel ?? ''),
+      user: session?.username ?? '',
+      displayName: session?.fullName ?? '',
+      role: session?.role.value ?? '',
+      ip: ip,
+    );
+  }
+
+  Future<void> _handleAttendanceCheckin(
+    HttpRequest request,
+    _HubAuth auth,
+    String remoteIp,
+  ) async {
+    final body = await utf8.decoder.bind(request).join();
+    dynamic decoded;
+    try {
+      decoded = jsonDecode(body);
+    } catch (_) {
+      decoded = null;
+    }
+    final data = decoded is Map
+        ? <String, dynamic>{
+            for (final entry in decoded.entries) '${entry.key}': entry.value,
+          }
+        : <String, dynamic>{};
+    final session = auth.session;
+    final deviceId = '${data['deviceId'] ?? session?.deviceId ?? ''}'.trim();
+    if (!_deviceAllowed(auth, deviceId)) {
+      await _writeJson(request, 403, <String, dynamic>{'error': 'DEVICE_MISMATCH'});
+      return;
+    }
+    if (deviceId.isEmpty) {
+      await _writeJson(request, 400, <String, dynamic>{'error': 'DEVICE_ID_REQUIRED'});
+      return;
+    }
+    if (session == null && auth.isMaster) {
+      final username = '${data['username'] ?? ''}'.trim();
+      if (username.isEmpty) {
+        await _writeJson(request, 400, <String, dynamic>{'error': 'USER_REQUIRED'});
+        return;
+      }
+    }
+    final siteId = '${data['siteId'] ?? ''}'.trim();
+    final deviceName = '${data['deviceName'] ?? session?.deviceName ?? ''}'.trim();
+    final deviceModel = '${data['deviceModel'] ?? session?.deviceModel ?? ''}'.trim();
+    final userId = session?.userId;
+    final username = session?.username ?? '${data['username'] ?? ''}'.trim();
+    final userName = session?.fullName.trim().isNotEmpty == true
+        ? session!.fullName.trim()
+        : (session?.username ?? '${data['userName'] ?? username}'.trim());
+    final repo = AttendanceRepository(_appDatabase);
+    final now = DateTime.now();
+    try {
+      final last = await repo.lastTodayFor(userId: userId, username: username, userName: userName, now: now);
+      if (last != null && last.isCheckIn) {
+        await _writeJson(request, 200, <String, dynamic>{
+          'ok': true,
+          'alreadyCheckedIn': true,
+          'serverTime': now.toIso8601String(),
+          'record': <String, dynamic>{
+            'id': last.id,
+            'at': last.at.toIso8601String(),
+            'userName': last.userName,
+          },
+        });
+        return;
+      }
+      final id = await repo.record(
+        userId: userId,
+        username: username,
+        userName: userName.isEmpty ? username : userName,
+        type: 'check_in',
+        method: 'qr',
+        at: now,
+        deviceId: deviceId,
+        deviceName: deviceName,
+        deviceModel: deviceModel,
+        ip: remoteIp,
+        siteId: siteId,
+      );
+      _touchDevice(auth, deviceId, deviceName, deviceModel, remoteIp);
+      _notify();
+      await _writeJson(request, 200, <String, dynamic>{
+        'ok': true,
+        'alreadyCheckedIn': false,
+        'serverTime': now.toIso8601String(),
+        'record': <String, dynamic>{
+          'id': id,
+          'at': now.toIso8601String(),
+          'userName': userName.isEmpty ? username : userName,
+          'deviceId': deviceId,
+        },
+      });
+    } catch (_) {
+      await _writeJson(request, 500, <String, dynamic>{'error': 'CHECKIN_FAILED'});
+    }
+  }
+
+  Future<HubSession?> verifyLogin({
+    required String username,
+    required String password,
+    String deviceId = '',
+    String deviceName = '',
+    String deviceModel = '',
+    String ip = '',
+    DateTime? now,
+  }) async {
+    final trimmed = username.trim();
+    if (trimmed.isEmpty || password.isEmpty) return null;
+    final rows = await _appDatabase.db.query(
+      'users',
+      where: 'username = ? AND deleted_at IS NULL AND is_active = 1',
+      whereArgs: <Object?>[trimmed],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    final row = rows.first;
+    final hash = (row['password_hash'] as String?) ?? '';
+    final salt = (row['password_salt'] as String?) ?? '';
+    if (hash.isEmpty || !PasswordHasher.verify(password, salt, hash)) return null;
+    final role = UserRole.fromString(row['role'] as String?);
+    final fullName = (row['full_name'] as String?) ?? trimmed;
+    final jobTitle = row['job_title'] as String?;
+    final branchRaw = row['branch_id'];
+    final branchId = branchRaw is int ? branchRaw : int.tryParse('${branchRaw ?? ''}');
+    final userIdRaw = row['id'];
+    final userId = userIdRaw is int ? userIdRaw : int.tryParse('${userIdRaw ?? ''}');
+    final at = now ?? DateTime.now();
+    final token = _sessions.issue(
+      userId: userId,
+      username: (row['username'] as String?) ?? trimmed,
+      role: role,
+      fullName: fullName,
+      jobTitle: jobTitle,
+      branchId: branchId,
+      deviceId: deviceId.trim(),
+      deviceName: deviceName.trim(),
+      deviceModel: deviceModel.trim(),
+      now: at,
+    );
+    if (deviceId.trim().isNotEmpty) {
+      final device = registerDevice(
+        deviceId.trim(),
+        deviceName.trim(),
+        model: deviceModel.trim(),
+        user: trimmed,
+        displayName: fullName,
+        role: role.value,
+        ip: ip,
+      );
+      device['lastLoginAt'] = at.toIso8601String();
+    }
+    return _sessions.resolve(token, now: at);
+  }
+
   Future<void> _handleLogin(HttpRequest request) async {
     dynamic decoded;
     try {
@@ -313,76 +583,108 @@ class LanSyncHub {
       return;
     }
     try {
-      final rows = await _appDatabase.db.query(
-        'users',
-        where: 'username = ? AND deleted_at IS NULL AND is_active = 1',
-        whereArgs: <Object?>[username],
-        limit: 1,
+      final session = await verifyLogin(
+        username: username,
+        password: password,
+        deviceId: '${decoded['deviceId'] ?? ''}',
+        deviceName: '${decoded['deviceName'] ?? ''}',
+        deviceModel: '${decoded['deviceModel'] ?? ''}',
+        ip: request.connectionInfo?.remoteAddress.address ?? '',
       );
-      if (rows.isEmpty) {
+      if (session == null) {
         await _writeJson(request, 401, <String, dynamic>{'error': 'INVALID_CREDENTIALS'});
         return;
       }
-      final row = rows.first;
-      final hash = (row['password_hash'] as String?) ?? '';
-      final salt = (row['password_salt'] as String?) ?? '';
-      if (hash.isEmpty || !PasswordHasher.verify(password, salt, hash)) {
-        await _writeJson(request, 401, <String, dynamic>{'error': 'INVALID_CREDENTIALS'});
-        return;
-      }
-      final role = UserRole.fromString(row['role'] as String?);
-      final fullName = (row['full_name'] as String?) ?? username;
-      final jobTitle = row['job_title'] as String?;
-      final token = _sessions.issue(
-        userId: row['id'] is int ? row['id'] as int : int.tryParse('${row['id']}'),
-        username: (row['username'] as String?) ?? username,
-        role: role,
-        fullName: fullName,
-        jobTitle: jobTitle,
-      );
-      final session = _sessions.resolve(token);
       await _writeJson(request, 200, <String, dynamic>{
         'ok': true,
-        'token': token,
-        'role': role.value,
-        'username': username,
-        'fullName': fullName,
-        'jobTitle': jobTitle ?? '',
-        'expiresAt': session?.expiresAt.toIso8601String() ?? '',
+        'token': session.token,
+        'role': session.role.value,
+        'username': session.username,
+        'fullName': session.fullName,
+        'jobTitle': session.jobTitle ?? '',
+        'branchId': session.branchId,
+        'userId': session.userId,
+        'deviceId': session.deviceId,
+        'expiresAt': session.expiresAt.toIso8601String(),
       });
     } catch (_) {
       await _writeJson(request, 500, <String, dynamic>{'error': 'LOGIN_FAILED'});
     }
   }
 
-  /// يسجّل جهازاً في قائمة الأجهزة (نبضة/دفع/سحب) ويحدّث آخر ظهور.
-  Map<String, dynamic> registerDevice(String deviceId, String name) {
+  Map<String, dynamic> registerDevice(
+    String deviceId,
+    String name, {
+    String model = '',
+    String user = '',
+    String displayName = '',
+    String role = '',
+    String ip = '',
+  }) {
     final now = DateTime.now().toIso8601String();
     final existing = _devices[deviceId];
     if (existing == null) {
       final created = <String, dynamic>{
         'deviceId': deviceId,
         'name': name.isEmpty ? deviceId : name,
+        'model': model,
+        'user': user,
+        'displayName': displayName,
+        'role': role,
+        'ip': ip,
+        'online': true,
         'firstSeen': now,
         'lastSeen': now,
+        'joinedAt': now,
+        'leftAt': '',
+        'lastLoginAt': '',
         'lastPushAt': '',
         'lastPullAt': '',
         'pushedRows': 0,
         'pulledRows': 0,
+        'presenceLog': <Map<String, dynamic>>[
+          <String, dynamic>{'type': 'joined', 'at': now},
+        ],
       };
       _devices[deviceId] = created;
       return created;
     }
+    final wasOffline = existing['online'] != true;
     existing['lastSeen'] = now;
+    existing['online'] = true;
     if (name.isNotEmpty) existing['name'] = name;
+    if (model.isNotEmpty) existing['model'] = model;
+    if (user.isNotEmpty) existing['user'] = user;
+    if (displayName.isNotEmpty) existing['displayName'] = displayName;
+    if (role.isNotEmpty) existing['role'] = role;
+    if (ip.isNotEmpty) existing['ip'] = ip;
+    if (wasOffline) {
+      existing['joinedAt'] = now;
+      existing['leftAt'] = '';
+      final log = existing['presenceLog'];
+      if (log is List) {
+        log.add(<String, dynamic>{'type': 'joined', 'at': now});
+        while (log.length > 50) {
+          log.removeAt(0);
+        }
+      }
+    }
     return existing;
+  }
+
+  int revokeDevice(String deviceId) {
+    final trimmed = deviceId.trim();
+    if (trimmed.isEmpty) return 0;
+    _devices.remove(trimmed);
+    final revoked = _sessions.revokeForDevice(trimmed);
+    _notify();
+    return revoked;
   }
 
   void _notify() {
     if (!_updates.isClosed) _updates.add(null);
   }
 
-  /// تطبيق دفعة تغييرات قادمة من جهاز (المركز مرجعي عند التعارض).
   Future<LanSyncPushStats> applyPushChanges(
     List<dynamic> changes, {
     required String deviceId,
@@ -422,7 +724,6 @@ class LanSyncHub {
         final localUpdated = existing.isEmpty
             ? null
             : LanSyncMerge.updatedAtOf(Map<String, dynamic>.from(existing.first));
-        // المركز مرجعي: عند نفس الطابع الزمني تبقى نسخته هو.
         final apply = LanSyncMerge.shouldApplyIncoming(
           localUpdatedAt: localUpdated,
           incomingUpdatedAt: incomingUpdated,
@@ -448,7 +749,6 @@ class LanSyncHub {
     return stats;
   }
 
-  /// كل الصفوف المتغيرة بعد [since] من الجداول المسموحة لدور المستخدم.
   Future<List<Map<String, dynamic>>> collectChangesSince(DateTime since, {UserRole? role}) async {
     final db = _appDatabase.db;
     final iso = since.toIso8601String();
@@ -458,11 +758,14 @@ class LanSyncHub {
       try {
         final rows = await db.query(table, where: 'updated_at > ?', whereArgs: <Object?>[iso]);
         for (final row in rows) {
-          changes.add(<String, dynamic>{'table': table, 'row': Map<String, dynamic>.from(row)});
+          final copy = Map<String, dynamic>.from(row);
+          if (table == 'users' && role != null) {
+            copy.remove('password_hash');
+            copy.remove('password_salt');
+          }
+          changes.add(<String, dynamic>{'table': table, 'row': copy});
         }
-      } catch (_) {
-        // جدول غير موجود في هذه النسخة — نتجاهله.
-      }
+      } catch (_) {}
     }
     return changes;
   }
@@ -476,7 +779,6 @@ class LanSyncHub {
   }
 }
 
-/// سياق مصادقة طلب على المركز: جلسة مستخدم بدور، أو رمز مركز كامل الصلاحيات، أو مرفوض.
 class _HubAuth {
   const _HubAuth.master()
       : rejected = false,
