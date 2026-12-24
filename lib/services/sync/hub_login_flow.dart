@@ -23,97 +23,22 @@ String hubLoginErrorKey(String? code) {
     case 'HUB_AUTH_INVALID':
     case 'HUB_AUTH_401':
     case 'HUB_AUTH_403':
-      return 'hub_login_err_wrong_credentials';
-    case 'HUB_UNREACHABLE':
-      return 'hub_login_err_unreachable';
-    case 'HUB_AUTH_BAD_RESPONSE':
-    case 'HUB_AUTH_NO_TOKEN':
-      return 'hub_login_err_bad_response';
-    default:
-      return 'hub_login_err_generic';
-  }
-}
-
-class HubLoginOutcome {
-  const HubLoginOutcome._({this.session, this.errorCode});
-
-  const HubLoginOutcome.success(HubClientSession session) : this._(session: session);
-  const HubLoginOutcome.failure(String code) : this._(errorCode: code);
-
-  final HubClientSession? session;
-  final String? errorCode;
-
-  bool get isSuccess => session != null;
-  String get errorKey => hubLoginErrorKey(errorCode);
-}
-
-typedef HubLoginCall = Future<HubClientSession> Function({
-  required String hubUrl,
-  required String username,
-  required String password,
-});
-
-Future<HubLoginOutcome> attemptHubLogin({
-  required String hubUrl,
-  required String username,
-  required String password,
-  required HubLoginCall login,
-}) async {
-  final normalized = normalizeHubUrl(hubUrl);
-  if (normalized.isEmpty) return const HubLoginOutcome.failure('HUB_URL_INVALID');
-  final user = username.trim();
-  if (user.isEmpty) return const HubLoginOutcome.failure('HUB_USERNAME_REQUIRED');
-  if (password.isEmpty) return const HubLoginOutcome.failure('HUB_PASSWORD_REQUIRED');
-  try {
-    final session = await login(hubUrl: normalized, username: user, password: password);
-    return HubLoginOutcome.success(session);
-  } on HubAuthException catch (e) {
-    return HubLoginOutcome.failure(e.message);
-  } catch (_) {
-    return const HubLoginOutcome.failure('HUB_UNREACHABLE');
-  }
-}
-
-User userFromHubSession(HubClientSession session) {
-  final now = DateTime.now();
-  final jobTitle = session.jobTitle.trim();
-  final fullName = session.displayName.trim();
-  return User(
-    id: null,
-    username: session.username.trim(),
-    fullName: fullName.isEmpty ? session.username.trim() : fullName,
-    passwordHash: '',
-    passwordSalt: '',
-    role: UserRole.fromString(session.role),
-    jobTitle: jobTitle.isEmpty ? null : jobTitle,
-    branchId: session.branchId,
-    isActive: true,
-    createdAt: now,
-    updatedAt: now,
-  );
-}
-
-class LocalAuthPolicy {
-  LocalAuthPolicy._();
-
-  static bool allowLocalFirstAdmin({
-    required bool hubClientConfigured,
-    required int localUserCount,
-  }) =>
-      !hubClientConfigured && localUserCount == 0;
-
-  static bool allowLocalSignup({
-    required bool hubClientConfigured,
-    required int localUserCount,
-  }) =>
-      allowLocalFirstAdmin(
-        hubClientConfigured: hubClientConfigured,
-        localUserCount: localUserCount,
-      );
-
-  static bool showLocalLogin({
-    required bool hubClientConfigured,
-    required int localUserCount,
-  }) =>
-      localUserCount > 0;
-}
+H™]\›€	ЪX—ЫЩЪ[—Щ\њ—ЭЬ›Ы™ЧШЬ™Y[ќX[ЙОВ€Ш\ЩH	ТP—ХS”‘PPТP“IО‚€™]\›€	ЪX—ЫЩЪ[—Щ\њ—Э[њ™XXЪX›IОВ€Ш\ЩH	УPSђQСT—ФСT•‘T—СU’PСWУУ“IО‚€™]\›€	ЪX—ЫЩЪ[—Щ\њ—ЫX[YЩ\—ЬЩ\ќ™\—Щ]љXЩWЫЫ›IОВ€Ш\ЩH	ФСT•‘T—РPРУХS•ФСT•‘T—СU’PСWУУ“IО‚€™]\›€	ЪX—ЫЩЪ[—Щ\њ—ЬЩ\ќ™\—ШXШЫЭ[ќЩ]љXЩWЫЫ›IОВ€Ш\ЩH	ФђUWУSRUQ	О‚€™]\›€	ЪX—ЫЩЪ[—Щ\њ—Ь]WЫ[Z]Y	ОВ€Ш\ЩH	ТP—РUUРђQФ‘TФУ”СIО‚€Ш\ЩH	ТP—РUUУ“ЧХТСS‰О‚€™]\›€	ЪX—ЫЩЪ[—Щ\њ—ШYЬ™\ЬЫњЩIОВ€Y][‚€™]\›€	ЪX—ЫЩЪ[—Щ\њ—ЩЩ[™\љXЙОВ€BџB‚Ы\ЬИX“ЩЪ[“Э]ЫЫYHВ€ЫЫњЭX“ЩЪ[“Э]ЫЫYK—КЭ\ЛњЩ\ЬЪ[Ы‹\Л™\њ›ЬђЫЩ_JNВ‚€ЫЫњЭX“ЩЪ[“Э]ЫЫYKњЭXШЩ\ЬКXђЫY[ќЩ\ЬЪ[Ы€Щ\ЬЪ[ЫЉH€\Л—КЩ\ЬЪ[ЫЋ€Щ\ЬЪ[ЫЉNВ€ЫЫњЭX“ЩЪ[“Э]ЫЫYK™Z[\™JЭљ[™ИЫЩJH€\Л—К\њ›ЬђЫЩN€ЫЩJNВ‚€љ[[XђЫY[ќЩ\ЬЪ[ЫЏИЩ\ЬЪ[ЫЋВ€љ[[Эљ[™ПИ\њ›ЬђЫЩNВ‚€›ЫЫЩ]\ФЭXШЩ\ЬИO€Щ\ЬЪ[Ы€OHќ[В€Эљ[™ИЩ]\њ›Ь’Щ^HO€X“ЩЪ[‘\њ›Ь’Щ^J\њ›ЬђЫЩJNВџB‚ќ\YY€X“ЩЪ[ђЫ[Hќ]\™OXђЫY[ќЩ\ЬЪ[ЫЏ€ќ[Э[ЫЉВ€™\]Z\™YЭљ[™ИX•\›€™\]Z\™YЭљ[™И\Щ\›[YK€™\]Z\™YЭљ[™И\ЬЭЫЬ™џJNВ‚‘ќ]\™OX“ЩЪ[“Э]ЫЫYO€][\X“ЩЪ[ЉВ€™\]Z\™YЭљ[™ИX•\›€™\]Z\™YЭљ[™И\Щ\›[YK€™\]Z\™YЭљ[™И\ЬЭЫЬ™€™\]Z\™YX“ЩЪ[ђШ[ЩЪ[‹џJH\Ю[ИВ€љ[[›Ь›X[^™YH›Ь›X[^™RX•\›
+X•\›
+NВ€Y€
+›Ь›X[^™Yљ\С[\JH™]\›€ЫЫњЭX“ЩЪ[“Э]ЫЫYK™Z[\™J	ТP—ХT“ТS•ђSQ	КNВ€љ[[\Щ\€H\Щ\›[YKќљ[J
+NВ€Y€
+\Щ\‹љ\С[\JH™]\›€ЫЫњЭX“ЩЪ[“Э]ЫЫYK™Z[\™J	ТP—ХTСT“ђSQWФ‘TURT‘Q	КNВ€Y€
+\ЬЭЫЬ™љ\С[\JH™]\›€ЫЫњЭX“ЩЪ[“Э]ЫЫYK™Z[\™J	ТP—ФTФХУФ‘Ф‘TURT‘Q	КNВ€ћHВ€љ[[Щ\ЬЪ[Ы€H]ШZ]ЩЪ[ЉX•\›€›Ь›X[^™Y\Щ\›[YN€\Щ\‹\ЬЭЫЬ™€\ЬЭЫЬ™
+NВ€™]\›€X“ЩЪ[“Э]ЫЫYKњЭXШЩ\ЬКЩ\ЬЪ[ЫЉNВ€HЫ€Xђ]]^Щ\[Ы€Ш]Ъ
+JHВ€™]\›€X“ЩЪ[“Э]ЫЫYK™Z[\™JK›Y\ЬШYЩJNВ€HШ]Ъ
+КHВ€™]\›€ЫЫњЭX“ЩЪ[“Э]ЫЫYK™Z[\™J	ТP—ХS”‘PPТP“IКNВ€BџB‚•\Щ\€\Щ\‘њ›ЫRX”Щ\ЬЪ[ЫЉXђЫY[ќЩ\ЬЪ[Ы€Щ\ЬЪ[ЫЉHВ€љ[[›ЭИH]U[YK››ЭК
+NВ€љ[[›Ш•]HHЩ\ЬЪ[Ы‹љ›Ш•]Kќљ[J
+NВ€љ[[ќ[[YHHЩ\ЬЪ[Ы‹™\Ь^S[YKќљ[J
+NВ€™]\›€\Щ\Љ€Y€ќ[€\Щ\›[YN€Щ\ЬЪ[Ы‹ќ\Щ\›[YKќљ[J
+K€ќ[[YN€ќ[[YKљ\С[\HИЩ\ЬЪ[Ы‹ќ\Щ\›[YKќљ[J
+H€ќ[[YK€\ЬЭЫЬ™\Ъ€	ЙЛ€\ЬЭЫЬ™Ш[€	ЙЛ€›ЫN€\Щ\”›ЫK™њ›ЫTЭљ[™КЩ\ЬЪ[Ы‹њ›ЫJK€›Ш•]N€›Ш•]Kљ\С[\HИќ[€›Ш•]K€њ[ЪY€Щ\ЬЪ[Ы‹њ[ЪY€\РXЭ]™N€ќYK€Ь™X]Y]€›ЭЛ€\]Y]€›ЭЛ€
+NВџB‚Ы\ЬИШШ[]]ЫXЮHВ€ШШ[]]ЫXЮK—К
+NВ‚€Э]XИ›ЫЫ[ЭУШШ[љ\њЭYZ[ЉВ€™\]Z\™Y›ЫЫXђЫY[ќЫЫ™љYЭ\™Y€™\]Z\™Y[ќШШ[\Щ\ђЫЭ[ќ€JHO‚€ZXђЫY[ќЫЫ™љYЭ\™Y	‰€ШШ[\Щ\ђЫЭ[ќOHВ‚€Э]XИ›ЫЫ[ЭУШШ[ЪYЫќ\
+В€™\]Z\™Y›ЫЫXђЫY[ќЫЫ™љYЭ\™Y€™\]Z\™Y[ќШШ[\Щ\ђЫЭ[ќ€JHO‚€[ЭУШШ[љ\њЭYZ[Љ€XђЫY[ќЫЫ™љYЭ\™Y€XђЫY[ќЫЫ™љYЭ\™Y€ШШ[\Щ\ђЫЭ[ќ€ШШ[\Щ\ђЫЭ[ќ€
+NВ‚€Э]XИ›ЫЫЪЭУШШ[ЩЪ[ЉВ€™\]Z\™Y›ЫЫXђЫY[ќЫЫ™љYЭ\™Y€™\]Z\™Y[ќШШ[\Щ\ђЫЭ[ќ€JHO‚€ШШ[\Щ\ђЫЭ[ќ€ВџB
