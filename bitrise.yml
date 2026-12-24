@@ -15,86 +15,105 @@ workflows:
     - git-clone@8: {}
     - script:
         title: Install Flutter 3.44.0
-        content: |-
-          set -e
-          if [ ! -x "$HOME/flutter/bin/flutter" ]; then
-            git clone --depth 1 -b 3.44.0 https://github.com/flutter/flutter.git "$HOME/flutter"
-          fi
-          export PATH="$HOME/flutter/bin:$PATH"
-          flutter --version
+        inputs:
+        - content: |-
+            set -e
+            if [ ! -x "$HOME/flutter/bin/flutter" ]; then
+              git clone --depth 1 -b 3.44.0 https://github.com/flutter/flutter.git "$HOME/flutter"
+            fi
+            export PATH="$HOME/flutter/bin:$PATH"
+            flutter --version
     - script:
         title: Prepare assets
-        content: |-
-          set -e
-          export PATH="$HOME/flutter/bin:$PATH"
-          bash tool/ci/prepare_assets.sh
+        inputs:
+        - content: |-
+            set -e
+            export PATH="$HOME/flutter/bin:$PATH"
+            bash tool/ci/prepare_assets.sh
     - script:
         title: flutter pub get
-        content: |-
-          set -e
-          export PATH="$HOME/flutter/bin:$PATH"
-          flutter pub get
+        inputs:
+        - content: |-
+            set -e
+            export PATH="$HOME/flutter/bin:$PATH"
+            flutter pub get
     - script:
         title: flutter analyze
-        content: |-
-          set -e
-          export PATH="$HOME/flutter/bin:$PATH"
-          flutter analyze || true
+        inputs:
+        - content: |-
+            set -e
+            export PATH="$HOME/flutter/bin:$PATH"
+            flutter analyze || true
     - script:
         title: flutter test
-        content: |-
-          set -e
-          export PATH="$HOME/flutter/bin:$PATH"
-          flutter test || true
+        inputs:
+        - content: |-
+            set -e
+            export PATH="$HOME/flutter/bin:$PATH"
+            flutter test || true
 
   unsigned_ipa:
     steps:
     - git-clone@8: {}
     - script:
         title: Install Flutter 3.44.0
-        content: |-
-          set -e
-          if [ ! -x "$HOME/flutter/bin/flutter" ]; then
-            git clone --depth 1 -b 3.44.0 https://github.com/flutter/flutter.git "$HOME/flutter"
-          fi
-          export PATH="$HOME/flutter/bin:$PATH"
-          flutter --version
+        inputs:
+        - content: |-
+            set -e
+            if [ ! -x "$HOME/flutter/bin/flutter" ]; then
+              git clone --depth 1 -b 3.44.0 https://github.com/flutter/flutter.git "$HOME/flutter"
+            fi
+            export PATH="$HOME/flutter/bin:$PATH"
+            flutter --version
+            flutter precache --ios
     - script:
         title: Prepare assets
-        content: |-
-          set -e
-          export PATH="$HOME/flutter/bin:$PATH"
-          bash tool/ci/prepare_assets.sh
+        inputs:
+        - content: |-
+            set -e
+            export PATH="$HOME/flutter/bin:$PATH"
+            bash tool/ci/prepare_assets.sh
     - script:
         title: flutter pub get
-        content: |-
-          set -e
-          export PATH="$HOME/flutter/bin:$PATH"
-          flutter pub get
+        inputs:
+        - content: |-
+            set -e
+            export PATH="$HOME/flutter/bin:$PATH"
+            flutter pub get
     - script:
-        title: pod install
-        content: |-
-          set -e
-          export PATH="$HOME/flutter/bin:$PATH"
-          cd ios
-          pod install --repo-update
+        title: pod install (iOS 15 deployment target)
+        inputs:
+        - content: |-
+            set -e
+            export PATH="$HOME/flutter/bin:$PATH"
+            # Xcode 27 supports iOS 15.0+ only: force platform and project deployment target.
+            if grep -q "platform :ios" ios/Podfile; then
+              sed -i '' "s/platform :ios, '[0-9.]*'/platform :ios, '15.0'/" ios/Podfile || true
+            else
+              printf "platform :ios, '15.0'\n" | cat - ios/Podfile > ios/Podfile.tmp && mv ios/Podfile.tmp ios/Podfile
+            fi
+            sed -i '' "s/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*/IPHONEOS_DEPLOYMENT_TARGET = 15.0/g" ios/Runner.xcodeproj/project.pbxproj || true
+            cd ios
+            pod install --repo-update
     - script:
         title: flutter build ios --release --no-codesign
-        content: |-
-          set -e
-          export PATH="$HOME/flutter/bin:$PATH"
-          flutter build ios --release --no-codesign
+        inputs:
+        - content: |-
+            set -e
+            export PATH="$HOME/flutter/bin:$PATH"
+            flutter build ios --release --no-codesign
     - script:
         title: Package unsigned Runner.ipa
-        content: |-
-          set -e
-          rm -rf Payload Runner.ipa
-          mkdir -p Payload
-          cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
-          zip -qry Runner.ipa Payload
-          mkdir -p "$BITRISE_DEPLOY_DIR"
-          cp Runner.ipa "$BITRISE_DEPLOY_DIR/Runner.ipa"
-          ls -lh Runner.ipa "$BITRISE_DEPLOY_DIR/Runner.ipa"
+        inputs:
+        - content: |-
+            set -e
+            rm -rf Payload Runner.ipa
+            mkdir -p Payload
+            cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
+            zip -qry Runner.ipa Payload
+            mkdir -p "$BITRISE_DEPLOY_DIR"
+            cp Runner.ipa "$BITRISE_DEPLOY_DIR/Runner.ipa"
+            ls -lh Runner.ipa "$BITRISE_DEPLOY_DIR/Runner.ipa"
     - deploy-to-bitrise-io@2: {}
 
   android_apk:
@@ -102,33 +121,37 @@ workflows:
     - git-clone@8: {}
     - script:
         title: Install Flutter 3.44.0
-        content: |-
-          set -e
-          if [ ! -x "$HOME/flutter/bin/flutter" ]; then
-            git clone --depth 1 -b 3.44.0 https://github.com/flutter/flutter.git "$HOME/flutter"
-          fi
-          export PATH="$HOME/flutter/bin:$PATH"
-          flutter --version
+        inputs:
+        - content: |-
+            set -e
+            if [ ! -x "$HOME/flutter/bin/flutter" ]; then
+              git clone --depth 1 -b 3.44.0 https://github.com/flutter/flutter.git "$HOME/flutter"
+            fi
+            export PATH="$HOME/flutter/bin:$PATH"
+            flutter --version
     - script:
         title: Prepare assets and Gradle memory
-        content: |-
-          set -e
-          export PATH="$HOME/flutter/bin:$PATH"
-          bash tool/ci/prepare_assets.sh
-          sed -i 's/-Xmx8G/-Xmx3G/g; s/-XX:MaxMetaspaceSize=4G/-XX:MaxMetaspaceSize=1G/g' android/gradle.properties || true
+        inputs:
+        - content: |-
+            set -e
+            export PATH="$HOME/flutter/bin:$PATH"
+            bash tool/ci/prepare_assets.sh
+            sed -i 's/-Xmx8G/-Xmx3G/g; s/-XX:MaxMetaspaceSize=4G/-XX:MaxMetaspaceSize=1G/g' android/gradle.properties || true
     - script:
         title: flutter pub get
-        content: |-
-          set -e
-          export PATH="$HOME/flutter/bin:$PATH"
-          flutter pub get
+        inputs:
+        - content: |-
+            set -e
+            export PATH="$HOME/flutter/bin:$PATH"
+            flutter pub get
     - script:
         title: flutter build apk --release
-        content: |-
-          set -e
-          export PATH="$HOME/flutter/bin:$PATH"
-          flutter build apk --release --android-skip-build-dependency-validation
-          mkdir -p "$BITRISE_DEPLOY_DIR"
-          cp build/app/outputs/flutter-apk/app-release.apk "$BITRISE_DEPLOY_DIR/library-management-release.apk"
-          ls -lh "$BITRISE_DEPLOY_DIR/library-management-release.apk"
+        inputs:
+        - content: |-
+            set -e
+            export PATH="$HOME/flutter/bin:$PATH"
+            flutter build apk --release --android-skip-build-dependency-validation
+            mkdir -p "$BITRISE_DEPLOY_DIR"
+            cp build/app/outputs/flutter-apk/app-release.apk "$BITRISE_DEPLOY_DIR/library-management-release.apk"
+            ls -lh "$BITRISE_DEPLOY_DIR/library-management-release.apk"
     - deploy-to-bitrise-io@2: {}
