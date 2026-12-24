@@ -1,5 +1,6 @@
 import '../../domain/verticals/app_module.dart';
 import '../../domain/verticals/business_template.dart';
+import '../../domain/verticals/job_titles.dart';
 import '../../models/user.dart';
 import '../../navigation/home_section.dart';
 
@@ -208,6 +209,11 @@ List<HomeSection> visibleSectionsFor(User? user, BusinessTemplate template) {
   return sections;
 }
 
+/// شاشة البداية التي يهبط عليها صاحب وظيفة معيّنة (أو null لغير المعروف).
+HomeSection? jobTitleLandingFor(String? businessId, String? jobTitle) {
+  return findJobTitlePreset(businessId, jobTitle)?.landing;
+}
+
 /// الشاشة الأولى المفضلة لكل دور بعد الدخول.
 HomeSection? preferredSectionForRole(UserRole role) {
   switch (role) {
@@ -232,8 +238,17 @@ HomeSection? preferredSectionForRole(UserRole role) {
   }
 }
 
-HomeSection? landingSectionFor(User? user, List<HomeSection> sections) {
+HomeSection? landingSectionFor(
+  User? user,
+  List<HomeSection> sections, {
+  String? businessId,
+}) {
   if (sections.isEmpty) return null;
+  // الوظيفة المختارة للمستخدم تحدد شاشة البداية (مثال: شيف ← شاشة المطبخ، كاشير ← نقطة البيع).
+  if (user != null) {
+    final byJobTitle = jobTitleLandingFor(businessId, user.jobTitle);
+    if (byJobTitle != null && sections.contains(byJobTitle)) return byJobTitle;
+  }
   final preferred = user == null ? null : preferredSectionForRole(user.role);
   if (preferred != null && sections.contains(preferred)) return preferred;
   return sections.first;
