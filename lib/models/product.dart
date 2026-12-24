@@ -14,6 +14,8 @@ class Product {
     this.description,
     this.imageUrl,
     this.branchId,
+    this.taxExempt = false,
+    this.shelfCode,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -36,6 +38,12 @@ class Product {
   /// رابط صورة المنتج أو Data URI يظهر في منيو الشبكة المحلية.
   final String? imageUrl;
   final int? branchId;
+
+  /// هل المنتج معفى من ضريبة البيع؟ (لا تُحسب عليه ضريبة في الفاتورة.)
+  final bool taxExempt;
+
+  /// كود الرف في المخزن (اختياري) — يظهر على بطاقة المنتج في نقطة البيع.
+  final String? shelfCode;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -58,6 +66,8 @@ class Product {
       description: map['description'] as String?,
       imageUrl: map['image_url'] as String?,
       branchId: parseIntOrNull(map['branch_id']),
+      taxExempt: parseBool(map['tax_exempt']),
+      shelfCode: map['shelf_code'] as String?,
       createdAt: createdAt,
       updatedAt: parseDate(map['updated_at']) ?? createdAt,
       deletedAt: parseDate(map['deleted_at']),
@@ -77,6 +87,8 @@ class Product {
         'description': description,
         'image_url': imageUrl,
         'branch_id': branchId,
+        'tax_exempt': taxExempt ? 1 : 0,
+        'shelf_code': shelfCode,
         'created_at': createdAt.toIso8601String(),
         'updated_at': updatedAt.toIso8601String(),
         'deleted_at': isoOrNull(deletedAt),
@@ -94,6 +106,8 @@ class Product {
     String? description,
     String? imageUrl,
     int? branchId,
+    bool? taxExempt,
+    String? shelfCode,
     DateTime? updatedAt,
   }) {
     return Product(
@@ -109,6 +123,8 @@ class Product {
       description: description ?? this.description,
       imageUrl: imageUrl ?? this.imageUrl,
       branchId: branchId ?? this.branchId,
+      taxExempt: taxExempt ?? this.taxExempt,
+      shelfCode: shelfCode ?? this.shelfCode,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt,

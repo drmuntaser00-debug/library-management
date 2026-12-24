@@ -147,6 +147,8 @@ class ProductRepository {
     String unit = 'قطعة',
     String? description,
     int? branchId,
+    bool taxExempt = false,
+    String? shelfCode,
   }) async {
     final trimmedName = name.trim();
     if (trimmedName.isEmpty) throw const DataException('اسم المنتج مطلوب');
@@ -154,6 +156,7 @@ class ProductRepository {
     if (stock < 0) throw const DataException('الكمية لا يمكن أن تكون سالبة');
 
     final scopedBranchId = BranchScope.resolveWritableBranch(branchId);
+    final cleanShelf = (shelfCode == null || shelfCode.trim().isEmpty) ? null : shelfCode.trim();
     return _db.transaction<Product>((txn) async {
       final nowDate = DateTime.now();
       final now = nowDate.toIso8601String();
@@ -169,6 +172,8 @@ class ProductRepository {
         'unit': unit,
         'description': description?.trim(),
         'branch_id': targetBranch,
+        'tax_exempt': taxExempt ? 1 : 0,
+        'shelf_code': cleanShelf,
         'created_at': now,
         'updated_at': now,
       });
@@ -207,6 +212,8 @@ class ProductRepository {
         unit: unit,
         description: description?.trim(),
         branchId: targetBranch,
+        taxExempt: taxExempt,
+        shelfCode: cleanShelf,
         createdAt: nowDate,
         updatedAt: nowDate,
       );
@@ -279,6 +286,92 @@ class ProductRepository {
         'branch_id': targetBranch,
         'created_at': now,
       });
+      return product.copyWith(stock: totalStock, updatedAt: nowDate);
+    });
+  }
+
+  /// تعديل مخزون بنمط جاهز من شاشة المخزون:
+  /// - receive: استلام كمية جديدة (حركة purchase).
+  /// - remove: صرف/إخراج كمية من المخزون، ويُرفض لو أكبر من المتاح (حركة adjustment).
+  /// - recount: جرد — يُسجَّل المخزون الفعلي المعدود [quantity] ويُحسب الفرق تلقائياً
+  ///   (حركة adjustment بملاحظة فيها الكمية القديمة والجديدة).
+  Future<Product> adjustStockByMode({
+    required int productId,
+    required String mode,
+    required double quantity,
+    String? notes,
+    int? branchId,
+  }) async {
+    final normalized = mode.trim().toLowerCase();
+    if (normalized != 'receive' && normalized != 'remove' && normalized != 'recount') {
+      throw const DataException('نوع تعديل المخزون غير معروف');
+    }
+    if (!quantity.isFinite) throw const DataException('الكمية غير صحيحة');
+    if (normalized != 'recount' && quantity <= 0) {
+      throw const DataException('الكمية يجب أن تكون أكبر من صفر');
+    }
+    if (normalized == 'recount' && quantity < 0) {
+      throw const DataException('الكمية المعدودة لا يمكن أن تكون سالبة');
+    }
+    final scopedBranchId = BranchScope.resolveWritableBranch(branchId);
+    final cleanNote = (notes == null || notes.trim().isEmpty) ? null : notes.trim();
+    return _db.transaction<Product>((txn) async {
+      final rows = await txn.query(
+        'products',
+        where: 'id = ? AND deleted_at IS NULL',
+        whereArgs: <Object?>[productId],
+        limit: 1,
+      );
+      if (rows.isEmpty) throw const DataException('المنتج غير موجود');
+      final product = Product.fromMap(rows.first);
+      final targetBranch = scopedBranchId ?? product.branchId ?? await defaultBranchId(txn);
+      final oldStock = await _stockInTxn(txn, productId, targetBranch, fallback: product.stock);
+      double delta;
+      String movementType;
+      String? savedNote;
+      if (normalized == 'receive') {
+        delta = quantity;
+        movementType = 'purchase';
+        savedNote = cleanNote ?? 'استلام مخزون';
+      } else if (normalized == 'remove') {
+        if (quantity > oldStock + 0.000001) {
+          throw DataException(
+            'الكمية المطلوب صرفها أكبر من المتاح (${oldStock.toStringAsFixed(0)})',
+          );
+        }
+        delta = -quantity;
+        movementType = 'adjustment';
+        savedNote = cleanNote ?? 'صرف من المخزون';
+      } else {
+        delta = quantity - oldStock;
+        movementType = 'adjustment';
+        final recountNote =
+            'جرد: ${oldStock.toStringAsFixed(0)} → ${quantity.toStringAsFixed(0)}';
+        savedNote = cleanNote == null ? recountNote : '$cleanNote - $recountNote';
+      }
+      final nowDate = DateTime.now();
+      final now = nowDate.toIso8601String();
+      final newStock = math.max(0.0, oldStock + delta);
+      if (delta.abs() > 0.000001) {
+        await txn.update(
+          'product_stock',
+          <String, Object?>{'quantity': newStock, 'updated_at': now},
+          where: 'product_id = ? AND branch_id = ?',
+          whereArgs: <Object?>[productId, targetBranch],
+        );
+        await txn.insert('inventory_movements', <String, Object?>{
+          'product_id': productId,
+          'type': movementType,
+          'quantity': delta,
+          'old_stock': oldStock,
+          'new_stock': newStock,
+          'cost': 0,
+          'notes': savedNote,
+          'branch_id': targetBranch,
+          'created_at': now,
+        });
+      }
+      final totalStock = await _recomputeTotalStock(txn, productId, now);
       return product.copyWith(stock: totalStock, updatedAt: nowDate);
     });
   }
@@ -365,8 +458,8 @@ class ProductRepository {
         .toList();
   }
 
-  Future<Map<String, dynamic>> inventoryStats() async {
-    final products = await list();
+  Future<Map<String, dynamic>> inventoryStats({int? branchId}) async {
+    final products = await list(branchId: branchId);
     double totalValue = 0;
     int lowStockCount = 0;
     int outOfStockCount = 0;

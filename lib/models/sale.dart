@@ -1,3 +1,5 @@
+import '../services/analytics/cart_pricing.dart';
+import '../services/analytics/money_math.dart';
 import '../utils/type_parsers.dart';
 
 class Sale {
@@ -12,6 +14,9 @@ class Sale {
     this.totalAmount = 0,
     this.paidAmount = 0,
     this.remainingAmount = 0,
+    this.tenderedAmount = 0,
+    this.changeAmount = 0,
+    this.idempotencyKey,
     this.paymentMethod = 'cash',
     this.status = 'completed',
     this.tableId,
@@ -35,6 +40,15 @@ class Sale {
   final double totalAmount;
   final double paidAmount;
   final double remainingAmount;
+
+  /// المبلغ النقدي/المدفوع المستلم من العميل قبل خصم الفكة (للنقد: ما دفعه فعلاً).
+  final double tenderedAmount;
+
+  /// الفكة المستحقة للعميل (المستلم − الإجمالي، لا تقل عن صفر).
+  final double changeAmount;
+
+  /// مفتاح منع تكرار البيع لنفس المسودة (لا يُسجَّل البيع مرتين عند إعادة الإرسال).
+  final String? idempotencyKey;
   final String paymentMethod;
   final String status;
 
@@ -79,6 +93,9 @@ class Sale {
       totalAmount: parseDouble(map['total_amount']),
       paidAmount: parseDouble(map['paid_amount']),
       remainingAmount: parseDouble(map['remaining_amount']),
+      tenderedAmount: parseDouble(map['tendered_amount']),
+      changeAmount: parseDouble(map['change_amount']),
+      idempotencyKey: map['idempotency_key'] as String?,
       paymentMethod: (map['payment_method'] as String?) ?? 'cash',
       status: (map['status'] as String?) ?? 'completed',
       tableId: parseIntOrNull(map['table_id']),
@@ -104,6 +121,9 @@ class Sale {
         'total_amount': totalAmount,
         'paid_amount': paidAmount,
         'remaining_amount': remainingAmount,
+        'tendered_amount': tenderedAmount,
+        'change_amount': changeAmount,
+        'idempotency_key': idempotencyKey,
         'payment_method': paymentMethod,
         'status': status,
         'table_id': tableId,
@@ -129,6 +149,9 @@ class Sale {
       totalAmount: totalAmount,
       paidAmount: paidAmount,
       remainingAmount: remainingAmount,
+      tenderedAmount: tenderedAmount,
+      changeAmount: changeAmount,
+      idempotencyKey: idempotencyKey,
       paymentMethod: paymentMethod,
       status: status,
       tableId: tableId,
@@ -153,6 +176,8 @@ class SaleItem {
     required this.quantity,
     required this.unitPrice,
     required this.total,
+    this.discount = 0,
+    this.discountPercent = 0,
     required this.createdAt,
   });
 
@@ -162,8 +187,19 @@ class SaleItem {
   final String productName;
   final double quantity;
   final double unitPrice;
+
+  /// صافي البند بعد خصم البند.
   final double total;
+
+  /// قيمة خصم البند (مبلغ).
+  final double discount;
+
+  /// نسبة خصم البند (0..100) كما أُدخلت في نقطة البيع.
+  final double discountPercent;
   final DateTime createdAt;
+
+  /// إجمالي البند قبل خصمه.
+  double get grossTotal => unitPrice * quantity;
 
   factory SaleItem.fromMap(Map<String, dynamic> map) {
     return SaleItem(
@@ -174,6 +210,8 @@ class SaleItem {
       quantity: parseDouble(map['quantity']),
       unitPrice: parseDouble(map['unit_price']),
       total: parseDouble(map['total']),
+      discount: parseDouble(map['discount']),
+      discountPercent: parseDouble(map['discount_percent']),
       createdAt: parseDate(map['created_at']) ?? DateTime.now(),
     );
   }
@@ -186,6 +224,9 @@ class SaleItemDraft {
     required this.productName,
     required this.quantity,
     required this.unitPrice,
+    this.percentDiscount = 0,
+    this.amountDiscount = 0,
+    this.taxExempt = false,
   });
 
   final int productId;
@@ -193,5 +234,26 @@ class SaleItemDraft {
   final double quantity;
   final double unitPrice;
 
-  double get total => quantity * unitPrice;
+  /// نسبة خصم البند (0..100).
+  final double percentDiscount;
+
+  /// مبلغ خصم البند الثابت.
+  final double amountDiscount;
+
+  /// هل البند معفى من الضريبة؟
+  final bool taxExempt;
+
+  /// إجمالي البند قبل خصمه.
+  double get gross => quantity * unitPrice;
+
+  /// قيمة خصم البند.
+  double get discount => lineDiscountAmount(
+        quantity: quantity,
+        unitPrice: unitPrice,
+        percent: percentDiscount,
+        amount: amountDiscount,
+      );
+
+  /// صافي البند بعد خصمه (هو ما يدخل في إجماليات الفاتورة).
+  double get total => round2(gross - discount);
 }
