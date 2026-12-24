@@ -42,9 +42,11 @@ import 'state/financial_state_manager.dart';
 import 'state/lan_server_state.dart';
 import 'state/lan_sync_state.dart';
 import 'state/license_controller.dart';
+import 'widgets/app_error_fallback.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  installFriendlyErrorWidget();
   try {
     await LocalNotificationService.instance.init();
     LocalNotificationService.instance.onNotificationTap = (payload) {
