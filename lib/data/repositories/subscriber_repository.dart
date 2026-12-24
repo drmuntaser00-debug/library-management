@@ -480,6 +480,32 @@ class SubscriberRepository {
     return rows.map(Payment.fromMap).toList();
   }
 
+  /// مدفوعات سداد الديون (debt_payment) في فترة زمنية — تُستخدم في ملخص اليوم
+  /// لحساب النقدية الداخلة للدرج من تحصيل الديون.
+  Future<List<Payment>> debtPaymentsInRange({
+    required DateTime from,
+    required DateTime to,
+    int? branchId,
+  }) async {
+    final effectiveBranch = BranchScope.effectiveBranchId(branchId);
+    final where = <String>[
+      "p.type = 'debt_payment'",
+      'p.paid_at >= ?',
+      'p.paid_at < ?',
+    ];
+    final args = <Object?>[from.toIso8601String(), to.toIso8601String()];
+    if (effectiveBranch != null) {
+      where.add('(s.branch_id = ? OR s.branch_id IS NULL)');
+      args.add(effectiveBranch);
+    }
+    final rows = await _db.rawQuery(
+      'SELECT p.* FROM payments p LEFT JOIN subscribers s ON s.id = p.subscriber_id '
+      'WHERE ${where.join(' AND ')} ORDER BY p.paid_at DESC',
+      args,
+    );
+    return rows.map(Payment.fromMap).toList();
+  }
+
   Future<Map<String, dynamic>> debtStats() async {
     final rows = await _db.query(
       'subscribers',

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:sqflite/sqflite.dart';
 
 import '../../models/models.dart';
+import '../../services/analytics/money_math.dart';
 import '../../services/analytics/sale_math.dart';
 import '../../services/security/branch_scope.dart';
 import '../../state/app_events.dart';
@@ -33,6 +34,7 @@ class SalesRepository {
     int? branchId,
     int? tableId,
     String orderType = 'dine_in',
+    String? idempotencyKey,
   }) async {
     if (items.isEmpty) throw const DataException('السلة فارغة');
     for (final item in items) {
@@ -47,8 +49,24 @@ class SalesRepository {
 
     final nowDate = saleDate ?? DateTime.now();
     final now = nowDate.toIso8601String();
+    final cleanKey = (idempotencyKey == null || idempotencyKey.trim().isEmpty)
+        ? null
+        : idempotencyKey.trim();
 
     final sale = await _db.transaction<Sale>((txn) async {
+      // منع تكرار البيع: لو نفس المسودة أُرسلت تاني بنفس المفتاح نرجّع الفاتورة
+      // المحفوظة كما هي بدون خصم مخزون أو تسجيل دفعة جديدة.
+      if (cleanKey != null) {
+        final existing = await txn.query(
+          'sales',
+          where: 'idempotency_key = ? AND deleted_at IS NULL',
+          whereArgs: <Object?>[cleanKey],
+          limit: 1,
+        );
+        if (existing.isNotEmpty) {
+          return Sale.fromMap(existing.first);
+        }
+      }
       Subscriber? subscriber;
       if (subscriberId != null) {
         final rows = await txn.query(
@@ -92,12 +110,17 @@ class SalesRepository {
         availableByProduct[productId] = available;
       }
 
+      // البنود المعفاة من الضريبة لا تُحسب عليها ضريبة (حسب علم المنتج في قاعدة البيانات).
+      final exemptLineTotals = items
+          .where((item) => productsById[item.productId]?.taxExempt ?? false)
+          .map((item) => item.total);
       final totals = computeSaleTotals(
         lineTotals: items.map((e) => e.total),
         discount: discount,
         taxRate: taxRate,
         includeTax: includeTax,
         paidAmount: paidAmount,
+        exemptLineTotals: exemptLineTotals,
       );
       final subtotal = totals.subtotal;
       final safeDiscount = totals.discount;
@@ -105,6 +128,8 @@ class SalesRepository {
       final total = totals.total;
       final safePaid = totals.paidAmount;
       final remaining = totals.remainingAmount;
+      final tendered = (paidAmount.isFinite && paidAmount > 0) ? round2(paidAmount) : 0.0;
+      final changeAmount = totals.change;
 
       final countRows = await txn.rawQuery('SELECT COALESCE(MAX(id), 0) AS c FROM sales');
       final nextNumber = ((countRows.first['c'] as int?) ?? 0) + 1;
@@ -128,6 +153,9 @@ class SalesRepository {
         'total_amount': total,
         'paid_amount': safePaid,
         'remaining_amount': remaining,
+        'tendered_amount': tendered,
+        'change_amount': changeAmount,
+        'idempotency_key': cleanKey,
         'payment_method': paymentMethod,
         'status': 'completed',
         'table_id': tableId,
@@ -152,6 +180,8 @@ class SalesRepository {
           'quantity': item.quantity,
           'unit_price': item.unitPrice,
           'total': item.total,
+          'discount': item.discount,
+          'discount_percent': item.percentDiscount,
           'created_at': now,
         });
         await txn.update(
@@ -246,6 +276,9 @@ class SalesRepository {
         totalAmount: total,
         paidAmount: safePaid,
         remainingAmount: remaining,
+        tenderedAmount: tendered,
+        changeAmount: changeAmount,
+        idempotencyKey: cleanKey,
         paymentMethod: paymentMethod,
         status: 'completed',
         tableId: tableId,
