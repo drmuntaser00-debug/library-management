@@ -17,22 +17,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Sync authoritative sources from GitLab
+      - name: Verify source tree is the real one
         run: |
-          set -o pipefail
-          if git clone --depth 1 --branch feat/offline-sqlite https://gitlab.com/el-ehsan-group/library_management.git /tmp/lm; then
-            rsync -a --delete /tmp/lm/lib/ lib/
-            for d in test ios docs tool assets; do
-              if [ -d "/tmp/lm/$d" ]; then
-                mkdir -p "$d"
-                rsync -a /tmp/lm/$d/ "$d/" || true
-              fi
-            done
-            cp /tmp/lm/pubspec.yaml pubspec.yaml
-            echo "synced from GitLab feat/offline-sqlite"
-          else
-            echo "::warning::GitLab clone failed; building the committed GitHub snapshot instead"
-          fi
+          git log -1 --format='building commit %H - %s'
+          for f in lib/screens/accounting/accounting_screen.dart lib/data/repositories/accounting_repository.dart lib/services/accounting/ledger.dart pubspec.yaml; do
+            if [ ! -f "$f" ]; then
+              echo "::error::missing $f - refusing to build a stale snapshot"
+              exit 1
+            fi
+          done
+          echo "dart files under lib/: $(find lib -name '*.dart' | wc -l)"
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -83,22 +77,6 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-
-      - name: Sync authoritative sources from GitLab
-        run: |
-          if git clone --depth 1 --branch feat/offline-sqlite https://gitlab.com/el-ehsan-group/library_management.git /tmp/lm; then
-            rsync -a --delete /tmp/lm/lib/ lib/
-            for d in test ios docs tool assets; do
-              if [ -d "/tmp/lm/$d" ]; then
-                mkdir -p "$d"
-                rsync -a /tmp/lm/$d/ "$d/" || true
-              fi
-            done
-            cp /tmp/lm/pubspec.yaml pubspec.yaml
-            echo "synced from GitLab feat/offline-sqlite"
-          else
-            echo "::warning::GitLab clone failed; building the committed GitHub snapshot instead"
-          fi
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
