@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/repositories/branch_repository.dart';
 import '../data/repositories/employee_repository.dart';
 import '../domain/verticals/job_titles.dart';
 import '../state/app_settings_state.dart';
+import '../state/branch_state.dart';
 import '../l10n/app_strings.dart';
 import '../models/models.dart';
 import '../theme/app_colors.dart';
@@ -61,6 +63,13 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
     final usernameController = TextEditingController();
     final passwordController = TextEditingController();
     bool createLogin = false;
+    final branches = await context.read<BranchRepository>().list();
+    int? branchId = employee?.branchId ??
+        context.read<BranchState>().currentBranchId ??
+        (branches.isNotEmpty ? branches.first.id : null);
+    if (branchId != null && !branches.any((b) => b.id == branchId)) {
+      branchId = branches.isNotEmpty ? branches.first.id : null;
+    }
     final businessId = context.read<AppSettingsState>().business.id;
     final languageCode = context.read<AppSettingsState>().languageCode;
     final presets = jobTitlePresetsFor(businessId);
@@ -124,6 +133,24 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                         ),
                       ],
                     ],
+                    if (branches.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: AppSpacing.md),
+                      DropdownButtonFormField<int?>(
+                        value: branchId,
+                        decoration: InputDecoration(
+                          labelText: strings.t('branch'),
+                          prefixIcon: const Icon(Icons.store_mall_directory_outlined),
+                        ),
+                        items: <DropdownMenuItem<int?>>[
+                          for (final branch in branches)
+                            DropdownMenuItem<int?>(
+                              value: branch.id,
+                              child: Text(branch.name),
+                            ),
+                        ],
+                        onChanged: (value) => setDialogState(() => branchId = value),
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.md),
                     AppTextField(controller: phoneController, label: strings.t('phone'), icon: Icons.phone_outlined, keyboardType: TextInputType.phone),
                     const SizedBox(height: AppSpacing.md),
@@ -176,6 +203,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
           notes: notesController.text.trim().isEmpty ? null : notesController.text.trim(),
           username: createLogin ? usernameController.text.trim() : null,
           password: createLogin ? passwordController.text : null,
+          branchId: branchId,
         );
       } else {
         await repo.updateEmployee(
@@ -186,6 +214,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
             position: positionController.text.trim(),
             salary: double.tryParse(salaryController.text.trim()) ?? employee.salary,
             notes: notesController.text.trim(),
+            branchId: branchId,
           ),
         );
       }

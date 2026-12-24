@@ -105,6 +105,16 @@ Future<void> main() async {
   final licenseController = LicenseController(settingsRepository);
   await licenseController.load();
 
+  // نطاق الفروع: BranchState يتابع المستخدم الحالي من AuthState.
+  final authState = AuthState(authRepository);
+  final branchState = BranchState(
+    branchRepository,
+    settingsRepository,
+    userProvider: () => authState.currentUser,
+  );
+  authState.onUserChanged = branchState.applyUserScope;
+  await branchState.load();
+
   runApp(
     MultiProvider(
       providers: [
@@ -140,10 +150,8 @@ Future<void> main() async {
         ChangeNotifierProvider<LanServerState>.value(value: lanState),
         ChangeNotifierProvider<LanSyncState>.value(value: lanSyncState),
         ChangeNotifierProvider<AppSettingsState>.value(value: appSettings),
-        ChangeNotifierProvider<AuthState>(create: (_) => AuthState(authRepository)),
-        ChangeNotifierProvider<BranchState>(
-          create: (_) => BranchState(branchRepository, settingsRepository)..load(),
-        ),
+        ChangeNotifierProvider<AuthState>.value(value: authState),
+        ChangeNotifierProvider<BranchState>.value(value: branchState),
         ChangeNotifierProvider<FinancialStateManager>(
           create: (_) => FinancialStateManager(
             salesRepository: salesRepository,
