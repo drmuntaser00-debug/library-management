@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../domain/verticals/business_template.dart';
+import '../domain/verticals/job_titles.dart';
 import '../domain/verticals/role_templates.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/feature_strings.dart';
@@ -17,9 +18,12 @@ import '../state/branch_state.dart';
 import '../state/license_controller.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import '../widgets/app_snackbar.dart';
 import '../widgets/backup_reminder_banner.dart';
 import '../widgets/confirm_dialog.dart';
+import '../widgets/no_access_view.dart';
 import '../widgets/notifications_button.dart';
+import '../widgets/staff_identity_header.dart';
 import 'admin_dashboard.dart';
 import 'audit_log_screen.dart';
 import 'backup_center_screen.dart';
@@ -100,6 +104,18 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Widget _buildSection(HomeSection section) {
+    final currentUser = context.watch<AuthState>().currentUser;
+    final currentSettings = context.watch<AppSettingsState>();
+    if (!canAccessSection(currentUser, section, currentSettings.business)) {
+      return NoAccessView(
+        onAction: () {
+          final allowed = visibleSectionsFor(currentUser, currentSettings.business);
+          final landing =
+              landingSectionFor(currentUser, allowed, businessId: currentSettings.business.id);
+          if (landing != null) _open(landing);
+        },
+      );
+    }
     final license = context.watch<LicenseController>();
     final gate = licenseFeatureForSection(section);
     if (gate != null && !license.state.hasFeature(gate)) {
@@ -173,6 +189,16 @@ class _HomeShellState extends State<HomeShell> {
 
   void _open(HomeSection section) {
     if (!mounted) return;
+    final user = context.read<AuthState>().currentUser;
+    final settings = context.read<AppSettingsState>();
+    if (!canAccessSection(user, section, settings.business)) {
+      showAppSnackBar(
+        context,
+        context.s.t('no_access_message'),
+        type: AppSnackType.error,
+      );
+      return;
+    }
     setState(() => _current = section);
   }
 
@@ -298,7 +324,7 @@ class _HomeShellState extends State<HomeShell> {
             IconButton(tooltip: strings.t('logout'), icon: const Icon(Icons.logout), onPressed: _logout),
           ],
         ),
-        body: Center(child: Text(saasText(strings, 'forbidden'))),
+        body: const NoAccessView(),
       );
     }
     final landing = landingSectionFor(user, sections, businessId: settings.business.id);
@@ -308,7 +334,15 @@ class _HomeShellState extends State<HomeShell> {
     final title = _sectionLabel(settings, strings, active);
     final wide = MediaQuery.of(context).size.width >= AppSpacing.wideBreakpoint;
     final body = _buildSection(active);
-    final roleText = roleLabel(user.role, settings.languageCode);
+    final jobTitle = (user.jobTitle ?? '').trim();
+    final preset = jobTitle.isEmpty
+        ? null
+        : findJobTitlePreset(settings.business.id, jobTitle);
+    final roleText = preset?.title(settings.languageCode) ??
+        (jobTitle.isNotEmpty ? jobTitle : roleLabel(user.role, settings.languageCode));
+    final serverAccount = isServerAccount(user);
+    final branchName = branchState.currentBranch?.name ??
+        (branchState.currentBranchId == null ? strings.t('all_branches') : '');
     final groups = visibleAppNavGroups(user, sections, settings.business);
 
     if (wide) {
@@ -324,6 +358,12 @@ class _HomeShellState extends State<HomeShell> {
         body: Column(
           children: <Widget>[
             const BackupReminderBanner(),
+            if (!serverAccount)
+              StaffIdentityHeader(
+                name: user.displayName,
+                role: roleText,
+                branch: branchName,
+              ),
             Expanded(
               child: Row(
                 children: <Widget>[
@@ -443,6 +483,12 @@ class _HomeShellState extends State<HomeShell> {
       body: Column(
         children: <Widget>[
           const BackupReminderBanner(),
+          if (!serverAccount)
+            StaffIdentityHeader(
+              name: user.displayName,
+              role: roleText,
+              branch: branchName,
+            ),
           Expanded(
             child: KeyedSubtree(
               key: ValueKey<int?>(branchState.currentBranchId),
