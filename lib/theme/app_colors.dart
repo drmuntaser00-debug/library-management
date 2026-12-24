@@ -16,6 +16,9 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.warningSurface,
     required this.dangerSurface,
     required this.infoSurface,
+    required this.surface,
+    required this.accent,
+    required this.accentSurface,
   });
 
   final Color success;
@@ -30,6 +33,15 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color dangerSurface;
   final Color infoSurface;
 
+  /// خلفية الصفحة (سطح رمادي فاتح #F4F4F5 في الوضع الفاتح).
+  final Color surface;
+
+  /// اللون المميز لواجهات نقطة البيع/المخزون (برتقالي #FF6347 في الوضع الفاتح).
+  final Color accent;
+
+  /// خلفية خفيفة جداً بلون [accent] للشارات والبطاقات المميزة.
+  final Color accentSurface;
+
   factory AppColors.light() => const AppColors(
         success: Color(0xFF15803D),
         warning: Color(0xFFB45309),
@@ -42,6 +54,9 @@ class AppColors extends ThemeExtension<AppColors> {
         warningSurface: Color(0xFFFEF3C7),
         dangerSurface: Color(0xFFFEE2E2),
         infoSurface: Color(0xFFDBEAFE),
+        surface: Color(0xFFF4F4F5),
+        accent: Color(0xFFFF6347),
+        accentSurface: Color(0xFFFFE9E5),
       );
 
   factory AppColors.dark() => const AppColors(
@@ -56,6 +71,9 @@ class AppColors extends ThemeExtension<AppColors> {
         warningSurface: Color(0xFF3A2A0A),
         dangerSurface: Color(0xFF3B1515),
         infoSurface: Color(0xFF12233F),
+        surface: Color(0xFF0E131A),
+        accent: Color(0xFFFF7A61),
+        accentSurface: Color(0xFF3A1A14),
       );
 
   static AppColors of(BuildContext context) =>
@@ -74,6 +92,9 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? warningSurface,
     Color? dangerSurface,
     Color? infoSurface,
+    Color? surface,
+    Color? accent,
+    Color? accentSurface,
   }) {
     return AppColors(
       success: success ?? this.success,
@@ -87,6 +108,9 @@ class AppColors extends ThemeExtension<AppColors> {
       warningSurface: warningSurface ?? this.warningSurface,
       dangerSurface: dangerSurface ?? this.dangerSurface,
       infoSurface: infoSurface ?? this.infoSurface,
+      surface: surface ?? this.surface,
+      accent: accent ?? this.accent,
+      accentSurface: accentSurface ?? this.accentSurface,
     );
   }
 
@@ -105,6 +129,9 @@ class AppColors extends ThemeExtension<AppColors> {
       warningSurface: Color.lerp(warningSurface, other.warningSurface, t)!,
       dangerSurface: Color.lerp(dangerSurface, other.dangerSurface, t)!,
       infoSurface: Color.lerp(infoSurface, other.infoSurface, t)!,
+      surface: Color.lerp(surface, other.surface, t)!,
+      accent: Color.lerp(accent, other.accent, t)!,
+      accentSurface: Color.lerp(accentSurface, other.accentSurface, t)!,
     );
   }
 }

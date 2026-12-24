@@ -15,6 +15,8 @@ class AppSpacing {
   static const double radiusMd = 12;
   static const double radiusLg = 16;
   static const double radiusXl = 24;
+  static const double radiusCard = 16;
+  static const double radiusPill = 999;
 
   static const double maxContentWidth = 1280;
   static const double wideBreakpoint = 900;

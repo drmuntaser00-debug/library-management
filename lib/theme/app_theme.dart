@@ -26,9 +26,7 @@ class AppTheme {
     );
     final AppColors colors =
         brightness == Brightness.dark ? AppColors.dark() : AppColors.light();
-    final Color scaffold = brightness == Brightness.dark
-        ? const Color(0xFF0E131A)
-        : const Color(0xFFF4F6FB);
+    final Color scaffold = colors.surface;
 
     final ThemeData base = ThemeData(
       useMaterial3: true,
@@ -36,6 +34,7 @@ class AppTheme {
       colorScheme: scheme,
       fontFamily: fontFamily,
       scaffoldBackgroundColor: scaffold,
+      cardColor: colors.card,
     );
 
     return base.copyWith(
