@@ -58,6 +58,7 @@ jobs:
 
       - name: flutter test (non-blocking)
         continue-on-error: true
+        timeout-minutes: 8
         run: flutter test
 
       - name: Build release APK
