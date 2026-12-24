@@ -6,18 +6,19 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
 import android.content.pm.PackageManager
 import android.os.Build
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.IOException
 import java.util.UUID
 
 /**
- * قناة الطباعة عبر البلوتوث الكلاسيكي (SPP) لطابعات ESC/POS الحرارية.
- * تعمل على أندرويد فقط بدون إضافات خارجية، وأي استدعاء على منصة أخرى
- * يرجع MissingPluginException ويتم التعامل معه في Dart كـ BLUETOOTH_UNSUPPORTED.
+ * FlutterFragmentActivity حتى يعمل local_auth (بصمة/وجه) على أندرويد،
+ * مع قناة الطباعة عبر البلوتوث الكلاسيكي (SPP) لطابعات ESC/POS الحرارية.
+ * أي استدعاء على منصة أخرى يرجع MissingPluginException ويتم التعامل معه
+ * في Dart كـ BLUETOOTH_UNSUPPORTED.
  */
-class MainActivity : FlutterActivity() {
+class MainActivity : FlutterFragmentActivity() {
     private val channelName = "pally/library_management/bluetooth_printer"
     private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     private var socket: BluetoothSocket? = null

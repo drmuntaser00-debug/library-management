@@ -2,12 +2,15 @@ format_version: '13'
 default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
 project_type: flutter
 
+# Stack and machine are declared once at the top level so the hosted
+# Workflow Editor can validate every workflow without a per-workflow stack.
+meta:
+  bitrise.io:
+    stack: osx-xcode-27.3.x
+    machine_type_id: g2.mac.large
+
 workflows:
   run_tests:
-    meta:
-      bitrise.io:
-        stack: osx-xcode-27.3.x
-        machine_type_id: g2.mac.large
     steps:
     - git-clone@8: {}
     - script:
@@ -45,10 +48,6 @@ workflows:
           flutter test || true
 
   unsigned_ipa:
-    meta:
-      bitrise.io:
-        stack: osx-xcode-27.3.x
-        machine_type_id: g2.mac.large
     steps:
     - git-clone@8: {}
     - script:
@@ -99,10 +98,6 @@ workflows:
     - deploy-to-bitrise-io@2: {}
 
   android_apk:
-    meta:
-      bitrise.io:
-        stack: osx-xcode-27.3.x
-        machine_type_id: g2.mac.large
     steps:
     - git-clone@8: {}
     - script:
