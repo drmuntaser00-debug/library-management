@@ -18,6 +18,7 @@ import '../widgets/confirm_dialog.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/loading_state.dart';
 import '../widgets/primary_button.dart';
+import '../widgets/stat_card.dart';
 import '../widgets/status_badge.dart';
 
 class EmployeesScreen extends StatefulWidget {
@@ -246,6 +247,8 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
   Widget build(BuildContext context) {
     final strings = context.s;
     final colors = AppColors.of(context);
+    final totalEmployees = _employees.length;
+    final activeEmployees = _employees.where((e) => e.isActive).length;
     return Column(
       children: <Widget>[
         Padding(
@@ -264,6 +267,20 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
             ],
           ),
         ),
+        if (!_loading && _employees.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: SizedBox(
+              height: 112,
+              child: StatCard(
+                title: strings.t('kpi_employees'),
+                value: '$totalEmployees',
+                icon: Icons.groups_outlined,
+                color: colors.info,
+                subtitle: strings.f('kpi_employees_active', <String, Object>{'count': activeEmployees}),
+              ),
+            ),
+          ),
         Expanded(
           child: _loading
               ? LoadingState(message: strings.t('loading'))

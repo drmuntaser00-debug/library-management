@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../screens/backup_center_screen.dart';
 import '../../screens/clients_screen.dart';
@@ -10,10 +11,22 @@ import '../../screens/inventory_screen.dart';
 import '../../screens/kitchen_display_screen.dart';
 import '../../screens/notifications_screen.dart';
 import '../../screens/tenant_subscription_screen.dart';
+import '../../l10n/app_strings.dart';
+import '../../services/security/permissions.dart';
+import '../../state/auth_state.dart';
+import '../../widgets/app_page.dart';
+import '../../widgets/no_access_view.dart';
 import '../../widgets/section_host.dart';
 
 /// مفتاح الملاح الرئيسي: يستخدمه الضغط على إشعار النظام لفتح الشاشة المناسبة.
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
+
+/// أهداف الإشعارات التي تفتح إعدادات النظام: لحساب السيرفر فقط.
+const Set<String> _serverOnlyNotificationTargets = <String>{
+  'backup',
+  'subscription',
+  'licenses',
+};
 
 /// الشاشة المرتبطة بحمولة الإشعار (اسم [ReminderTarget]).
 Widget screenForNotificationPayload(String? payload) {
@@ -41,19 +54,37 @@ Widget screenForNotificationPayload(String? payload) {
   }
 }
 
+/// حماية شاشات إعدادات النظام: تفتح فقط في حساب السيرفر.
+bool _isBlockedTarget(BuildContext context, String? payload) {
+  if (payload == null || !_serverOnlyNotificationTargets.contains(payload)) return false;
+  return !isServerAccount(context.read<AuthState>().currentUser);
+}
+
+Widget _blockedScreen(BuildContext context) => AppPage(
+      title: context.s.t('app_name'),
+      body: const NoAccessView(),
+    );
+
 /// يفتح الشاشة المرتبطة بحمولة الإشعار إن كان الملاح جاهزاً.
 bool handleNotificationPayload(String payload) {
   final navigator = appNavigatorKey.currentState;
   if (navigator == null) return false;
+  final context = navigator.context;
+  final blocked = _isBlockedTarget(context, payload);
   navigator.push(
-    MaterialPageRoute<void>(builder: (_) => screenForNotificationPayload(payload)),
+    MaterialPageRoute<void>(
+      builder: (_) => blocked ? _blockedScreen(context) : screenForNotificationPayload(payload),
+    ),
   );
   return true;
 }
 
 /// يفتح وجهة تذكير داخل الشاشة الحالية (للقائمة الداخلية).
 Future<void> openReminderTarget(BuildContext context, String? target) async {
+  final blocked = _isBlockedTarget(context, target);
   await Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(builder: (_) => screenForNotificationPayload(target)),
+    MaterialPageRoute<void>(
+      builder: (_) => blocked ? _blockedScreen(context) : screenForNotificationPayload(target),
+    ),
   );
 }

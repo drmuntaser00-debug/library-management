@@ -11,16 +11,20 @@ import '../../l10n/saas_strings.dart';
 import '../../navigation/home_section.dart';
 import '../../services/backup/backup_service.dart';
 import '../../services/notifications/notification_center.dart';
+import '../../services/security/permissions.dart';
 import '../../services/notifications/notification_loader.dart';
 import '../../services/notifications/notification_read_store.dart';
 import '../../state/app_settings_state.dart';
+import '../../state/auth_state.dart';
 import '../../state/branch_state.dart';
 import '../../state/live_refresh.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/app_page.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/loading_state.dart';
+import '../../widgets/no_access_view.dart';
 import '../backup_center_screen.dart';
 import '../clients_screen.dart';
 import '../inventory_screen.dart';
@@ -149,7 +153,14 @@ class _AlertsTabState extends State<AlertsTab> with LiveRefresh<AlertsTab> {
         target = null;
     }
     if (target == null) return;
-    await Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => target!));
+    final section = item.section;
+    final user = context.read<AuthState>().currentUser;
+    final business = context.read<AppSettingsState>().business;
+    final blocked = section == null || !canAccessSection(user, section, business);
+    final Widget screen = blocked
+        ? AppPage(title: context.s.t('app_name'), body: const NoAccessView())
+        : target!;
+    await Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => screen));
     if (mounted) _load();
   }
 
