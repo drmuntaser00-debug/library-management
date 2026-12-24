@@ -107,8 +107,7 @@ Future<void> main() async {
   final licenseController = LicenseController(settingsRepository);
   await licenseController.load();
 
-  // نطاق الفروع: BranchState يتابع المستخدم الحالي من AuthState.
-  final authState = AuthState(authRepository);
+  final authState = AuthState(authRepository, hubClientService: hubClientService);
   final branchState = BranchState(
     branchRepository,
     settingsRepository,
@@ -166,16 +165,30 @@ Future<void> main() async {
     ),
   );
 
-  // الفحص الدوري للتذكيرات (عند الفتح، عند العودة، عند تغير البيانات، وكل 6 ساعات).
   ReminderCoordinator(database).start();
 
-  // مزامنة صامتة لو الجهاز في وضع الموظف (عميل مركز).
   hubClientService.loadConfig().then((config) {
-    if (config.isClient && config.isConfigured) {
-      hubClientService.syncNow(
-        deviceId: lanSyncState.deviceId,
-        deviceName: lanSyncState.deviceName,
-      );
-    }
+    if (!config.isClient || !config.isConfigured) return;
+    hubClientService
+        .syncNow(
+          deviceId: lanSyncState.deviceId,
+          deviceName: lanSyncState.deviceName,
+        )
+        .then((result) {
+          if (result.error == 'HUB_AUTH_REQUIRED' && authState.isHubSession) {
+            authState.logout();
+          }
+        })
+        .catchError((_) {});
+    hubClientService.startHeartbeat(
+      deviceId: lanSyncState.deviceId,
+      deviceName: lanSyncState.deviceName,
+      deviceModel: lanSyncState.deviceModel,
+      onError: (error) {
+        if (error == 'HUB_AUTH_REQUIRED' || error == 'HUB_DEVICE_MISMATCH') {
+          if (authState.isHubSession) authState.logout();
+        }
+      },
+    );
   }).catchError((_) {});
 }
