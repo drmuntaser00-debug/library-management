@@ -40,6 +40,7 @@ class _LanSettingsCardState extends State<LanSettingsCard> {
   final TextEditingController _wifiPasswordController = TextEditingController();
   bool _enabled = false;
   bool _requireToken = true;
+  bool _captivePortal = false;
   bool _busy = false;
   List<RestaurantTable> _tables = <RestaurantTable>[];
 
@@ -49,6 +50,7 @@ class _LanSettingsCardState extends State<LanSettingsCard> {
     final state = context.read<LanServerState>();
     _enabled = state.enabled;
     _requireToken = state.requireToken;
+    _captivePortal = state.captivePortal;
     _portController.text = '${state.port}';
     _wifiSsidController.text = state.wifiSsid;
     _wifiPasswordController.text = state.wifiPassword;
@@ -81,6 +83,7 @@ class _LanSettingsCardState extends State<LanSettingsCard> {
       requireToken: _requireToken,
       wifiSsid: _wifiSsidController.text,
       wifiPassword: _wifiPasswordController.text,
+      captivePortal: _captivePortal,
     );
     if (!mounted) return;
     setState(() => _busy = false);
@@ -178,6 +181,44 @@ class _LanSettingsCardState extends State<LanSettingsCard> {
     }
   }
 
+  void _showRouterGuide() {
+    final strings = context.s;
+    final steps = <String>[
+      lanText(strings, 'lan_router_guide_step1'),
+      lanText(strings, 'lan_router_guide_step2'),
+      lanText(strings, 'lan_router_guide_step3'),
+      lanText(strings, 'lan_router_guide_step4'),
+      lanText(strings, 'lan_router_guide_step5'),
+      lanText(strings, 'lan_router_guide_step6'),
+    ];
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(lanText(strings, 'lan_router_guide_title')),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              for (var i = 0; i < steps.length; i++) ...<Widget>[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text('${i + 1}. ${steps[i]}'),
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(strings.t('close')),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _openOrders() {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const OrdersScreen()));
   }
@@ -206,6 +247,16 @@ class _LanSettingsCardState extends State<LanSettingsCard> {
             value: _requireToken,
             onChanged: (value) => setState(() => _requireToken = value),
             title: Text(lanText(strings, 'lan_require_token')),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _captivePortal,
+            onChanged: (value) => setState(() => _captivePortal = value),
+            title: Text(lanText(strings, 'lan_captive_portal')),
+            subtitle: Text(
+              lanText(strings, 'lan_captive_portal_hint'),
+              style: TextStyle(color: colors.muted, fontSize: 12),
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           AppTextField(
@@ -242,6 +293,28 @@ class _LanSettingsCardState extends State<LanSettingsCard> {
                         tooltip: strings.t('copy'),
                         icon: const Icon(Icons.copy, size: 18),
                         onPressed: () => _copy(menuUrl),
+                      ),
+                    ],
+                  ),
+                ],
+                if (running && state.captivePortal && state.portalUrl() != null) ...<Widget>[
+                  const SizedBox(height: 6),
+                  Text(
+                    lanText(strings, 'lan_portal_url'),
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+                  ),
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: SelectableText(
+                          state.portalUrl()!,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: strings.t('copy'),
+                        icon: const Icon(Icons.copy, size: 18),
+                        onPressed: () => _copy(state.portalUrl()!),
                       ),
                     ],
                   ),
@@ -326,6 +399,11 @@ class _LanSettingsCardState extends State<LanSettingsCard> {
                 icon: Icons.save_outlined,
                 loading: _busy,
                 onPressed: state.busy ? null : _save,
+              ),
+              AppSecondaryButton(
+                label: lanText(strings, 'lan_router_guide'),
+                icon: Icons.router_outlined,
+                onPressed: _showRouterGuide,
               ),
               AppSecondaryButton(
                 label: lanText(strings, 'lan_print_tables_qr'),
