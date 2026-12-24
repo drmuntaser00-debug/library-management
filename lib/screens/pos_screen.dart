@@ -16,6 +16,7 @@ import '../services/loyalty/loyalty_rules.dart';
 import '../services/printing/printer_messages.dart';
 import '../services/printing/printer_service.dart';
 import '../services/printing/receipt_lines_builder.dart';
+import '../services/scale/weight_scale.dart';
 import '../state/app_settings_state.dart';
 import '../state/branch_state.dart';
 import '../state/financial_state_manager.dart';
@@ -26,6 +27,7 @@ import '../widgets/app_card.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/barcode_input_field.dart';
 import '../widgets/qr_view.dart';
+import '../widgets/weight_entry_dialog.dart';
 
 class _CartLine {
   _CartLine({required this.product, required this.quantity});
@@ -208,7 +210,7 @@ class _PosScreenState extends State<PosScreen> {
       return;
     }
     final local = _products.where((p) => p.id == product!.id).toList();
-    _addToCart(local.isNotEmpty ? local.first : product);
+    await _addToCart(local.isNotEmpty ? local.first : product);
   }
 
   Future<void> _selectSubscriber(int? id) async {
@@ -225,12 +227,26 @@ class _PosScreenState extends State<PosScreen> {
     } catch (_) {}
   }
 
-  void _addToCart(Product product) {
+  /// إضافة صنف للفاتورة: الأصناف الوزنية (كجم/لتر/متر) تطلب الوزن أولاً.
+  Future<void> _addToCart(Product product) async {
+    if (isWeightedUnit(product.unit)) {
+      final weight = await showDialog<double>(
+        context: context,
+        builder: (_) => WeightEntryDialog(product: product),
+      );
+      if (weight == null || weight <= 0 || !mounted) return;
+      _addQuantity(product, weight);
+      return;
+    }
+    _addQuantity(product, 1);
+  }
+
+  void _addQuantity(Product product, double quantity) {
     final strings = context.s;
     for (final line in _cart) {
       if (line.product.id == product.id) {
-        if (line.quantity < product.stock) {
-          setState(() => line.quantity += 1);
+        if (line.quantity + quantity <= product.stock) {
+          setState(() => line.quantity += quantity);
         } else {
           showAppSnackBar(context, strings.t('pos_insufficient_stock'), type: AppSnackType.warning);
         }
@@ -241,7 +257,11 @@ class _PosScreenState extends State<PosScreen> {
       showAppSnackBar(context, strings.t('pos_out_of_stock'), type: AppSnackType.warning);
       return;
     }
-    setState(() => _cart.add(_CartLine(product: product, quantity: 1)));
+    if (quantity > product.stock) {
+      showAppSnackBar(context, strings.t('pos_insufficient_stock'), type: AppSnackType.warning);
+      return;
+    }
+    setState(() => _cart.add(_CartLine(product: product, quantity: quantity)));
   }
 
   void _updateQuantity(int index, double quantity) {
@@ -255,6 +275,11 @@ class _PosScreenState extends State<PosScreen> {
       showAppSnackBar(context, strings.t('pos_insufficient_stock'), type: AppSnackType.warning);
     }
   }
+
+  String _qtyLabel(double quantity, String unit) =>
+      isWeightedUnit(unit) ? quantity.toStringAsFixed(3) : quantity.toStringAsFixed(0);
+
+  double _qtyStep(Product product) => isWeightedUnit(product.unit) ? 0.5 : 1;
 
   Future<void> _completeSale() async {
     final strings = context.s;
@@ -276,7 +301,7 @@ class _PosScreenState extends State<PosScreen> {
           ),
         )
         .toList();
-    final paid = double.tryParse(_paidController.text.trim()) ??
+    final paid = double.tryParse(_paidController.text.trim()) ||
         (_paymentMethod == 'credit' ? 0.0 : _grandTotal);
     final salesRepo = context.read<SalesRepository>();
     final loyaltyRepo = context.read<LoyaltyRepository>();
@@ -748,7 +773,7 @@ class _PosScreenState extends State<PosScreen> {
                         children: <Widget>[
                           Text(_cart[i].product.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                           Text(
-                            '${Formatters.money(_cart[i].product.sellPrice)} × ${_cart[i].quantity.toStringAsFixed(0)}',
+                            '${Formatters.money(_cart[i].product.sellPrice)} × ${_qtyLabel(_cart[i].quantity, _cart[i].product.unit)} ${_cart[i].product.unit}',
                             style: TextStyle(fontSize: 12, color: colors.muted),
                           ),
                         ],
@@ -756,12 +781,12 @@ class _PosScreenState extends State<PosScreen> {
                     ),
                     IconButton(
                       icon: const Icon(Icons.remove_circle_outline),
-                      onPressed: () => _updateQuantity(i, _cart[i].quantity - 1),
+                      onPressed: () => _updateQuantity(i, _cart[i].quantity - _qtyStep(_cart[i].product)),
                     ),
-                    Text(_cart[i].quantity.toStringAsFixed(0)),
+                    Text(_qtyLabel(_cart[i].quantity, _cart[i].product.unit)),
                     IconButton(
                       icon: const Icon(Icons.add_circle_outline),
-                      onPressed: () => _updateQuantity(i, _cart[i].quantity + 1),
+                      onPressed: () => _updateQuantity(i, _cart[i].quantity + _qtyStep(_cart[i].product)),
                     ),
                   ],
                 ),
