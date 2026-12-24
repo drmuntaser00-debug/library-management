@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../../services/accounting/ledger.dart';
+import '../../services/security/branch_scope.dart';
 import '../database/app_database.dart';
 
 /// مفاتيح تخزين بنود المصروفات في قاعدة البيانات.
@@ -140,9 +141,10 @@ class AccountingRepository {
     await ensureTables();
     final where = <String>[];
     final args = <Object?>[];
-    if (branchId != null) {
+    final effectiveBranch = BranchScope.effectiveBranchId(branchId);
+    if (effectiveBranch != null) {
       where.add('(branch_id IS NULL OR branch_id = ?)');
-      args.add(branchId);
+      args.add(effectiveBranch);
     }
     if (month != null) {
       final start = DateTime(month.year, month.month, 1);
@@ -173,12 +175,13 @@ class AccountingRepository {
 
   Future<int> addExpense(Expense expense) async {
     await ensureTables();
+    final scopedBranch = BranchScope.resolveWritableBranch(expense.branchId);
     final now = DateTime.now().toIso8601String();
     return _db.insert('expenses', <String, Object?>{
       'category': expenseCategoryKeys[expense.category] ?? 'other',
       'amount': expense.amount,
       'date': expense.date.toIso8601String(),
-      'branch_id': expense.branchId,
+      'branch_id': scopedBranch,
       'note': expense.note,
       'status': expenseStatusKeys[expense.status] ?? 'paid',
       'created_at': now,
@@ -222,9 +225,10 @@ class AccountingRepository {
     await ensureTables();
     final where = <String>[];
     final args = <Object?>[];
-    if (branchId != null) {
+    final effectiveBranch = BranchScope.effectiveBranchId(branchId);
+    if (effectiveBranch != null) {
       where.add('(branch_id IS NULL OR branch_id = ?)');
-      args.add(branchId);
+      args.add(effectiveBranch);
     }
     if (month != null) {
       where.add('month = ?');

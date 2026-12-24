@@ -6,6 +6,7 @@ import '../../models/models.dart';
 import '../../services/analytics/money_math.dart';
 import '../../state/app_events.dart';
 import '../../utils/formatters.dart';
+import '../../services/security/branch_scope.dart';
 import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
@@ -35,10 +36,11 @@ class OrderRepository {
     String orderType = 'dine_in',
   }) async {
     if (items.isEmpty) throw const DataException('ORDER_EMPTY');
+    final scopedBranchId = BranchScope.resolveWritableBranch(branchId);
     final nowDate = DateTime.now();
     final now = nowDate.toIso8601String();
     final order = await _db.transaction<Sale>((txn) async {
-      final resolvedBranch = branchId ?? await ProductRepository.defaultBranchId(txn);
+      final resolvedBranch = scopedBranchId ?? await ProductRepository.defaultBranchId(txn);
       final lines = <Map<String, Object?>>[];
       var subtotal = 0.0;
       for (final item in items) {
@@ -135,9 +137,10 @@ class OrderRepository {
     final where = <String>['deleted_at IS NULL'];
     final args = <Object?>[];
     if (activeOnly) where.add("order_status IN ('new', 'preparing', 'ready')");
-    if (branchId != null) {
+    final effectiveBranch = BranchScope.effectiveBranchId(branchId);
+    if (effectiveBranch != null) {
       where.add('(branch_id = ? OR branch_id IS NULL)');
-      args.add(branchId);
+      args.add(effectiveBranch);
     }
     final rows = await _db.query(
       'sales',
