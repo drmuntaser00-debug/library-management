@@ -1,11 +1,11 @@
-//! Ø³ÙŠØ±ÙØ± Ù…Ø­Ù„ÙŠ Ø®ÙÙŠÙ Ù„Ù…ÙƒØªØ¨Ø© Ø§Ù„Ù…Ø°Ø§ÙƒØ±Ø© (library_management).
-//! ÙŠÙ‚Ø±Ø£ Ù†ÙØ³ Ù‚Ø§Ø¹Ø¯Ø© Ø¨ÙŠØ§Ù†Ø§Øª SQLite Ø§Ù„ØªÙŠ ÙŠØ³ØªØ®Ø¯Ù…Ù‡Ø§ Ø§Ù„ØªØ·Ø¨ÙŠÙ‚ Ø¹Ù„Ù‰ Ø¬Ù‡Ø§Ø² Ø§Ù„Ù…Ø¯ÙŠØ±ØŒ
-//! ÙˆÙŠØ¹Ø±Ø¶ ÙˆØ§Ø¬Ù‡Ø© HTTP Ø¨Ø³ÙŠØ·Ø© Ø¯Ø§Ø®Ù„ Ø§Ù„Ø´Ø¨ÙƒØ© Ø§Ù„Ù…Ø­Ù„ÙŠØ©:
+//! Lightweight local server for the study cafe feature (library_management).
+//! Reads the same SQLite database the app uses on the manager device and exposes
+//! a small HTTP API on the local network:
 //!   GET  /health
 //!   GET  /api/members | /api/visits | /api/tabs | /api/orders | /api/cameras
-//!   GET  /api/cameras/{id}/snapshot   (ffmpeg ÙŠÙ„ØªÙ‚Ø· ØµÙˆØ±Ø© JPEG Ù…Ù† RTSP)
-//!   GET  /live/{id}                   (ØµÙØ­Ø© HTML ØªØ¹Ø±Ø¶ Ø§Ù„Ù„Ù‚Ø·Ø© ÙˆØªØ­Ø¯Ù‘Ø«Ù‡Ø§)
-//!   POST /api/ai/analyze              (ÙˆØ³ÙŠØ· Ù„Ù…Ø²ÙˆÙ‘Ø¯ Ø°ÙƒØ§Ø¡ Ø§ØµØ·Ù†Ø§Ø¹ÙŠ Ù…ÙØ¹Ø¯Ù‘ ÙÙŠ config.toml)
+//!   GET  /api/cameras/{id}/snapshot   (ffmpeg grabs a JPEG frame from RTSP)
+//!   GET  /live/{id}                   (HTML page showing the snapshot)
+//!   POST /api/ai/analyze              (proxy to the AI provider set in config.toml)
 
 use std::io::Read;
 use std::process::Command;
@@ -91,7 +91,7 @@ fn load_config(path: &str) -> Config {
         Ok(text) => match toml::from_str::<Config>(&text) {
             Ok(cfg) => cfg,
             Err(err) => {
-                eprintln!("ØªØ­Ø°ÙŠØ±: ØªØ¹Ø°Ù‘Ø± Ù‚Ø±Ø§Ø¡Ø© {path}: {err} â€” Ø³ÙŠØªÙ… Ø§Ø³ØªØ®Ø¯Ø§Ù… Ø§Ù„Ø¥Ø¹Ø¯Ø§Ø¯Ø§Øª Ø§Ù„Ø§ÙØªØ±Ø§Ø¶ÙŠØ©");
+                eprintln!("warning: could not parse {path}: {err} - using defaults");
                 Config::default()
             }
         },
@@ -107,12 +107,12 @@ fn main() {
     let server = match Server::http(&addr) {
         Ok(s) => s,
         Err(err) => {
-            eprintln!("ØªØ¹Ø°Ù‘Ø± ØªØ´ØºÙŠÙ„ Ø§Ù„Ø³ÙŠØ±ÙØ± Ø¹Ù„Ù‰ {addr}: {err}");
+            eprintln!("could not start server on {addr}: {err}");
             std::process::exit(1);
         }
     };
-    println!("study-server v{} ÙŠØ¹Ù…Ù„ Ø¹Ù„Ù‰ http://{addr}", env!("CARGO_PKG_VERSION"));
-    println!("Ù‚Ø§Ø¹Ø¯Ø© Ø§Ù„Ø¨ÙŠØ§Ù†Ø§Øª: {}", config.server.db_path);
+    println!("study-server v{} listening on http://{addr}", env!("CARGO_PKG_VERSION"));
+    println!("database: {}", config.server.db_path);
     for request in server.incoming_requests() {
         let cfg = Arc::clone(&config);
         std::thread::spawn(move || {
@@ -188,7 +188,7 @@ fn handle(mut request: Request, cfg: &Config) {
     }
 }
 
-// ------------------------- Ø§Ø³ØªØ¬Ø§Ø¨Ø§Øª HTTP -------------------------
+// ------------------------- HTTP helpers -------------------------
 
 fn base_headers(content_type: &'static str) -> Vec<Header> {
     vec![
@@ -228,7 +228,7 @@ fn respond_error(request: Request, status: u16, message: &str) {
     respond_json(request, status, json!({ "error": message }));
 }
 
-// ------------------------- Ù‚Ø§Ø¹Ø¯Ø© Ø§Ù„Ø¨ÙŠØ§Ù†Ø§Øª -------------------------
+// ------------------------- database -------------------------
 
 fn open_db(cfg: &Config) -> Result<rusqlite::Connection, String> {
     rusqlite::Connection::open(&cfg.server.db_path).map_err(|err| format!("db open: {err}"))
@@ -422,7 +422,7 @@ fn list_cameras(cfg: &Config) -> Result<Value, String> {
     Ok(json!({ "cameras": out }))
 }
 
-// ------------------------- Ø§Ù„ÙƒØ§Ù…ÙŠØ±Ø§Øª -------------------------
+// ------------------------- cameras -------------------------
 
 fn camera_rtsp(cfg: &Config, camera_id: i64) -> Result<String, String> {
     let conn = open_db(cfg)?;
@@ -434,7 +434,7 @@ fn camera_rtsp(cfg: &Config, camera_id: i64) -> Result<String, String> {
                 Ok((
                     row.get::<_, Option<String>>(0)?,
                     row.get::<_, Option<String>>(1)?,
-                    row.get::<_, Option<String>>(2),
+                    row.get::<_, Option<String>>(2)?,
                 ))
             },
         )
@@ -448,7 +448,7 @@ fn camera_rtsp(cfg: &Config, camera_id: i64) -> Result<String, String> {
     if user.is_empty() || url.contains('@') {
         return Ok(url);
     }
-    // Ø¥Ø¯Ø®Ø§Ù„ Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„Ø¯Ø®ÙˆÙ„ ÙÙŠ Ø§Ù„Ø±Ø§Ø¨Ø·: rtsp://user:pass@host/...
+    // insert credentials into the URL: rtsp://user:pass@host/...
     if let Some(pos) = url.find("://") {
         let (scheme, rest) = url.split_at(pos + 3);
         return Ok(format!("{scheme}{user}:{pass}@{rest}"));
@@ -482,7 +482,7 @@ fn camera_snapshot(cfg: &Config, camera_id: i64) -> Result<Vec<u8>, String> {
         return Err(format!("ffmpeg failed: {}", stderr.trim()));
     }
     if output.stdout.is_empty() {
-        return Err*"ffmpeg returned no image".to_string());
+        return Err("ffmpeg returned no image".to_string());
     }
     Ok(output.stdout)
 }
@@ -491,17 +491,17 @@ fn live_page(camera_id: i64) -> String {
     format!(
         "<!doctype html><html dir=\"rtl\" lang=\"ar\"><head><meta charset=\"utf-8\">\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
-         <title>Ø§Ù„Ø¹Ù…éØ±Ø© {camera_id}</title></head>\
+         <title>camera {camera_id}</title></head>\
          <body style=\"margin:0;background:#000;display:flex;align-items:center;justify-content:center;min-height:100vh\">\
          <img id=\"snap\" alt=\"camera {camera_id}\" style=\"max-width:100%;max-height:100vh\" \
          src=\"/api/cameras/{camera_id}/snapshot?t=0\">\
-         <script>setInterval(function(){var img=document.getElementById('snap');\
-         img.src='/api/cameras/{camera_id}/snapshot?t='+Date.now();},2000);</script>\
+         <script>setInterval(function(){{var img=document.getElementById('snap');\
+         img.src='/api/cameras/{camera_id}/snapshot?t='+Date.now();}},2000);</script>\
          </body></html>"
     )
 }
 
-// ------------------------- Ø§Ù„Ø°ÙƒØ§Ø¡ Ø§Ù„Ø§ØµØ·Ù†Ø§Ø¹ÙŠ -------------------------
+// ------------------------- AI analyze -------------------------
 
 #[derive(Debug, Deserialize)]
 struct AnalyzeRequest {
@@ -518,10 +518,121 @@ fn analyze(cfg: &Config, body: &str) -> Result<String, String> {
         serde_json::from_str(body).map_err(|err| format!("invalid JSON body: {err}"))?;
     let provider = cfg.ai.provider.trim().to_lowercase();
     if provider.is_empty() || provider == "none" {
-        return Err"Š
+        return Err(
             "AI provider is not configured on the server (set [ai] provider in config.toml)"
                 .to_string(),
         );
     }
     let prompt = if req.prompt.trim().is_empty() {
-        "Ø­Ù„Ù‘Ù„ ØµÙˆØ±Ø©/Ø­Ø§Ù„Ø© Ù…Ø¹ÙƒØ¨Ø¥ Ø§Ù„Ù…Ø°Ø§ÙƒØ±Ø© ÙˆÙ‚Ø¯Ù‘Ù… Ù…Ù„Ø«¢ÖbŸf,ƒfb×f+bÇbŸf,ƒfb¿f+b¿b¤¸ˆ¹Ñ½}ÍÑÉ¥¹œ ¤(€€€ô•±Í”ì(€€€€€€€É•Ä¹ÁÉ½µÁÐ¹±½¹” ¤(€€€ôì(€€€±•Ð±¥•¹Ð€ôÉ•ÅÕ•ÍÐèé‰±½­¥¹œèé±¥•¹Ðèé‰Õ¥±‘•È ¤(€€€€€€€€¹Ñ¥µ•½ÕÐ¡ÕÉ…Ñ¥½¸èé™É½µ}Í•Ì äÀ¤¤(€€€€€€€€¹‰Õ¥± ¤(€€€€€€€€¹µ…Á}•ÉÈ¡ñ•ÉÉð•ÉÈ¹Ñ½}ÍÑÉ¥¹œ ¤¤üì(€€€µ…Ñ ÁÉ½Ù¥‘•È¹…Í}ÍÑÈ ¤ì(€€€€€€€€‰½Á•¹…¤ˆð€‰±½Õ‘}½Á•¹…¤ˆð€‰½Á•¹…¤µ½µÁ…Ñ¥‰±”ˆ€ôøì(€€€€€€€€€€€…¹…±åé•}½Á•¹…¤¡™œ°€™±¥•¹Ð°€™ÁÉ½µÁÐ°€™É•Ä¤(€€€€€€€ô(€€€€€€€€‰•µ¥¹¤ˆð€‰±½Õ‘}•µ¥¹¤ˆð€‰½½±”ˆ€ôø…¹…±åé•}•µ¥¹¤¡™œ°€™±¥•¹Ð°€™ÁÉ½µÁÐ°€™É•Ä¤°(€€€€€€€½Ñ¡•È€ôøÉÈ¡™½Éµ…Ð„ ‰Õ¹­¹½Ý¸$ÁÉ½Ù¥‘•Èèí½Ñ¡•Éôˆ¤¤°(€€€ô)ô()™¸…¹…±åé•}½Á•¹…¤ (€€€™œè€™½¹™¥œ°(€€€±¥•¹Ðè€™É•ÅÕ•ÍÐèé‰±½­¥¹œèé±¥•¹Ð°(€€€ÁÉ½µÁÐè€™ÍÑÈ°(€€€É•Äè€™¹…±åé•I•ÅÕ•ÍÐ°(¤€´øI•ÍÕ±ÐñMÑÉ¥¹œ°MÑÉ¥¹œøì(€€€±•Ð‰…Í”€ô¥˜™œ¹…¤¹‰…Í•}ÕÉ°¹ÑÉ¥´ ¤¹¥Í}•µÁÑä ¤ì(€€€€€€€€‰¡ÑÑÁÌè¼½…Á¤¹½Á•¹…¤¹½´½ØÄˆ¹Ñ½}ÍÑÉ¥¹œ ¤(€€€ô•±Í”ì(€€€€€€€™œ¹…¤¹‰…Í•}ÕÉ°¹ÑÉ¥´ ¤¹ÑÉ¥µ}•¹‘}µ…Ñ¡•Ì œ¼œ¤¹Ñ½}ÍÑÉ¥¹œ ¤(€€€ôì(€€€±•Ðµ½‘•°€ô¥˜™œ¹…¤¹µ½‘•°¹ÑÉ¥´ ¤¹¥Í}•µÁÑä ¤ì(€€€€€€€€‰ÁÐ´Ñ¼µµ¥¹¤ˆ¹Ñ½}ÍÑÉ¥¹œ ¤(€€€ô•±Í”ì(€€€€€€€™œ¹…¤¹µ½‘•°¹ÑÉ¥´ ¤¹Ñ½}ÍÑÉ¥¹œ ¤(€€€ôì(€€€±•ÐÑ•áÐ€ô™½Éµ…Ð„ ‰íÁÉ½µÁÑõq¹q¹íôˆ°É•Ä¹¥¹ÁÕÐ¤ì(€€€±•Ð½¹Ñ•¹ÐèY…±Õ”€ôµ…Ñ É•Ä¹¥µ…•}‰…Í”ØÐ¹…Í}‘•É•˜ ¤ì(€€€€€€€M½µ”¡¥µ…”¤¥˜€…¥µ…”¹¥Í}•µÁÑä ¤€ôø©Í½¸„¡l(€€€€€€€€€€€ì€‰ÑåÁ”ˆè€‰Ñ•áÐˆ°€‰Ñ•áÐˆèÑ•áÐô°(€€€€€€€€€€€ì€‰ÑåÁ”ˆè€‰¥µ…•}ÕÉ°ˆ°€‰¥µ…•}ÕÉ°ˆèì€‰ÕÉ°ˆè™½Éµ…Ð„ ‰‘…Ñ„é¥µ…”½©Á•œí‰…Í”ØÐ±í¥µ…•ôˆ¤ôô(€€€€€€€t¤°(€€€€€€€|€ôøY…±Õ”èéMÑÉ¥¹œ¡Ñ•áÐ¤°(€€€ôì(€€€±•ÐÁ…å±½…€ô©Í½¸„¡ì(€€€€€€€€‰µ½‘•°ˆèµ½‘•°°(€€€€€€€€‰µ•ÍÍ…•Ìˆèlì€‰É½±”ˆè€‰ÕÍ•Èˆ°€‰½¹Ñ•¹Ðˆè½¹Ñ•¹Ðôt(€€€ô¤ì(€€€±•ÐÉ•ÍÁ½¹Í”€ô±¥•¹Ð(€€€€€€€€¹Á½ÍÐ¡™½Éµ…Ð„ ‰í‰…Í•ô½¡…Ð½½µÁ±•Ñ¥½¹Ìˆ¤¤(€€€€€€€€¹‰•…É•É}…ÕÑ ¡™œ¹…¤¹…Á¥}­•ä¹ÑÉ¥´ ¤¤(€€€€€€€€¹©Í½¸ ™Á…å±½…¤(€€€€€€€€¹Í•¹ ¤(€€€€€€€€¹µ…Á}•ÉÈ¡ñ•ÉÉð™½Éµ…Ð„ ‰ÁÉ½Ù¥‘•ÈÉ•ÅÕ•ÍÐ™…¥±•èí•ÉÉôˆ¤¤üì(€€€±•ÐÍÑ…ÑÕÌ€ôÉ•ÍÁ½¹Í”¹ÍÑ…ÑÕÌ ¤ì(€€€±•ÐÑ•áÑ}‰½‘ä€ôÉ•ÍÁ½¹Í”¹Ñ•áÐ ¤¹µ…Á}•ÉÈ¡ñ•ÉÉð•ÉÈ¹Ñ½}ÍÑÉ¥¹œ ¤¤üì(€€€¥˜€…ÍÑ…ÑÕÌ¹¥Í}ÍÕ•ÍÌ ¤ì(€€€€€€€É•ÑÕÉ¸ÉÈ¡™½Éµ…Ð„ ‰ÁÉ½Ù¥‘•È•ÉÉ½ÈíÍÑ…ÑÕÍôèíÑ•áÑ}‰½‘åôˆ¤¤ì(€€€ô(€€€±•ÐÙ…±Õ”èY…±Õ”€ô(€€€€€€€Í•É‘•}©Í½¸èé™É½µ}ÍÑÈ ™Ñ•áÑ}‰½‘ä¤¹µ…Á}•ÉÈ¡ñ•ÉÉð™½Éµ…Ð„ ‰‰…ÁÉ½Ù¥‘•È)M=8èí•ÉÉôˆ¤¤üì(€€€Ù…±Õ•l‰¡½¥•Ì‰ulÁul‰µ•ÍÍ…”‰ul‰½¹Ñ•¹Ð‰t(€€€€€€€€¹…Í}ÍÑÈ ¤(€€€€€€€€¹µ…À¡ñÍðÌ¹Ñ½}ÍÑÉ¥¹œ ¤¤(€€€€€€€€¹½­}½É}•±Í”¡ñð€‰Õ¹•áÁ•Ñ•ÁÉ½Ù¥‘•ÈÉ•ÍÁ½¹Í”ˆ¹Ñ½}ÍÑÉ¥¹œ ¤¤)ô()™¸…¹…±åé•}•µ¥¹¤ (€€€™œè€™½¹™¥œ°(€€€±¥•¹Ðè€™É•ÅÝ•ÍÐèé‰±½­¥¹œèé±¥•¹Ð°(€€€ÁÉ½µÁÐè€™ÍÑÈ°(€€€É•Äè€™¹…±åé•I•ÅÕ•ÍÐ°(¤€´øI•ÍÕ±ÐñMÑÉ¥¹œ°MÑÉ¥¹œøì(€€€±•Ð‰…Í”€ô¥˜™œ¹…¤¹‰…Í•}ÕÉ°¹ÑÉ¥´ ¤¹¥Í}•µÁÑä ¤ì(€€€€€€€€‰¡ÑÑÁÌè¼½•¹•É…Ñ¥Ù•±…¹Õ…”¹½½±•…Á¥Ì¹½´½ØÅ‰•Ñ„ˆ¹Ñ½}ÍÑÉ¥¹œ ¤(€€€ô•±Í”ì(€€€€€€€™œ¹…¤¹‰…Í•}ÕÉ°¹ÑÉ¥´ ¤¹ÑÉ¥µ}•¹‘}µ…Ñ¡•Ì œ¼œ¤¹Ñ½}ÍÑÉ¥¹œ ¤(€€€ôì(€€€±•Ðµ½‘•°€ô¥˜™œ¹…¤¹µ½‘•°¹ÑÉ¥´ ¤¹¥Í}•µÁÑä ¤ì(€€€€€€€€‰•µ¥¹¤´Ä¸Ôµ™±…Í ˆ¹Ñ½}ÍÑÉ¥¹œ ¤(€€€ô•±Í”ì(€€€€€€€™œ¹…¤¹µ½‘•°¹ÑÉ¥´ ¤¹Ñ½}ÍÑÉ¥¹œ ¤(€€€ôì(€€€±•ÐÑ•áÐ€ô™½Éµ…Ð„ ‰íÁÉ½µÁÑõq¹q¹íôˆ°É•Ä¹¥¹ÁÕÐ¤ì(€€€±•ÐµÕÐÁ…ÉÑÌ€ôÙ•Œ…m©Í½¸„¡ì€‰Ñ•áÐˆèÑ•áÐô¥tì(€€€¥˜±•ÐM½µ”¡¥µ…”¤€ôÉ•Ä¹¥µ…•}‰…Í”ØÐ¹…Í}‘•É•˜ ¤ì(€€€€€€€¥˜€…¥µ…”¹¥Í}•µÁÑä ¤ì(€€€€€€€€€€€Á…ÉÑÌ¹ÁÕÍ ¡©Í½¸„¡ì(€€€€€€€€€€€€€€€€‰¥¹±¥¹•}‘…Ñ„ˆèì€‰µ¥µ•}ÑåÁ”ˆè€‰¥µ…”½©Á•œˆ°€‰‘…Ñ„ˆè¥µ…”ô(€€€€€€€€€€€ô¤¤ì(€€€€€€€ô(€€€ô(€€€±•ÐÁ…å±½…€ô©Í½¸„¡ì€‰½¹Ñ•¹ÑÌˆèlì€‰Á…ÉÑÌˆèÁ…ÉÑÌôtô¤ì(€€€±•ÐÕÉ°€ô™½Éµ…Ð„ (€€€€€€€€‰í‰…Í•ô½µ½‘•±Ì½íµ½‘•±ôé•¹•É…Ñ•½¹Ñ•¹Ðý­•äõíôˆ°(€€€€€€€™œ¹…¤¹…Á¥}­•ä¹ÑÉ¥´ ¤(€€€€¤ì(€€€±•ÐÉ•ÍÁ½¹Í”€ô±¥•¹Ð(€€€€€€€€¹Á½ÍÐ¡ÕÉ°¤(€€€€€€€€¹©Í½¸ ™Á…å±½…¤(€€€€€€€€¹Í•¹ ¤(€€€€€€€€¹µ…Á}•ÉÈ¡ñ•ÉÉð™½Éµ…Ð„ ‰ÁÉ½Ù¥‘•ÈÉ•ÅÕ•ÍÐ™…¥±•èí•ÉÉôˆ¤¤üì(€€€±•ÐÍÑ…ÑÕÌ€ôÉ•ÍÁ½¹Í”¹ÍÑ…ÑÕÌ ¤ì(€€€±•ÐÑ•áÑ}‰½‘ä€ôÉ•ÍÁ½¹Í”¹Ñ•áÐ ¤¹µ…Á}•ÉÈ¡ñ•ÉÉð•ÉÈ¹Ñ½}ÍÑÉ¥¹œ ¤¤üì(€€€¥˜€…ÍÑ…ÑÕÌ¹¥Í}ÍÕ•ÍÌ ¤ì(€€€€€€€É•ÑÕÉ¸ÉÈ¡™½Éµ…Ð„ ‰ÁÉ½Ù¥‘•È•ÉÉ½ÈíÍÑ…ÑÕÍôèíÑ•áÑ}‰½‘åôˆ¤¤ì(€€€ô(€€€±•ÐÙ…±Õ”èY…±Õ”€ô(€€€€€€€Í•É‘•}©Í½¸èé™É½µ}ÍÑÈ ™Ñ•áÑ}‰½‘ä¤¹µ…Á}•ÉÈ¡ñ•ÉÉð™½Éµ…Ð„ ‰‰…ÁÉ½Ù¥‘•È)M=8èí•ÉÉôˆ¤¤üì(€€€Ù…±Õ•l‰…¹‘¥‘…Ñ•Ì‰ulÁul‰½¹Ñ•¹Ð‰ul‰Á…ÉÑÌ‰ulÁul‰Ñ•áÐ‰t(€€€€€€€€¹…Í}ÍÑÈ ¤(€€€€€€€€¹µ…À¡ñÍðÌ¹Ñ½}ÍÑÉ¥¹œ ¤¤(€€€€€€€€¹½­}½É}•±Í”¡ñð€‰Õ¹•áÁ•Ñ•ÁÉ½Ù¥‘•ÈÉ•ÍÁ½¹Í”ˆ¹Ñ½}ÍÑÉ¥¹œ ¤¤)ô(
+        "Analyze the study cafe snapshot and give a short useful summary for management."
+            .to_string()
+    } else {
+        req.prompt.clone()
+    };
+    let client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(90))
+        .build()
+        .map_err(|err| err.to_string())?;
+    match provider.as_str() {
+        "openai" | "cloud_openai" | "openai-compatible" => {
+            analyze_openai(cfg, &client, &prompt, &req)
+        }
+        "gemini" | "cloud_gemini" | "google" => analyze_gemini(cfg, &client, &prompt, &req),
+        other => Err(format!("unknown AI provider: {other}")),
+    }
+}
+
+fn analyze_openai(
+    cfg: &Config,
+    client: &reqwest::blocking::Client,
+    prompt: &str,
+    req: &AnalyzeRequest,
+) -> Result<String, String> {
+    let base = if cfg.ai.base_url.trim().is_empty() {
+        "https://api.openai.com/v1".to_string()
+    } else {
+        cfg.ai.base_url.trim().trim_end_matches('/').to_string()
+    };
+    let model = if cfg.ai.model.trim().is_empty() {
+        "gpt-4o-mini".to_string()
+    } else {
+        cfg.ai.model.trim().to_string()
+    };
+    let text = format!("{prompt}\n\n{}", req.input);
+    let content: Value = match req.image_base64.as_deref() {
+        Some(image) if !image.is_empty() => json!([
+            { "type": "text", "text": text },
+            { "type": "image_url", "image_url": { "url": format!("data:image/jpeg;base64,{image}") } }
+        ]),
+        _ => Value::String(text),
+    };
+    let payload = json!({
+        "model": model,
+        "messages": [ { "role": "user", "content": content } ]
+    });
+    let response = client
+        .post(format!("{base}/chat/completions"))
+        .bearer_auth(cfg.ai.api_key.trim())
+        .json(&payload)
+        .send()
+        .map_err(|err| format!("provider request failed: {err}"))?;
+    let status = response.status();
+    let text_body = response.text().map_err(|err| err.to_string())?;
+    if !status.is_success() {
+        return Err(format!("provider error {status}: {text_body}"));
+    }
+    let value: Value =
+        serde_json::from_str(&text_body).map_err(|err| format!("bad provider JSON: {err}"))?;
+    value["choices"][0]["message"]["content"]
+        .as_str()
+        .map(|s| s.to_string())
+        .ok_or_else(|| "unexpected provider response".to_string())
+}
+
+fn analyze_gemini(
+    cfg: &Config,
+    client: &reqwest::blocking::Client,
+    prompt: &str,
+    req: &AnalyzeRequest,
+) -> Result<String, String> {
+    let base = if cfg.ai.base_url.trim().is_empty() {
+        "https://generativelanguage.googleapis.com/v1beta".to_string()
+    } else {
+        cfg.ai.base_url.trim().trim_end_matches('/').to_string()
+    };
+    let model = if cfg.ai.model.trim().is_empty() {
+        "gemini-1.5-flash".to_string()
+    } else {
+        cfg.ai.model.trim().to_string()
+    };
+    let text = format!("{prompt}\n\n{}", req.input);
+    let mut parts = vec![json!({ "text": text })];
+    if let Some(image) = req.image_base64.as_deref() {
+        if !image.is_empty() {
+            parts.push(json!({
+                "inline_data": { "mime_type": "image/jpeg", "data": image }
+            }));
+        }
+    }
+    let payload = json!({ "contents": [ { "parts": parts } ] });
+    let url = format!(
+        "{base}/models/{model}:generateContent?key={}",
+        cfg.ai.api_key.trim()
+    );
+    let response = client
+        .post(url)
+        .json(&payload)
+        .send()
+        .map_err(|err| format!("provider request failed: {err}"))?;
+    let status = response.status();
+    let text_body = response.text().map_err(|err| err.to_string())?;
+    if !status.is_success() {
+        return Err(format!("provider error {status}: {text_body}"));
+    }
+    let value: Value =
+        serde_json::from_str(&text_body).map_err(|err| format!("bad provider JSON: {err}"))?;
+    value["candidates"][0]["content"]["parts"][0]["text"]
+        .as_str()
+        .map(|s| s.to_string())
+        .ok_or_else(|| "unexpected provider response".to_string())
+}
