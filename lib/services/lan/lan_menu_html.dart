@@ -26,6 +26,7 @@ main{padding:12px 12px 120px;max-width:900px;margin:auto}
 .cat-title{margin:18px 0 8px;font-size:15px;color:#0f766e;font-weight:700;border-bottom:2px solid #ccfbf1;padding-bottom:4px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .card{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.card .thumb{width:100%;height:110px;object-fit:cover;border-radius:10px;background:#f3f4f6;display:block}
 .card h3{margin:0;font-size:14px}
 .card .desc{font-size:12px;color:#6b7280;flex:1}
 .card .row{display:flex;justify-content:space-between;align-items:center}
@@ -96,7 +97,8 @@ function loadMenu(){
       html += '<div class="cat-title">' + esc(cat.name) + '</div><div class="grid">';
       (cat.items || []).forEach(function(item){
         products[String(item.id)] = item;
-        html += '<div class="card"><h3>' + esc(item.name) + '</h3><div class="desc">' + esc(item.description || '') + '</div>' +
+        var img = item.image ? '<img class="thumb" src="' + esc(item.image) + '" loading="lazy" onerror="this.style.display=\'none\'">' : '';
+        html += '<div class="card">' + img + '<h3>' + esc(item.name) + '</h3><div class="desc">' + esc(item.description || '') + '</div>' +
           '<div class="row"><span class="price">' + fmt(item.price) + ' ' + esc(item.unit || '') + '</span>' +
           '<button class="btn-add" onclick="addItem(' + item.id + ')">__ADD__</button></div></div>';
       });
@@ -183,20 +185,20 @@ loadMenu();
 renderCart();
 </script>
 </body>
-</html>''';
-  return template
-      .replaceAll('__STORE__', safeStore)
-      .replaceAll('__TABLENAME__', safeTable.isEmpty ? 'الطلب' : safeTable)
-      .replaceAll('__TOKEN__', safeToken)
-      .replaceAll('__TABLE__', tableValue)
-      .replaceAll('__EMPTY__', 'المنيو فاضي حالياً')
-      .replaceAll('__EMPTYCART__', 'السلة فاضية')
-      .replaceAll('__ADD__', 'إضافة')
-      .replaceAll('__ST_NEW__', 'جديد')
-      .replaceAll('__ST_PREP__', 'قيد التحضير')
-      .replaceAll('__ST_READY__', 'جاهز')
-      .replaceAll('__ST_SERVED__', 'تم التقديم')
-      .replaceAll('__ST_CANCEL__', 'ملغي')
+</html>''';  
+  return template  
+      .replaceAll('__STORE__', safeStore)  
+      .replaceAll('__TABLENAME__', safeTable.isEmpty ? 'الطلب' : safeTable)  
+      .replaceAll('__TOKEN__', safeToken)  
+      .replaceAll('__TABLE__', tableValue)  
+      .replaceAll('__EMPTY__', 'المنيو فاضي حالياً')  
+      .replaceAll('__EMPTYCART__', 'السلة فاضية')  
+      .replaceAll('__ADD__', 'إضافة')  
+      .replaceAll('__ST_NEW__', 'جديد')  
+      .replaceAll('__ST_PREP__', 'قيد التحضير')  
+      .replaceAll('__ST_READY__', 'جاهز')  
+      .replaceAll('__ST_SERVED__', 'تم التقديم')  
+      .replaceAll('__ST_CANCEL__', 'ملغي')  
       .replaceAll('__ORDER_NO__', 'رقم الطلب');
 }
 

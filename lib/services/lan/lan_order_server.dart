@@ -217,6 +217,7 @@ class LanOrderServer {
         'price': product.sellPrice,
         'unit': product.unit,
         'description': product.description ?? '',
+        'image': product.imageUrl ?? '',
       });
     }
     final categoryNames = grouped.keys.toList()..sort();
