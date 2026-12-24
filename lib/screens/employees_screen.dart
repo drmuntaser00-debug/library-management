@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/repositories/employee_repository.dart';
+import '../domain/verticals/job_titles.dart';
+import '../state/app_settings_state.dart';
 import '../l10n/app_strings.dart';
 import '../models/models.dart';
 import '../theme/app_colors.dart';
@@ -59,6 +61,10 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
     final usernameController = TextEditingController();
     final passwordController = TextEditingController();
     bool createLogin = false;
+    final businessId = context.read<AppSettingsState>().business.id;
+    final languageCode = context.read<AppSettingsState>().languageCode;
+    final presets = jobTitlePresetsFor(businessId);
+    JobTitlePreset? selectedPreset;
     final formKey = GlobalKey<FormState>();
 
     final saved = await showDialog<bool>(
@@ -82,6 +88,42 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                     ),
                     const SizedBox(height: AppSpacing.md),
                     AppTextField(controller: positionController, label: strings.t('position'), icon: Icons.work_outline),
+                    if (employee == null) ...<Widget>[
+                      const SizedBox(height: AppSpacing.sm),
+                      DropdownButtonFormField<String>(
+                        value: selectedPreset?.id,
+                        decoration: const InputDecoration(
+                          labelText: 'وظيفة جاهزة حسب النشاط',
+                          prefixIcon: Icon(Icons.assignment_ind_outlined),
+                        ),
+                        items: <DropdownMenuItem<String>>[
+                          for (final preset in presets)
+                            DropdownMenuItem<String>(
+                              value: preset.id,
+                              child: Text(preset.title(languageCode)),
+                            ),
+                        ],
+                        onChanged: (id) {
+                          if (id == null) return;
+                          JobTitlePreset? preset;
+                          for (final item in presets) {
+                            if (item.id == id) preset = item;
+                          }
+                          if (preset == null) return;
+                          setDialogState(() {
+                            selectedPreset = preset;
+                            positionController.text = preset!.title(languageCode);
+                          });
+                        },
+                      ),
+                      if (selectedPreset != null) ...<Widget>[
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          selectedPreset!.permissions(languageCode),
+                          style: Theme.of(dialogContext).textTheme.bodySmall,
+                        ),
+                      ],
+                    ],
                     const SizedBox(height: AppSpacing.md),
                     AppTextField(controller: phoneController, label: strings.t('phone'), icon: Icons.phone_outlined, keyboardType: TextInputType.phone),
                     const SizedBox(height: AppSpacing.md),
@@ -129,6 +171,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
           email: emailController.text.trim().isEmpty ? null : emailController.text.trim(),
           phone: phoneController.text.trim().isEmpty ? null : phoneController.text.trim(),
           position: positionController.text.trim().isEmpty ? null : positionController.text.trim(),
+          role: selectedPreset?.role.name,
           salary: double.tryParse(salaryController.text.trim()) ?? 0,
           notes: notesController.text.trim().isEmpty ? null : notesController.text.trim(),
           username: createLogin ? usernameController.text.trim() : null,

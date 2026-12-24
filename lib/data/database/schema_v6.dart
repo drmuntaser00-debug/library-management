@@ -9,6 +9,51 @@ class SchemaV6 {
     for (final statement in _statements) {
       await db.execute(statement);
     }
+    await _widenUserRoles(db);
+  }
+
+  /// يوسّع عمود دور المستخدم ليسمح بأدوار الوظائف الجاهزة (كاشير، مطبخ،
+  /// صيدلي...) بدل القيد القديم الثلاثي، مع نسخ كل الصفوف كما هي.
+  static Future<void> _widenUserRoles(Database db) async {
+    try {
+      final rows = await db.rawQuery(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'",
+      );
+      final sql = rows.isEmpty ? '' : ((rows.first['sql'] as String?) ?? '');
+      if (!sql.contains('CHECK')) return;
+      if (!sql.contains("role IN ('superAdmin', 'admin', 'employee')")) return;
+      await db.execute('PRAGMA foreign_keys = OFF');
+      await db.execute('ALTER TABLE users RENAME TO users_legacy_v6');
+      await db.execute('''
+        CREATE TABLE users (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          username TEXT NOT NULL UNIQUE,
+          email TEXT,
+          full_name TEXT,
+          phone TEXT,
+          password_hash TEXT NOT NULL,
+          password_salt TEXT NOT NULL,
+          role TEXT NOT NULL DEFAULT 'employee',
+          is_active INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          deleted_at TEXT
+        )
+      ''');
+      await db.execute('''
+        INSERT INTO users (id, username, email, full_name, phone, password_hash, password_salt, role, is_active, created_at, updated_at, deleted_at)
+        SELECT id, username, email, full_name, phone, password_hash, password_salt, role, is_active, created_at, updated_at, deleted_at
+        FROM users_legacy_v6
+      ''');
+      await db.execute('DROP TABLE users_legacy_v6');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_users_role ON users(role)');
+    } catch (_) {
+      // لو فشل التوسيع لأي سبب يبقى القيد القديم كما هو ولا يتوقف فتح التطبيق.
+    } finally {
+      try {
+        await db.execute('PRAGMA foreign_keys = ON');
+      } catch (_) {}
+    }
   }
 
   static const List<String> _statements = <String>[
