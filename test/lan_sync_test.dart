@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:library_management/data/database/app_database.dart';
 import 'package:library_management/data/repositories/settings_repository.dart';
 import 'package:library_management/services/sync/lan_sync_hub.dart';
 import 'package:library_management/services/sync/lan_sync_merge.dart';
+import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 Map<String, dynamic> _productRow({
@@ -30,7 +33,7 @@ void main() {
     final older = DateTime.parse('2026-06-01T10:00:00.000');
     final newer = DateTime.parse('2026-06-01T10:05:00.000');
 
-    test('صف جديد يُطبّق دائماً', () {
+    test('صف جديد يُٷبّق دائماً', () {
       expect(
         LanSyncMerge.shouldApplyIncoming(
           localUpdatedAt: null,
@@ -41,7 +44,7 @@ void main() {
       );
     });
 
-    test('آخر تعديل يفوز: الأحدث يُطبّق والأقدم يُتجاهل', () {
+    test('آخر تعديل يفوز: الأحدث يُٷبّق والأقدم يُتجاهل', () {
       expect(
         LanSyncMerge.shouldApplyIncoming(
           localUpdatedAt: older,
@@ -97,10 +100,18 @@ void main() {
     late AppDatabase hubDb;
     late AppDatabase deviceDb;
     late LanSyncHub hub;
+    late Directory tempDir;
 
     setUp(() async {
-      hubDb = await AppDatabase.open(path: inMemoryDatabasePath, factory: databaseFactoryFfi);
-      deviceDb = await AppDatabase.open(path: inMemoryDatabasePath, factory: databaseFactoryFfi);
+      tempDir = await Directory.systemTemp.createTemp('lan_sync_test_');
+      hubDb = await AppDatabase.open(
+        path: p.join(tempDir.path, 'hub.db'),
+        factory: databaseFactoryFfi,
+      );
+      deviceDb = await AppDatabase.open(
+        path: p.join(tempDir.path, 'device.db'),
+        factory: databaseFactoryFfi,
+      );
       hub = LanSyncHub(appDatabase: hubDb, settingsRepository: SettingsRepository(hubDb));
       await hub.ensureDeviceId();
       await hubDb.db.insert('branches', <String, Object?>{
@@ -115,6 +126,9 @@ void main() {
       await hub.dispose();
       await hubDb.close();
       await deviceDb.close();
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
     });
 
     test('دفع صف جديد من جهاز يظهر في قاعدة المركز', () async {
