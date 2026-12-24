@@ -165,7 +165,7 @@ class BusinessTemplate {
   }
 }
 
-/// أقسام متاحة لكل نشاط (مع إتاحة كل شيء للمكتبة كافتراضي).
+/// أقسام متاحة لكل نشاط (مع إتاحة الطاولات وكل شيء للمكتبة كافتراضي).
 Map<AppModule, bool> modulesForTemplate(BusinessTemplate template) {
   const allOn = <AppModule, bool>{
     AppModule.dashboard: true,
@@ -180,7 +180,7 @@ Map<AppModule, bool> modulesForTemplate(BusinessTemplate template) {
     AppModule.branches: true,
     AppModule.inventory: true,
     AppModule.sales: true,
-    AppModule.tables: false,
+    AppModule.tables: true,
     AppModule.tools: true,
     AppModule.settings: true,
     AppModule.data: true,
