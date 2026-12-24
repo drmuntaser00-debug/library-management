@@ -52,6 +52,9 @@ dependencies:
   # حضور الموظفين بالبصمة/الوجه عبر نظام الجهاز
   local_auth: ^2.3.0
 
+  # قراءة رقم إصدار التطبيق الحالي لميزة التحديث من داخل التطبيق
+  package_info_plus: ^8.0.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
