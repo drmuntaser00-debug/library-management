@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../domain/verticals/role_templates.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/saas_strings.dart';
+import '../l10n/update_strings.dart';
 import '../models/user.dart';
 import '../navigation/home_section.dart';
 import '../services/security/permissions.dart';
@@ -33,16 +34,19 @@ import 'kitchen_display_screen.dart';
 import 'licensing/plan_license_screen.dart';
 import 'login_screen.dart';
 import 'loyalty_screen.dart';
+import 'notifications_screen.dart';
 import 'pos_screen.dart';
 import 'products_screen.dart';
 import 'purchases_screen.dart';
 import 'sales_history_screen.dart';
+import 'settings/about_app_screen.dart';
 import 'settings/settings_hub_screen.dart';
 import 'subscription_plans_screen.dart';
 import 'super_admin_dashboard.dart';
 import 'tables_screen.dart';
 import 'tenant_subscription_screen.dart';
 import 'tools_screen.dart';
+import 'update_screen.dart';
 import 'user_management_screen.dart';
 
 class HomeShell extends StatefulWidget {
@@ -202,6 +206,24 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  Future<void> _openNotifications(int tab) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => NotificationsScreen(initialTab: tab)),
+    );
+  }
+
+  Future<void> _openUpdate() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const UpdateScreen()),
+    );
+  }
+
+  Future<void> _openAbout() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const AboutAppScreen()),
+    );
+  }
+
   void _open(HomeSection section) {
     if (!mounted) return;
     setState(() => _current = section);
@@ -245,8 +267,9 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  /// الشريط العلوي: بحث + إشعارات + فرع + قائمة المزيد (المزايا/الإضافات/الإعدادات/خروج).
-  List<Widget> _actions(BuildContext context, List<HomeSection> sections) {
+  /// الشريط العلوي المختصر على الموبايل: بحث + إشعارات (بالشارة) + اختيار الفرع.
+  /// والمداخل الثانوية كلها في القائمة الجانبية.
+  List<Widget> _actions(BuildContext context, List<HomeSection> sections, {bool showMore = false}) {
     final strings = context.s;
     return <Widget>[
       IconButton(
@@ -256,61 +279,84 @@ class _HomeShellState extends State<HomeShell> {
       ),
       const NotificationsButton(),
       _branchMenu(context),
-      PopupMenuButton<String>(
-        tooltip: Localizations.localeOf(context).languageCode == 'en' ? 'More' : 'المزيد',
-        icon: const Icon(Icons.more_vert),
-        onSelected: (value) {
-          if (value == 'hub') {
-            _openHub();
-          } else if (value == 'extras') {
-            _openExtras();
-          } else if (value == 'settings') {
-            _open(HomeSection.settings);
-          } else if (value == 'logout') {
-            _logout();
-          }
-        },
-        itemBuilder: (context) => <PopupMenuEntry<String>>[
-          const PopupMenuItem<String>(
-            value: 'hub',
-            child: ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.apps),
-              title: Text('المزايا'),
-            ),
-          ),
-          const PopupMenuItem<String>(
-            value: 'extras',
-            child: ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.tune),
-              title: Text('إضافات التشغيل'),
-            ),
-          ),
-          if (sections.contains(HomeSection.settings))
-            PopupMenuItem<String>(
-              value: 'settings',
+      if (showMore)
+        PopupMenuButton<String>(
+          tooltip: Localizations.localeOf(context).languageCode == 'en' ? 'More' : 'المزيد',
+          icon: const Icon(Icons.more_vert),
+          onSelected: (value) {
+            if (value == 'hub') {
+              _openHub();
+            } else if (value == 'extras') {
+              _openExtras();
+            } else if (value == 'settings') {
+              _open(HomeSection.settings);
+            } else if (value == 'update') {
+              _openUpdate();
+            } else if (value == 'about') {
+              _openAbout();
+            } else if (value == 'logout') {
+              _logout();
+            }
+          },
+          itemBuilder: (context) => <PopupMenuEntry<String>>[
+            const PopupMenuItem<String>(
+              value: 'hub',
               child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.settings_outlined),
-                title: Text(strings.t('nav_settings')),
+                leading: Icon(Icons.apps),
+                title: Text('المزايا'),
               ),
             ),
-          const PopupMenuDivider(),
-          PopupMenuItem<String>(
-            value: 'logout',
-            child: ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.logout),
-              title: Text(strings.t('logout')),
+            const PopupMenuItem<String>(
+              value: 'extras',
+              child: ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.tune),
+                title: Text('إضافات التشغيل'),
+              ),
             ),
-          ),
-        ],
-      ),
+            PopupMenuItem<String>(
+              value: 'update',
+              child: ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.system_update_alt),
+                title: Text(updateText(strings, 'drawer_update')),
+              ),
+            ),
+            if (sections.contains(HomeSection.settings))
+              PopupMenuItem<String>(
+                value: 'settings',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.settings_outlined),
+                  title: Text(strings.t('nav_settings')),
+                ),
+              ),
+            PopupMenuItem<String>(
+              value: 'about',
+              child: ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.info_outline),
+                title: Text(updateText(strings, 'drawer_about')),
+              ),
+            ),
+            const PopupMenuDivider(),
+            PopupMenuItem<String>(
+              value: 'logout',
+              child: ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.logout),
+                title: Text(strings.t('logout')),
+              ),
+            ),
+          ],
+        ),
     ];
   }
 
@@ -347,7 +393,7 @@ class _HomeShellState extends State<HomeShell> {
         appBar: AppBar(
           title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
           titleSpacing: 4,
-          actions: _actions(context, sections),
+          actions: _actions(context, sections, showMore: true),
         ),
         body: Column(
           children: <Widget>[
@@ -429,42 +475,75 @@ class _HomeShellState extends State<HomeShell> {
                           _open(section);
                         },
                       ),
+                    const Divider(),
+                    ListTile(
+                      leading: const Icon(Icons.notifications_none),
+                      title: Text(updateText(strings, 'drawer_notifications')),
+                      onTap: () {
+                        Navigator.pop(context);
+                        _openNotifications(0);
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.alarm),
+                      title: Text(updateText(strings, 'drawer_reminders')),
+                      onTap: () {
+                        Navigator.pop(context);
+                        _openNotifications(1);
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.system_update_alt),
+                      title: Text(updateText(strings, 'drawer_update')),
+                      onTap: () {
+                        Navigator.pop(context);
+                        _openUpdate();
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.apps),
+                      title: const Text('المزايا'),
+                      onTap: () {
+                        Navigator.pop(context);
+                        _openHub();
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.tune),
+                      title: const Text('إضافات التشغيل'),
+                      onTap: () {
+                        Navigator.pop(context);
+                        _openExtras();
+                      },
+                    ),
+                    if (sections.contains(HomeSection.settings))
+                      ListTile(
+                        leading: const Icon(Icons.settings_outlined),
+                        title: Text(strings.t('nav_settings')),
+                        onTap: () {
+                          Navigator.pop(context);
+                          _open(HomeSection.settings);
+                        },
+                      ),
+                    ListTile(
+                      leading: const Icon(Icons.info_outline),
+                      title: Text(updateText(strings, 'drawer_about')),
+                      onTap: () {
+                        Navigator.pop(context);
+                        _openAbout();
+                      },
+                    ),
+                    const Divider(),
+                    ListTile(
+                      leading: const Icon(Icons.logout),
+                      title: Text(strings.t('logout')),
+                      onTap: () {
+                        Navigator.pop(context);
+                        _logout();
+                      },
+                    ),
                   ],
                 ),
-              ),
-              const Divider(),
-              ListTile(
-                leading: const Icon(Icons.apps),
-                title: const Text('المزايا'),
-                onTap: () {
-                  Navigator.pop(context);
-                  _openHub();
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.tune),
-                title: const Text('إضافات التشغيل'),
-                onTap: () {
-                  Navigator.pop(context);
-                  _openExtras();
-                },
-              ),
-              if (sections.contains(HomeSection.settings))
-                ListTile(
-                  leading: const Icon(Icons.settings_outlined),
-                  title: Text(strings.t('nav_settings')),
-                  onTap: () {
-                    Navigator.pop(context);
-                    _open(HomeSection.settings);
-                  },
-                ),
-              ListTile(
-                leading: const Icon(Icons.logout),
-                title: Text(strings.t('logout')),
-                onTap: () {
-                  Navigator.pop(context);
-                  _logout();
-                },
               ),
             ],
           ),
