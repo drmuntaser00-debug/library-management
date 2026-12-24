@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../domain/verticals/business_template.dart';
 import '../domain/verticals/role_templates.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/saas_strings.dart';
@@ -41,6 +42,7 @@ import 'purchases_screen.dart';
 import 'sales_history_screen.dart';
 import 'settings/about_app_screen.dart';
 import 'settings/settings_hub_screen.dart';
+import 'study_cafe/study_cafe_home_screen.dart';
 import 'subscription_plans_screen.dart';
 import 'super_admin_dashboard.dart';
 import 'tables_screen.dart';
@@ -212,6 +214,12 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  Future<void> _openStudyCafe() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const StudyCafeHomeScreen()),
+    );
+  }
+
   Future<void> _openUpdate() async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(builder: (_) => const UpdateScreen()),
@@ -248,7 +256,7 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  /// اختيار الفرع كقائمة منسدلة مختصرة (أيقونة فقط) حتى لا يزدحم الشريط العلوي.
+  /// اختيار الفرع كقائمة منسدلة مختصرة (أيقونة فقطم حتى لا يزدحم الشريط الؚلوي).
   Widget _branchMenu(BuildContext context) {
     final strings = context.s;
     final branchState = context.watch<BranchState>();
@@ -259,18 +267,19 @@ class _HomeShellState extends State<HomeShell> {
       tooltip: tooltip,
       icon: const Icon(Icons.store_mall_directory_outlined),
       onSelected: (value) => branchState.select(value),
-      itemBuilder: (context) => <PopupMenuEntry<int?>>[
-        PopupMenuItem<int?>(value: null, child: Text(strings.t('all_branches'))),
+      itemBuilder: (context) => <PopupMenuEntry<String>>[
+        PopupMenuItem<String>(value: null, child: Text(strings.t('all_branches'))),
         for (final branch in branches)
-          PopupMenuItem<int?>(value: branch.id, child: Text(branch.name)),
-      ],
+          PopupMenuItem<String>(value: branch.id, child: Text(branch.name)),
+        ],
     );
   }
 
-  /// الشريط العلوي المختصر على الموبايل: بحث + إشعارات (بالشارة) + اختيار الفرع.
-  /// والمداخل الثانوية كلها في القائمة الجانبية.
+  /// الشريب العلوي المنتصي علي$الموبايل: بحاأ + إدہفياربسا + ابتااد الفرع.
+  /// والمداخل الثانية كلها في القائمة الجانوية.
   List<Widget> _actions(BuildContext context, List<HomeSection> sections, {bool showMore = false}) {
     final strings = context.s;
+    final isStudyCafe = context.watch<AppSettingsState>().business.id == BusinessTemplate.studyCafe.id;
     return <Widget>[
       IconButton(
         tooltip: strings.t('search'),
@@ -284,7 +293,9 @@ class _HomeShellState extends State<HomeShell> {
           tooltip: Localizations.localeOf(context).languageCode == 'en' ? 'More' : 'المزيد',
           icon: const Icon(Icons.more_vert),
           onSelected: (value) {
-            if (value == 'hub') {
+            if (value == 'study') {
+              _openStudyCafe();
+            } else if (value == 'hub') {
               _openHub();
             } else if (value == 'extras') {
               _openExtras();
@@ -299,6 +310,16 @@ class _HomeShellState extends State<HomeShell> {
             }
           },
           itemBuilder: (context) => <PopupMenuEntry<String>>[
+            if (isStudyCafe)
+              const PopupMenuItem<String>(
+                value: 'study',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.local_library_outlined),
+                  title: Text('مكتبة الذاكرة'),
+                ),
+              ),
             const PopupMenuItem<String>(
               value: 'hub',
               child: ListTile(
@@ -473,6 +494,15 @@ class _HomeShellState extends State<HomeShell> {
                         onTap: () {
                           Navigator.pop(context);
                           _open(section);
+                        },
+                      ),
+                    if (settings.business.id == BusinessTemplate.studyCafe.id)
+                      ListTile(
+                        leading: const Icon(Icons.local_library_outlined),
+                        title: const Text('مكتبة المذاكرة'),
+                        onTap: () {
+                          Navigator.pop(context);
+                          _openStudyCafe();
                         },
                       ),
                     const Divider(),
