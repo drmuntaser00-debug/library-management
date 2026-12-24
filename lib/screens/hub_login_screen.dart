@@ -1,0 +1,331 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../data/repositories/settings_repository.dart';
+import '../l10n/app_strings.dart';
+import '../l10n/feature_strings.dart';
+import '../services/sync/hub_client_mode.dart';
+import '../services/sync/hub_login_flow.dart';
+import '../state/auth_state.dart';
+import '../state/branch_state.dart';
+import '../state/hub_mode_state.dart';
+import '../state/lan_sync_state.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+import '../widgets/app_card.dart';
+import '../widgets/app_page.dart';
+import '../widgets/app_snackbar.dart';
+import '../widgets/app_text_field.dart';
+import '../widgets/primary_button.dart';
+import '../widgets/secondary_button.dart';
+import '../widgets/section_header.dart';
+import 'home_shell.dart';
+
+/// دخول الموظف على سيرفر المدير مع بحث تلقائي على الشبكة.
+class HubLoginScreen extends StatefulWidget {
+  const HubLoginScreen({super.key});
+
+  @override
+  State<HubLoginScreen> createState() => _HubLoginScreenState();
+}
+
+class _HubLoginScreenState extends State<HubLoginScreen> {
+  late final HubModeState _state;
+  final TextEditingController _urlController = TextEditingController();
+  final TextEditingController _usernameController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  List<String> _foundHubs = <String>[];
+  bool _discovering = false;
+  bool _submitting = false;
+  bool _obscure = true;
+  String? _inlineError;
+
+  @override
+  void initState() {
+    super.initState();
+    _state = HubModeState(
+      service: context.read<HubClientService>(),
+      lanSync: context.read<LanSyncState>(),
+      settingsRepository: context.read<SettingsRepository>(),
+    );
+    _state.addListener(_onState);
+    _prefill();
+  }
+
+  Future<void> _prefill() async {
+    try {
+      final config = await context.read<HubClientService>().loadConfig();
+      if (!mounted) return;
+      setState(() {
+        if (config.hubUrl.isNotEmpty) _urlController.text = config.hubUrl;
+        if (config.username.isNotEmpty) _usernameController.text = config.username;
+      });
+    } catch (_) {}
+  }
+
+  void _onState() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _state.removeListener(_onState);
+    _urlController.dispose();
+    _usernameController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _searchHubs() async {
+    if (_discovering || _submitting) return;
+    final strings = context.s;
+    setState(() {
+      _discovering = true;
+      _foundHubs = <String>[];
+      _inlineError = null;
+    });
+    final urls = await _state.discover();
+    if (!mounted) return;
+    setState(() {
+      _discovering = false;
+      _foundHubs = urls;
+      if (urls.length == 1) _urlController.text = urls.first;
+    });
+    if (urls.isEmpty) {
+      showAppSnackBar(context, featureText(strings, 'hub_login_search_none'), type: AppSnackType.warning);
+    } else {
+      showAppSnackBar(
+        context,
+        featureFormat(strings, 'hub_login_search_found', <String, Object>{'count': urls.length}),
+        type: AppSnackType.success,
+      );
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_submitting) return;
+    final strings = context.s;
+    final url = _urlController.text.trim();
+    final username = _usernameController.text.trim();
+    final password = _passwordController.text;
+    if (normalizeHubUrl(url).isEmpty) {
+      _showError(featureText(strings, 'hub_login_err_invalid_url'));
+      return;
+    }
+    if (username.isEmpty) {
+      _showError(featureText(strings, 'hub_login_missing_username'));
+      return;
+    }
+    if (password.isEmpty) {
+      _showError(featureText(strings, 'hub_login_missing_password'));
+      return;
+    }
+    setState(() {
+      _submitting = true;
+      _inlineError = null;
+    });
+    final lanSync = context.read<LanSyncState>();
+    final authState = context.read<AuthState>();
+    final hubService = context.read<HubClientService>();
+    final okay = await _state.login(
+      hubUrl: url,
+      username: username,
+      password: password,
+      deviceId: lanSync.deviceId,
+      deviceName: lanSync.deviceName,
+      deviceModel: lanSync.deviceModel,
+    );
+    if (!mounted) return;
+    final session = _state.lastSession;
+    if (!okay || session == null) {
+      final message = featureText(strings, hubLoginErrorKey(_state.error));
+      setState(() {
+        _submitting = false;
+        _inlineError = message;
+      });
+      showAppSnackBar(context, message, type: AppSnackType.error);
+      return;
+    }
+    try {
+      await authState.signInWithHubSession(session);
+      hubService.startHeartbeat(
+        deviceId: lanSync.deviceId,
+        deviceName: lanSync.deviceName,
+        deviceModel: lanSync.deviceModel,
+        onError: (error) {
+          if ((error == 'HUB_AUTH_REQUIRED' || error == 'HUB_DEVICE_MISMATCH') &&
+              authState.isHubSession) {
+            authState.logout();
+          }
+        },
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _inlineError = featureText(strings, 'hub_login_err_generic');
+      });
+      return;
+    }
+    try {
+      await _state.syncNow();
+    } catch (_) {}
+    if (mounted) {
+      try {
+        await context.read<BranchState>().load();
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => const HomeShell()),
+      (route) => false,
+    );
+  }
+
+  void _showError(String message) {
+    setState(() => _inlineError = message);
+    if (!mounted) return;
+    showAppSnackBar(context, message, type: AppSnackType.error);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.s;
+    final colors = AppColors.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
+    return AppPage(
+      title: featureText(strings, 'hub_login_title'),
+      body: ListView(
+        padding: AppSpacing.pagePadding,
+        children: <Widget>[
+          AppCard(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Icon(Icons.dns_outlined, color: colors.info),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    featureText(strings, 'hub_login_subtitle'),
+                    style: TextStyle(color: colors.muted),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          SectionHeader(
+            title: featureText(strings, 'hub_login_server_title'),
+            icon: Icons.wifi_find_outlined,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                AppTextField(
+                  controller: _urlController,
+                  label: featureText(strings, 'hub_login_hub_url'),
+                  hint: 'http://192.168.1.20:8090',
+                  icon: Icons.link,
+                  keyboardType: TextInputType.url,
+                  enabled: !_submitting,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                AppSecondaryButton(
+                  label: _discovering
+                      ? featureText(strings, 'hub_login_searching')
+                      : featureText(strings, 'hub_login_search'),
+                  icon: Icons.search,
+                  expanded: true,
+                  onPressed: (_discovering || _submitting) ? null : _searchHubs,
+                ),
+                if (_foundHubs.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    featureText(strings, 'hub_login_found_hubs'),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  for (final hub in _foundHubs)
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.dns_outlined),
+                      title: Text(hub),
+                      trailing: _urlController.text.trim() == hub
+                          ? Icon(Icons.check_circle, color: colors.success)
+                          : null,
+                      onTap: _submitting
+                          ? null
+                          : () => setState(() => _urlController.text = hub),
+                    ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          SectionHeader(
+            title: featureText(strings, 'hub_login_account_title'),
+            icon: Icons.person_outline,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                AppTextField(
+                  controller: _usernameController,
+                  label: featureText(strings, 'hub_mode_username'),
+                  icon: Icons.badge_outlined,
+                  enabled: !_submitting,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                AppTextField(
+                  controller: _passwordController,
+                  label: featureText(strings, 'hub_mode_password'),
+                  icon: Icons.lock_outline,
+                  obscure: _obscure,
+                  enabled: !_submitting,
+                  onSubmitted: (_) => _submit(),
+                  suffixIcon: IconButton(
+                    icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility),
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  featureText(strings, 'hub_login_only_manager_note'),
+                  style: TextStyle(color: colors.muted, fontSize: 12),
+                ),
+                if (_inlineError != null) ...<Widget>[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    _inlineError!,
+                    style: TextStyle(color: errorColor, fontWeight: FontWeight.w600),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.md),
+                AppPrimaryButton(
+                  label: _submitting
+                      ? featureText(strings, 'hub_login_signing_in')
+                      : featureText(strings, 'hub_login_submit'),
+                  icon: Icons.login,
+                  loading: _submitting,
+                  expanded: true,
+                  onPressed: _submitting ? null : _submit,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            featureText(strings, 'hub_login_sync_note'),
+            style: TextStyle(color: colors.muted, fontSize: 12),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: AppSpacing.xxl),
+        ],
+      ),
+    );
+  }
+}
