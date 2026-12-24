@@ -9,6 +9,7 @@ import '../../data/repositories/restaurant_table_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../models/models.dart';
 import 'lan_menu_html.dart';
+import 'lan_portal_html.dart';
 
 /// سيرفر HTTP محلي خفيف (dart:io) لطلبات الزبائن عبر QR على نفس الواي فاي.
 /// يعمل بدون إنترنت تماماً ومقيد بالشبكة المحلية.
@@ -30,12 +31,14 @@ class LanOrderServer {
   int _port = 8080;
   String _token = '';
   bool _requireToken = true;
+  bool _captivePortal = false;
 
   bool get isRunning => _server != null;
   String? get ip => _ip;
   int get port => _port;
   String get token => _token;
   bool get requireToken => _requireToken;
+  bool get captivePortal => _captivePortal;
 
   /// عنوان المنيو الكامل (مع رقم الطاولة إن وجد).
   String? menuUrl({int? tableId}) {
@@ -47,7 +50,17 @@ class LanOrderServer {
     return 'http://$_ip:$_port/menu$qs';
   }
 
-  Future<bool> start({required int port, required bool requireToken}) async {
+  /// عنوان صفحة البوابة (Captive Portal) التي تفتح المنيو تلقائياً.
+  String? portalUrl() {
+    if (!isRunning || _ip == null) return null;
+    return 'http://$_ip:$_port/portal';
+  }
+
+  Future<bool> start({
+    required int port,
+    required bool requireToken,
+    bool captivePortal = false,
+  }) async {
     await stop();
     final safePort = port <= 0 || port > 65535 ? 8080 : port;
     final detected = await detectLanIp();
@@ -57,6 +70,7 @@ class LanOrderServer {
       _port = safePort;
       _ip = detected ?? '127.0.0.1';
       _requireToken = requireToken;
+      _captivePortal = captivePortal;
       _token = _generateToken();
       server.listen(
         (HttpRequest request) {
@@ -121,11 +135,60 @@ class LanOrderServer {
     return request.uri.queryParameters['k'] == _token;
   }
 
+  /// رابط المنيو مع رمز الجلسة إن كان مطلوباً (للتحويل من البوابة).
+  String _menuLocation(HttpRequest request) {
+    final query = Map<String, String>.from(request.uri.queryParameters);
+    if (_requireToken && _token.isNotEmpty) {
+      query['k'] = _token;
+    }
+    final qs = query.isEmpty ? '' : '?${Uri(queryParameters: query).query}';
+    return '/menu$qs';
+  }
+
+  String _portalLocation(HttpRequest request) {
+    final t = request.uri.queryParameters['t'];
+    final qs = (t == null || t.isEmpty) ? '' : '?t=${Uri.encodeQueryComponent(t)}';
+    return '/portal$qs';
+  }
+
+  Future<void> _servePortal(HttpRequest request) async {
+    final html = buildPortalHtml(
+      storeName: await _storeName(),
+      menuUrl: _menuLocation(request),
+    );
+    request.response.statusCode = 200;
+    request.response.headers.contentType = ContentType('text', 'html', charset: 'utf-8');
+    request.response.headers.set('Cache-Control', 'no-store');
+    request.response.write(html);
+    await request.response.close();
+  }
+
   Future<void> _handle(HttpRequest request) async {
     try {
       final path = request.uri.path;
-      if (path == '/' || path.isEmpty) {
-        await _redirect(request, '/menu${request.uri.hasQuery ? '?${request.uri.query}' : ''}');
+      final normalizedPath = path.isEmpty ? '/' : path;
+      if (normalizedPath == '/portal') {
+        if (!_captivePortal) {
+          await _writeJson(request, 404, <String, dynamic>{'error': 'NOT_FOUND'});
+          return;
+        }
+        await _servePortal(request);
+        return;
+      }
+      if (isCaptivePortalProbePath(normalizedPath)) {
+        if (_captivePortal) {
+          await _redirect(request, _portalLocation(request));
+        } else {
+          await _writeJson(request, 404, <String, dynamic>{'error': 'NOT_FOUND'});
+        }
+        return;
+      }
+      if (normalizedPath == '/') {
+        if (_captivePortal) {
+          await _redirect(request, _portalLocation(request));
+        } else {
+          await _redirect(request, _menuLocation(request));
+        }
         return;
       }
       if (!_authorized(request)) {
