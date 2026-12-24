@@ -7,7 +7,11 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../data/database/app_database.dart';
 import '../../data/repositories/settings_repository.dart';
+import '../../models/user.dart';
 import '../lan/lan_order_server.dart';
+import '../security/password_hasher.dart';
+import 'hub_permissions.dart';
+import 'hub_session.dart';
 import 'lan_sync_merge.dart';
 import 'sync_tables.dart';
 
@@ -19,6 +23,7 @@ import 'sync_tables.dart';
 ///   GET  /api/sync/devices         قائمة الأجهزة وآخر مزامنة لكل جهاز
 ///   POST /api/sync/push            دفع صفوف متغيرة (آخر تعديل يفوز)
 ///   GET  /api/sync/pull?since=..   سحب الصفوف المتغيرة بعد تاريخ
+///   POST /api/auth/login           دخول موظف باسم المستخدم وكلمة المرور واستلام رمز جلسة
 ///
 /// متوقف افتراضياً ولا يفتح أي منفذ إلا عند تشغيله صراحة من الإعدادات.
 class LanSyncHub {
@@ -41,8 +46,16 @@ class LanSyncHub {
 
   final Map<String, Map<String, dynamic>> _devices = <String, Map<String, dynamic>>{};
   final StreamController<void> _updates = StreamController<void>.broadcast();
+  final HubSessionStore _sessions = HubSessionStore();
+
+  /// منفذ الاكتشاف التلقائي على الشبكة المحلية (UDP).
+  static const int discoveryPort = 8095;
+  static const String discoveryRequest = 'LIBHUB_DISCOVER';
+
+  RawDatagramSocket? _discovery;
 
   bool get isRunning => _server != null;
+  HubSessionStore get sessions => _sessions;
   String? get ip => _ip;
   int get port => _port;
   String get token => _token;
@@ -65,7 +78,7 @@ class LanSyncHub {
       await _settingsRepository.setValue(kDeviceIdKey, saved);
     }
     _deviceId = saved;
-    _deviceName = await _settingsRepository.getString(kDeviceNameKey, fallback: 'جهاز ${saved.substring(0, 4)}');
+    _deviceName = await _settingsRepository.getString(kDeviceNameKey, fallback: 'جهاز ${saved.length >= 4 ? saved.substring(0, 4) : saved}');
     return _deviceId;
   }
 
@@ -81,6 +94,7 @@ class LanSyncHub {
       _ip = detected ?? '127.0.0.1';
       _token = token;
       server.listen(_handle, onError: (Object error, StackTrace stack) {}, cancelOnError: false);
+      await _startDiscovery();
       return true;
     } catch (_) {
       _server = null;
@@ -94,6 +108,49 @@ class LanSyncHub {
     if (server != null) {
       try {
         await server.close(force: true);
+      } catch (_) {}
+    }
+    _stopDiscovery();
+  }
+
+  Future<void> _startDiscovery() async {
+    _stopDiscovery();
+    try {
+      final socket = await RawDatagramSocket.bind(
+        InternetAddress.anyIPv4,
+        discoveryPort,
+        reuseAddress: true,
+      );
+      socket.broadcastEnabled = true;
+      socket.listen((event) {
+        if (event != RawSocketEvent.read) return;
+        final datagram = socket.receive();
+        if (datagram == null) return;
+        try {
+          final text = utf8.decode(datagram.data).trim();
+          if (text != discoveryRequest) return;
+          final address = _ip ?? '127.0.0.1';
+          final reply = jsonEncode(<String, dynamic>{
+            'type': 'LIBHUB',
+            'url': 'http://$address:$_port',
+            'name': _deviceName,
+            'deviceId': _deviceId,
+          });
+          socket.send(utf8.encode(reply), datagram.address, datagram.port);
+        } catch (_) {}
+      });
+      _discovery = socket;
+    } catch (_) {
+      _discovery = null;
+    }
+  }
+
+  void _stopDiscovery() {
+    final socket = _discovery;
+    _discovery = null;
+    if (socket != null) {
+      try {
+        socket.close();
       } catch (_) {}
     }
   }
@@ -113,19 +170,40 @@ class LanSyncHub {
     return buffer.toString();
   }
 
-  bool _authorized(HttpRequest request) {
-    if (_token.isEmpty) return true;
-    if (request.headers.value('x-sync-token') == _token) return true;
-    return request.uri.queryParameters['k'] == _token;
+  /// المصادقة: رمز جلسة مستخدم (Authorization: Bearer / x-session-token) أو رمز المركز.
+  _HubAuth _authFor(HttpRequest request) {
+    final header = request.headers.value(HttpHeaders.authorizationHeader) ?? '';
+    String? sessionToken;
+    if (header.toLowerCase().startsWith('bearer ')) {
+      sessionToken = header.substring(7).trim();
+    }
+    sessionToken ??= request.headers.value('x-session-token');
+    sessionToken ??= request.uri.queryParameters['s'];
+    if (sessionToken != null && sessionToken.isNotEmpty) {
+      final session = _sessions.resolve(sessionToken);
+      if (session != null) return _HubAuth.session(session);
+      return const _HubAuth.rejected();
+    }
+    if (_token.isEmpty ||
+        request.headers.value('x-sync-token') == _token ||
+        request.uri.queryParameters['k'] == _token) {
+      return const _HubAuth.master();
+    }
+    return const _HubAuth.rejected();
   }
 
   Future<void> _handle(HttpRequest request) async {
     try {
-      if (!_authorized(request)) {
-        await _writeJson(request, 403, <String, dynamic>{'error': 'FORBIDDEN'});
+      final path = request.uri.path;
+      if (path == '/api/auth/login' && request.method == 'POST') {
+        await _handleLogin(request);
         return;
       }
-      final path = request.uri.path;
+      final auth = _authFor(request);
+      if (auth.rejected) {
+        await _writeJson(request, 401, <String, dynamic>{'error': 'UNAUTHORIZED'});
+        return;
+      }
       if (path == '/api/sync/ping' && request.method == 'GET') {
         final device = request.uri.queryParameters['device'] ?? '';
         final name = request.uri.queryParameters['name'] ?? '';
@@ -171,7 +249,12 @@ class LanSyncHub {
         }
         final rawChanges = data['changes'];
         final changes = rawChanges is List ? rawChanges : const <dynamic>[];
-        final stats = await applyPushChanges(changes, deviceId: deviceId, deviceName: deviceName);
+        final stats = await applyPushChanges(
+          changes,
+          deviceId: deviceId,
+          deviceName: deviceName,
+          role: auth.role,
+        );
         final device = registerDevice(deviceId, deviceName);
         device['lastPushAt'] = DateTime.now().toIso8601String();
         device['pushedRows'] = (device['pushedRows'] as int? ?? 0) + stats.applied;
@@ -188,7 +271,7 @@ class LanSyncHub {
         final name = request.uri.queryParameters['name'] ?? '';
         final sinceRaw = request.uri.queryParameters['since'] ?? '';
         final since = DateTime.tryParse(sinceRaw) ?? DateTime.fromMillisecondsSinceEpoch(0);
-        final changes = await collectChangesSince(since);
+        final changes = await collectChangesSince(since, role: auth.role);
         if (device.isNotEmpty) {
           final d = registerDevice(device, name);
           d['lastPullAt'] = DateTime.now().toIso8601String();
@@ -207,6 +290,68 @@ class LanSyncHub {
       try {
         await _writeJson(request, 500, <String, dynamic>{'error': 'SERVER_ERROR'});
       } catch (_) {}
+    }
+  }
+
+  /// دخول موظف: يتحقق من اسم المستخدم وكلمة المرور من جدول users ويرجع رمز جلسة والدور.
+  Future<void> _handleLogin(HttpRequest request) async {
+    dynamic decoded;
+    try {
+      final body = await utf8.decoder.bind(request).join();
+      decoded = jsonDecode(body);
+    } catch (_) {
+      decoded = null;
+    }
+    if (decoded is! Map) {
+      await _writeJson(request, 400, <String, dynamic>{'error': 'INVALID_BODY'});
+      return;
+    }
+    final username = (decoded['username'] ?? '').toString().trim();
+    final password = (decoded['password'] ?? '').toString();
+    if (username.isEmpty || password.isEmpty) {
+      await _writeJson(request, 400, <String, dynamic>{'error': 'CREDENTIALS_REQUIRED'});
+      return;
+    }
+    try {
+      final rows = await _appDatabase.db.query(
+        'users',
+        where: 'username = ? AND deleted_at IS NULL AND is_active = 1',
+        whereArgs: <Object?>[username],
+        limit: 1,
+      );
+      if (rows.isEmpty) {
+        await _writeJson(request, 401, <String, dynamic>{'error': 'INVALID_CREDENTIALS'});
+        return;
+      }
+      final row = rows.first;
+      final hash = (row['password_hash'] as String?) ?? '';
+      final salt = (row['password_salt'] as String?) ?? '';
+      if (hash.isEmpty || !PasswordHasher.verify(password, salt, hash)) {
+        await _writeJson(request, 401, <String, dynamic>{'error': 'INVALID_CREDENTIALS'});
+        return;
+      }
+      final role = UserRole.fromString(row['role'] as String?);
+      final fullName = (row['full_name'] as String?) ?? username;
+      final jobTitle = row['job_title'] as String?;
+      final token = _sessions.issue(
+        userId: row['id'] is int ? row['id'] as int : int.tryParse('${row['id']}'),
+        username: (row['username'] as String?) ?? username,
+        role: role,
+        fullName: fullName,
+        jobTitle: jobTitle,
+      );
+      final session = _sessions.resolve(token);
+      await _writeJson(request, 200, <String, dynamic>{
+        'ok': true,
+        'token': token,
+        'role': role.value,
+        'username': username,
+        'fullName': fullName,
+        'jobTitle': jobTitle ?? '',
+        'expiresAt': session?.expiresAt.toIso8601String() ?? '',
+      });
+    } catch (_) {
+      await _writeJson(request, 500, <String, dynamic>{'error': 'LOGIN_FAILED'});
     }
   }
 
@@ -242,6 +387,7 @@ class LanSyncHub {
     List<dynamic> changes, {
     required String deviceId,
     String deviceName = '',
+    UserRole? role,
   }) async {
     final stats = LanSyncPushStats();
     final db = _appDatabase.db;
@@ -253,6 +399,10 @@ class LanSyncHub {
       final table = raw['table']?.toString() ?? '';
       final rowRaw = raw['row'];
       if (!SyncTables.entities.contains(table) || rowRaw is! Map) {
+        stats.rejected++;
+        continue;
+      }
+      if (role != null && !HubPermissions.canWriteTable(role, table)) {
         stats.rejected++;
         continue;
       }
@@ -298,12 +448,13 @@ class LanSyncHub {
     return stats;
   }
 
-  /// كل الصفوف المتغيرة بعد [since] من الجداول المسموحة.
-  Future<List<Map<String, dynamic>>> collectChangesSince(DateTime since) async {
+  /// كل الصفوف المتغيرة بعد [since] من الجداول المسموحة لدور المستخدم.
+  Future<List<Map<String, dynamic>>> collectChangesSince(DateTime since, {UserRole? role}) async {
     final db = _appDatabase.db;
     final iso = since.toIso8601String();
     final changes = <Map<String, dynamic>>[];
-    for (final table in SyncTables.entities) {
+    final tables = role == null ? SyncTables.entities : HubPermissions.readableTables(role);
+    for (final table in tables) {
       try {
         final rows = await db.query(table, where: 'updated_at > ?', whereArgs: <Object?>[iso]);
         for (final row in rows) {
@@ -323,4 +474,24 @@ class LanSyncHub {
     request.response.write(jsonEncode(body));
     await request.response.close();
   }
+}
+
+/// سياق مصادقة طلب على المركز: جلسة مستخدم بدور، أو رمز مركز كامل الصلاحيات، أو مرفوض.
+class _HubAuth {
+  const _HubAuth.master()
+      : rejected = false,
+        session = null;
+
+  const _HubAuth.session(HubSession this.session) : rejected = false;
+
+  const _HubAuth.rejected()
+      : rejected = true,
+        session = null;
+
+  final bool rejected;
+  final HubSession? session;
+
+  bool get isMaster => !rejected && session == null;
+
+  UserRole? get role => session?.role;
 }
