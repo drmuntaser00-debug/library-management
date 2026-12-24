@@ -62,16 +62,20 @@ class PublicBackupService {
   }
 
   /// إنشاء نسخة الآن في المجلد العام (مع التشفير إن وُجد PIN) وتدوير القديم.
-  Future<PublicBackupFile> saveNow({BackupService? backupService, String? pin}) async {
+  Future<PublicBackupFile> saveNow({
+    BackupService? backupService,
+    String? pin,
+    DateTime? at,
+  }) async {
     final service = backupService ?? BackupService(_appDatabase);
     final json = await service.exportToJson();
     final savedPin = await loadPin();
     final effectivePin = (pin ?? savedPin).trim();
     final content = effectivePin.isEmpty ? json : PublicBackupArchive.encrypt(json, effectivePin);
     final bridge = await _resolveBridge();
-    final now = DateTime.now();
-    final file = await bridge.save(PublicBackupArchive.backupFileName(now), content);
-    await service.markBackupDone(now);
+    final when = at ?? DateTime.now();
+    final file = await bridge.save(PublicBackupArchive.backupFileName(when), content);
+    await service.markBackupDone(when);
     await _rotate(bridge, await keepCount());
     return file;
   }
@@ -131,7 +135,7 @@ class PublicBackupService {
       final at = now ?? DateTime.now();
       final last = await BackupService(_appDatabase).lastBackupAt();
       if (!autoBackupDue(last, at)) return false;
-      await saveNow();
+      await saveNow(at: at);
       return true;
     } catch (_) {
       return false;

@@ -78,9 +78,10 @@ void main() {
       expect(HubPermissions.canWriteTable(UserRole.cashier, 'sales'), isTrue);
       expect(HubPermissions.canReadTable(UserRole.cashier, 'sales'), isTrue);
       expect(HubPermissions.canWriteTable(UserRole.cashier, 'products'), isFalse);
+      expect(HubPermissions.canReadTable(UserRole.cashier, 'products'), isFalse);
       expect(HubPermissions.canWriteTable(UserRole.cashier, 'users'), isFalse);
       expect(HubPermissions.canReadTable(UserRole.cashier, 'users'), isFalse);
-      expect(HubPermissions.canReadTable(UserRole.cashier, 'debts'), isFalse);
+      expect(HubPermissions.canReadTable(UserRole.cashier, 'employees'), isFalse);
     });
 
     test('kitchen only reads sales-side tables and cannot write users or products', () {

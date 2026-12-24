@@ -1,5 +1,4 @@
 import 'app_strings.dart';
-import 'strings_en.dart';
 
 /// نصوص ميزة التحديث من داخل التطبيق ومداخل القائمة الجانبية.
 const Map<String, String> _updateAr = <String, String>{
