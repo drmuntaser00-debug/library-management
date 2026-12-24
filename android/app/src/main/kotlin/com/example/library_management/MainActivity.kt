@@ -6,11 +6,14 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
 import android.content.ContentUris
 import android.content.ContentValues
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.Settings
+import androidx.core.content.FileProvider
 import java.io.File
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -20,12 +23,14 @@ import java.util.UUID
 
 /**
  * FlutterFragmentActivity حتى يعمل local_auth (بصمة/وجه) على أندرويد،
- * مع قناة الطباعة عبر البلوتوث الكلاسيكي (SPP) لطابعات ESC/POS الحرارية
- * وقناة النسخ الاحتياطي في مجلد التنزيلات العام.
+ * مع قناة الطباعة عبر البلوتوث الكلاسيكي (SPP) لطابعات ESC/POS الحرارية،
+ * وقناة النسخ الاحتياطي في مجلد التنزيلات العام،
+ * وقناة تثبيت تحديثات التطبيق (APK من GitHub Releases).
  */
 class MainActivity : FlutterFragmentActivity() {
     private val channelName = "pally/library_management/bluetooth_printer"
     private val backupChannelName = "pally/library_management/public_backup"
+    private val updateChannelName = "pally/library_management/app_update"
     private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     private var socket: BluetoothSocket? = null
 
@@ -94,6 +99,55 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, updateChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "canInstallPackages" -> result.success(canInstallPackages())
+                    "openInstallPermissionSettings" -> result.success(openInstallPermissionSettings())
+                    "installApk" -> {
+                        val path = call.argument<String>("path") ?: ""
+                        try {
+                            installApk(path)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("INSTALL_FAILED", e.message ?: "install failed", null)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun canInstallPackages(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+        return packageManager.canRequestPackageInstalls()
+    }
+
+    private fun openInstallPermissionSettings(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        return try {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:$packageName")
+            )
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun installApk(path: String) {
+        val file = File(path)
+        if (!file.exists()) throw IOException("APK_NOT_FOUND")
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startActivity(intent)
     }
 
     private fun hasBackupStoragePermission(): Boolean {

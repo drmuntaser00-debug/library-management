@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- ملفات APK المنزّلة للتحديث من داخل التطبيق (تخزن في cache/app_updates) -->
+    <cache-path name="app_updates" path="app_updates/" />
+    <external-cache-path name="app_updates_ext" path="app_updates/" />
+</paths>
