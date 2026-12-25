@@ -1,0 +1,52 @@
+name: Apply relay server file (one-off)
+
+on:
+  push:
+    paths:
+      - '.github/workflows/relay_apply.yml'
+      - 'tmp/relay_apply/part1.b64'
+      - 'tmp/relay_apply/part2.b64'
+      - 'tmp/relay_apply/part3.b64'
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    name: Decode relay_server.dart and commit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Decode and verify relay_server.dart
+        run: |
+          set -euo pipefail
+          python3 - <<'EOF'
+          import base64, gzip, hashlib, pathlib, sys
+          parts = [pathlib.Path('tmp/relay_apply/part%d.b64' % i).read_text().strip() for i in (1, 2, 3)]
+          raw = ''.join(parts)
+          data = gzip.decompress(base64.b64decode(raw))
+          sha = hashlib.sha256(data).hexdigest()
+          print('decoded bytes:', len(data))
+          print('sha256:', sha)
+          expected = 'c30409f85eb867d355858a3481b894c4a69ca87cf79d9663f7a5fb8953c08ad8'
+          if sha != expected:
+              print('SHA MISMATCH - refusing to commit')
+              sys.exit(1)
+          target = pathlib.Path('lib/services/relay/relay_server.dart')
+          target.parent.mkdir(parents=True, exist_ok=True)
+          target.write_bytes(data)
+          print('wrote', target, target.stat().st_size, 'bytes')
+          EOF
+
+      - name: Commit relay_server.dart and remove the temp files
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add lib/services/relay/relay_server.dart
+          git rm -f .github/workflows/relay_apply.yml tmp/relay_apply/part1.b64 tmp/relay_apply/part2.b64 tmp/relay_apply/part3.b64
+          git commit -m "fix(sync): add missing relay_server.dart so relay_state compiles"
+          git push origin HEAD:main
