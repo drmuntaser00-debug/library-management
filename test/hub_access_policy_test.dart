@@ -8,7 +8,6 @@ void main() {
       for (final role in <UserRole>[
         UserRole.superAdmin,
         UserRole.admin,
-        UserRole.branch_manager,
       ]) {
         expect(HubAccessPolicy.isManagerRole(role), isTrue);
         expect(
@@ -30,8 +29,10 @@ void main() {
       }
     });
 
-    test('staff accounts sign in from any device', () {
+    test('branch managers and staff accounts sign in from any device', () {
+      expect(HubAccessPolicy.isManagerRole(UserRole.branch_manager), isFalse);
       for (final role in <UserRole>[
+        UserRole.branch_manager,
         UserRole.cashier,
         UserRole.kitchen,
         UserRole.employee,

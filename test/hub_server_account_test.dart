@@ -77,6 +77,11 @@ void main() {
 
     test('manager accounts are blocked from other devices, staff are not', () async {
       await auth.createUser(username: 'boss', password: 'secret123', role: UserRole.admin);
+      await auth.createUser(
+        username: 'branchboss',
+        password: 'secret123',
+        role: UserRole.branch_manager,
+      );
       await auth.createUser(username: 'cashier1', password: 'secret123', role: UserRole.cashier);
       await expectLater(
         hub.verifyLogin(
@@ -100,6 +105,14 @@ void main() {
         fromServerDevice: false,
       );
       expect(staff, isNotNull);
+      final branchManager = await hub.verifyLogin(
+        username: 'branchboss',
+        password: 'secret123',
+        deviceId: 'dev-phone',
+        fromServerDevice: false,
+      );
+      expect(branchManager, isNotNull);
+      expect(branchManager!.role, UserRole.branch_manager);
       final boss = await hub.verifyLogin(
         username: 'boss',
         password: 'secret123',

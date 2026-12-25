@@ -14,15 +14,14 @@ enum HubLoginVerdict {
 
 /// سياسة الدخول على المركز:
 /// - حساب السيرفر (الجهاز) منفصل عن حسابات الأشخاص، ويدخل فقط من جهاز السيرفر.
-/// - حسابات المدراء (مدير عام/مدير/مدير فرع) تدخل فقط من جهاز السيرفر.
-/// - باقي الموظفين يدخلوا من أي جهاز.
+/// - حسابات المدراء (مدير عام/مدير) تدخل فقط من جهاز السيرفر.
+/// - مدير الفرع وباقي الموظفين يدخلوا من أي جهاز على الشبكة.
 class HubAccessPolicy {
   HubAccessPolicy._();
 
   static const Set<UserRole> managerRoles = <UserRole>{
     UserRole.superAdmin,
     UserRole.admin,
-    UserRole.branch_manager,
   };
 
   static bool isManagerRole(UserRole role) => managerRoles.contains(role);
