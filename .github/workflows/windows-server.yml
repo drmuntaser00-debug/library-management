@@ -43,8 +43,11 @@ jobs:
         timeout-minutes: 10
         run: flutter test
 
-      - name: Build Windows release
-        run: flutter build windows --release
+      - name: Build Windows release (network server app)
+        shell: bash
+        run: |
+          bash tool/ci/apply_server_flavor.sh windows
+          flutter build windows --release -t lib/main_server.dart
 
       - name: Package build output
         shell: pwsh

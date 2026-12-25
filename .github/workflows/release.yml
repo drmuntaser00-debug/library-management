@@ -1,27 +1,42 @@
-name: Release APK
+name: Build all platforms
+
+# يبني التطبيقين (SaaS + سيرفر الشبكة) لكل المنصات:
+# أندرويد (APK)، آيفون (IPA غير موقّع للتثبيت بـ LiveContainer)، ويندوز (zip)، لينكس (tar.gz).
+# - على فرع feat/saas-platform: الملفات بتطلع كـ Artifacts للتجربة قبل الدمج.
+# - تشغيل يدوي برقم إصدار: الملفات بتترفع على GitHub Release بالأسماء اللي التحديث
+#   من جوه التطبيق بيدور عليها.
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to attach the APK to (e.g. v1.0.0)'
-        required: true
-        default: 'v1.0.0'
+        description: 'Release tag to publish (e.g. v3.0.0). Leave empty to only build.'
+        required: false
+        default: ''
+  push:
+    branches: [ feat/saas-platform ]
 
 permissions:
   contents: write
 
+concurrency:
+  group: build-all-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.44.0'
+
 jobs:
-  release-apk:
-    name: Build APK and attach to release
+  android:
+    name: Android APKs
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
       KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
       KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
-
       - name: Configure release signing key
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -30,56 +45,174 @@ jobs:
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/release.p12
             echo "Using signing keystore from repository secrets"
           else
-            echo "Using committed signing keystore android/app/release.p12"
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret is missing, using the committed keystore"
           fi
-
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.44.0'
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-
-      - name: Prepare missing binary assets (fonts + images)
-        run: bash tool/ci/prepare_assets.sh
-
+      - run: bash tool/ci/prepare_assets.sh
       - name: Tune Gradle memory for GitHub runners
+        run: sed -i 's/-Xmx8G/-Xmx3G/g; s/-XX:MaxMetaspaceSize=4G/-XX:MaxMetaspaceSize=1G/g' android/gradle.properties || true
+      - run: flutter pub get
+      - name: Tests
+        run: flutter test
+      - name: SaaS app APK
         run: |
-          sed -i 's/-Xmx8G/-Xmx3G/g; s/-XX:MaxMetaspaceSize=4G/-XX:MaxMetaspaceSize=1G/g' android/gradle.properties || true
-
-      - name: flutter pub get
-        run: flutter pub get
-
-      - name: Build release APK (official app)
-        run: flutter build apk --release --android-skip-build-dependency-validation
-
-      - name: Keep official APK as library-management.apk
-        run: |
+          flutter build apk --release --android-skip-build-dependency-validation
           cp build/app/outputs/flutter-apk/app-release.apk library-management.apk
-          ls -lh library-management.apk
-
-      - name: Build release APK (network server app)
+      - name: Network server APK
         env:
           SERVER_APP: '1'
         run: |
-          flutter clean
-          flutter pub get
           flutter build apk --release -t lib/main_server.dart --android-skip-build-dependency-validation
           cp build/app/outputs/flutter-apk/app-release.apk library-management-server.apk
-          ls -lh library-management-server.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: |
+            library-management.apk
+            library-management-server.apk
+          if-no-files-found: error
 
-      - name: Publish both APKs to the GitHub release
+  ios:
+    name: iOS unsigned IPAs
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: bash tool/ci/prepare_assets.sh
+      - run: flutter pub get
+      - run: cd ios && pod install --repo-update
+      - name: SaaS app IPA
+        run: |
+          flutter build ios --release --no-codesign
+          rm -rf Payload && mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
+          zip -qry library-management.ipa Payload
+      - name: Network server IPA
+        run: |
+          bash tool/ci/apply_server_flavor.sh ios
+          flutter build ios --release --no-codesign -t lib/main_server.dart
+          rm -rf Payload && mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
+          zip -qry library-management-server.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: |
+            library-management.ipa
+            library-management-server.ipa
+          if-no-files-found: error
+
+  windows:
+    name: Windows apps
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter config --enable-windows-desktop
+      - shell: bash
+        run: bash tool/ci/prepare_assets.sh
+      - run: flutter pub get
+      - name: SaaS app
+        shell: pwsh
+        run: |
+          flutter build windows --release
+          $dir = (Get-ChildItem -Path build\windows -Recurse -Filter library_management.exe | Select-Object -First 1).Directory.FullName
+          Compress-Archive -Path (Join-Path $dir '*') -DestinationPath library-management-windows.zip -Force
+      - name: Network server app
+        shell: pwsh
+        run: |
+          bash tool/ci/apply_server_flavor.sh windows
+          flutter build windows --release -t lib/main_server.dart
+          $exe = Get-ChildItem -Path build\windows -Recurse -Filter library_management.exe | Select-Object -First 1
+          $dir = $exe.Directory.FullName
+          Rename-Item -Path $exe.FullName -NewName 'library_management_server.exe'
+          Compress-Archive -Path (Join-Path $dir '*') -DestinationPath library-management-windows-server.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            library-management-windows.zip
+            library-management-windows-server.zip
+          if-no-files-found: error
+
+  linux:
+    name: Linux apps
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux build tools and libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev \
+            libsecret-1-dev libjsoncpp-dev libayatana-appindicator3-dev libwebkit2gtk-4.1-dev
+          # إضافة تسجيل الدخول في Appwrite بتطلب webkit2gtk-4.0 (اتشال من أوبونتو 24.04)،
+          # و4.1 بنفس الواجهة، فبنعرّفها بالاسم القديم وقت البناء بس.
+          mkdir -p "$RUNNER_TEMP/pc"
+          cp /usr/lib/x86_64-linux-gnu/pkgconfig/webkit2gtk-4.1.pc "$RUNNER_TEMP/pc/webkit2gtk-4.0.pc"
+          echo "PKG_CONFIG_PATH=$RUNNER_TEMP/pc" >> "$GITHUB_ENV"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter config --enable-linux-desktop
+      - run: bash tool/ci/prepare_assets.sh
+      - run: flutter pub get
+      - name: SaaS app
+        run: |
+          flutter build linux --release
+          tar -czf library-management-linux.tar.gz -C build/linux/x64/release/bundle .
+      - name: Network server app
+        run: |
+          bash tool/ci/apply_server_flavor.sh linux
+          rm -rf build/linux
+          flutter build linux --release -t lib/main_server.dart
+          tar -czf library-management-linux-server.tar.gz -C build/linux/x64/release/bundle .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            library-management-linux.tar.gz
+            library-management-linux-server.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub release
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.tag != ''
+    needs: [android, ios, windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Upload files to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.event.inputs.tag }}
         run: |
+          ls -lh dist
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "$TAG" --notes "تحديث التطبيق — $TAG"
+            gh release create "$TAG" --title "$TAG" --notes "تحديث المنصة — $TAG"
           fi
-          gh release upload "$TAG" library-management.apk library-management-server.apk --clobber
+          gh release upload "$TAG" dist/* --clobber
