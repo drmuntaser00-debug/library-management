@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../data/database/app_database.dart';
+import '../../data/database/id_ranges.dart';
 import '../../data/repositories/settings_repository.dart';
 import 'lan_sync_client.dart';
 import 'lan_sync_merge.dart';
@@ -146,6 +147,7 @@ class HubClientSession {
     this.branchId,
     this.userId,
     this.allowedScreens,
+    this.idSlot,
   });
 
   final String hubUrl;
@@ -159,6 +161,9 @@ class HubClientSession {
 
   /// الشاشات اللي المدير حددها (null = حسب الدور).
   final List<String>? allowedScreens;
+
+  /// خانة أرقام الصفوف اللي السيرفر ادّاها للجهاز ده (انظر IdRanges).
+  final int? idSlot;
 }
 
 /// قراءة قائمة الشاشات من رد السيرفر أو من الإعدادات المحفوظة.
@@ -241,6 +246,7 @@ class HubClientAuth {
         allowedScreens: decoded['customScreens'] == true
             ? (parseAllowedScreensJson(decoded['allowedScreens']) ?? const <String>[])
             : null,
+        idSlot: integer(decoded['idSlot']),
       );
     } on HubAuthException {
       rethrow;
@@ -451,6 +457,10 @@ class HubClientService {
         allowedScreens: session.allowedScreens,
       ),
     );
+    final slot = session.idSlot;
+    if (slot != null && slot > 0) {
+      await IdRanges.apply(_appDatabase.db, slot);
+    }
     return session;
   }
 

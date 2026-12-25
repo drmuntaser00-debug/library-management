@@ -10,7 +10,9 @@ import '../../state/app_events.dart';
 import '../../utils/formatters.dart';
 import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
+import '../database/id_ranges.dart';
 import '../database/app_database.dart';
+import '../database/id_ranges.dart';
 import 'product_repository.dart';
 import '../../services/security/current_actor.dart';
 
@@ -132,12 +134,15 @@ class SalesRepository {
       final tendered = (paidAmount.isFinite && paidAmount > 0) ? round2(paidAmount) : 0.0;
       final changeAmount = totals.change;
 
-      final countRows = await txn.rawQuery('SELECT COALESCE(MAX(id), 0) AS c FROM sales');
-      final nextNumber = ((countRows.first['c'] as int?) ?? 0) + 1;
+      // كل جهاز بيرقّم فواتيره في نطاقه، والرقم فيه خانة الجهاز عشان ما يتكررش.
+      final idSlot = await IdRanges.currentSlot(txn);
+      final nextNumber = (await IdRanges.localMax(txn, 'sales', idSlot)) + 1;
       final stamp = '${nowDate.year}'
           '${nowDate.month.toString().padLeft(2, '0')}'
           '${nowDate.day.toString().padLeft(2, '0')}';
-      final invoiceNumber = 'INV-$stamp-${nextNumber.toString().padLeft(4, '0')}';
+      final serial = nextNumber.toString().padLeft(4, '0');
+      final invoiceNumber =
+          idSlot == 0 ? 'INV-$stamp-$serial' : 'INV-$stamp-D$idSlot-$serial';
       final resolvedCustomer = (customerName == null || customerName.trim().isEmpty)
           ? (subscriber?.name ?? 'عميل نقدي')
           : customerName.trim();

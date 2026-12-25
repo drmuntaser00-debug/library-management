@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:sqflite/sqflite.dart';
 
 import '../../data/database/app_database.dart';
+import '../../data/database/id_ranges.dart';
 import '../../data/repositories/attendance_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../models/user.dart';
@@ -1088,6 +1089,7 @@ class LanSyncHub {
         'isServerAccount': HubServerAccount.isReservedUsername(session.username),
         'expiresAt': session.expiresAt.toIso8601String(),
         ...await _accessJson(_HubAuth.session(session)),
+        'idSlot': await idSlotFor(session.deviceId),
       });
     } on HubLoginRejected catch (e) {
       await _audit(
@@ -1270,6 +1272,36 @@ class LanSyncHub {
       }
     }
     return stats;
+  }
+
+  static const String kIdSlotsKey = 'hub_id_slots_v1';
+
+  /// خانة أرقام الصفوف لكل جهاز (انظر IdRanges). السيرفر نفسه خانته 0،
+  /// وكل جهاز جديد بياخد الخانة اللي بعدها وبتفضل ثابتة له.
+  Future<int> idSlotFor(String deviceId) async {
+    final id = deviceId.trim();
+    if (id.isEmpty || id == _deviceId) return 0;
+    final raw = await _settingsRepository.getString(kIdSlotsKey, fallback: '');
+    var slots = <String, int>{};
+    try {
+      final decoded = raw.isEmpty ? null : jsonDecode(raw);
+      if (decoded is Map) {
+        slots = <String, int>{
+          for (final entry in decoded.entries)
+            if (entry.value is int) '${entry.key}': entry.value as int,
+        };
+      }
+    } catch (_) {}
+    final existing = slots[id];
+    if (existing != null && existing > 0) return existing;
+    var next = 1;
+    for (final value in slots.values) {
+      if (value >= next) next = value + 1;
+    }
+    if (next > IdRanges.maxSlot) return 0;
+    slots[id] = next;
+    await _settingsRepository.setValue(kIdSlotsKey, jsonEncode(slots));
+    return next;
   }
 
   /// الشاشات اللي المدير حددها لصاحب الجلسة (من جدول المستخدمين مباشرة،
