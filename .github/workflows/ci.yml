@@ -67,12 +67,10 @@ jobs:
       - name: flutter pub get
         run: flutter pub get
 
-      - name: flutter analyze (non-blocking)
-        continue-on-error: true
+      - name: flutter analyze (required)
         run: flutter analyze
 
-      - name: flutter test (non-blocking)
-        continue-on-error: true
+      - name: flutter test (required)
         timeout-minutes: 8
         run: flutter test
 
