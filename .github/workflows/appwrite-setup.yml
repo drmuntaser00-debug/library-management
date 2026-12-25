@@ -1,0 +1,81 @@
+name: Appwrite setup
+
+# يجهّز مشروع Appwrite للاشتراكات مرة واحدة (وبيتعاد بأمان):
+# الجداول، فريق platform-admins، دالة licensing ومفاتيحها السرية، والمفتاح العام في التطبيق.
+# محتاج سر واحد في GitHub: APPWRITE_API_KEY (مفتاح API من كونسول Appwrite).
+# اختياري: APPWRITE_ADMIN_EMAIL عشان حسابك يتضاف لفريق مالكي المنصة.
+
+on:
+  workflow_dispatch:
+    inputs:
+      rotate:
+        description: 'Make new keys (old licenses stop working). Leave false.'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: appwrite-setup
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    env:
+      APPWRITE_ENDPOINT: https://fra.cloud.appwrite.io/v1
+      APPWRITE_PROJECT_ID: 6b2ed83d000aab747361
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check the API key secret
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+        run: |
+          if [ -z "$APPWRITE_API_KEY" ]; then
+            echo "::error::Add the APPWRITE_API_KEY secret in Settings > Secrets and variables > Actions first."
+            exit 1
+          fi
+      - name: Appwrite CLI
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+        run: |
+          npm install -g appwrite-cli@29
+          appwrite client --endpoint "$APPWRITE_ENDPOINT" --project-id "$APPWRITE_PROJECT_ID" --key "$APPWRITE_API_KEY" >/dev/null
+      - name: Tables, team and function settings
+        run: |
+          appwrite push table --all --force
+          appwrite push team --all --force
+          appwrite push function --function-id licensing --no-code --force
+      - name: Signing keys and platform owner
+        id: keys
+        working-directory: functions/licensing
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          APPWRITE_ADMIN_EMAIL: ${{ secrets.APPWRITE_ADMIN_EMAIL }}
+          ROTATE: ${{ inputs.rotate }}
+          PUBLIC_KEY_FILE: ${{ github.workspace }}/lib/services/licensing/license_public_key.dart
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          node setup.mjs
+      - name: Deploy the licensing function
+        run: appwrite push function --function-id licensing --force
+      - name: Put the public key in the apps and rebuild
+        if: steps.keys.outputs.keys_changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add lib/services/licensing/license_public_key.dart
+          git commit -m "chore(licensing): set the subscription public key"
+          git push origin HEAD:main
+          git push origin HEAD:feat/saas-platform || true
+          gh workflow run release.yml --ref main

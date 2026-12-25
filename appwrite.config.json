@@ -287,8 +287,14 @@
             "timeout": 15,
             "entrypoint": "src/main.js",
             "commands": "npm install --omit=dev",
-            "ignore": "node_modules\ntest",
+            "ignore": "node_modules\ntest\nsetup.mjs\nkeygen.js",
             "path": "functions/licensing"
+        }
+    ],
+    "teams": [
+        {
+            "$id": "platform-admins",
+            "name": "platform-admins"
         }
     ]
 }

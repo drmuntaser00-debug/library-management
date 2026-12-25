@@ -57,23 +57,20 @@ appwrite push functions --function-id licensing
 الاشتراك شهادة موقّعة بمفتاح خاص موجود في دالة `licensing` بس. التطبيق فيه المفتاح العام،
 فيقدر يتأكد من الشهادة أوفلاين، لكن ما يقدرش يعمل شهادة جديدة.
 
-1. على جهازك:
-   ```bash
-   cd functions/licensing
-   node keygen.js
-   ```
-   هيطبع 3 سطور. ما تبعتهمش لحد ولا تحطهم في الشات.
-2. في الكونسول: Functions > licensing > Settings > Variables، ضيف (واختار Secret):
-   - `LICENSE_PRIVATE_KEY` = السطر الأول
-   - `CODE_PEPPER` = السطر التاني
-   - اختياري: `LIFETIME_LIMIT` = عدد أكواد مدى الحياة المسموح (الافتراضي 10)
-   بعدها اعمل Redeploy للدالة.
-3. `LICENSE_PUBLIC_KEY` (السطر التالت، مش سري):
-   - GitHub: Settings > Secrets and variables > Actions > Variables > New variable، الاسم `LICENSE_PUBLIC_KEY`.
-   - Codemagic: Environment variables بنفس الاسم للـ workflows بتاعة iOS.
-   أي نسخة اتبنت من غيره بتطلع «نسخة تطوير» من غير قفل، فما توزعهاش.
-4. فريق مالكي المنصة: Auth > Teams > Create team بالـ ID `platform-admins`، وضيف حسابك فيه.
-   بعدها لما تدخل بحسابك في «الحساب الأونلاين» هيظهرلك «إصدار أكواد التفعيل».
+التجهيز كله بيعمله سير عمل «Appwrite setup» على GitHub: الجداول، وفريق `platform-admins`،
+والدالة ومفاتيحها السرية (بتتعمل جوه GitHub وتتحط في Appwrite على طول، ومحدش بيشوفها)،
+والمفتاح العام بيتكتب في التطبيق تلقائيًا.
+
+المطلوب منك:
+1. Appwrite > المشروع > Overview > API Keys > Create API key، واختار الصلاحيات:
+   Databases وTables وColumns وIndexes (قراءة وكتابة)، وFunctions (قراءة وكتابة)، وTeams (قراءة وكتابة).
+2. GitHub > الريبو > Settings > Secrets and variables > Actions > New repository secret:
+   - `APPWRITE_API_KEY` = المفتاح اللي عملته.
+   - اختياري: `APPWRITE_ADMIN_EMAIL` = بريد حسابك على المنصة، عشان يتضاف لفريق مالكي المنصة.
+3. Actions > Appwrite setup > Run workflow (أو قول لـ Claude يشغّله).
+
+لو عايز تعمل كل ده يدوي من غير GitHub: `node functions/licensing/keygen.js` على جهازك، وحط أول سطرين
+كمتغيرات Secret في الدالة، والسطر التالت في `lib/services/licensing/license_public_key.dart`.
 
 ### إصدار الأكواد
 

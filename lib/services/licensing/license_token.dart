@@ -3,11 +3,15 @@ import 'dart:convert';
 import 'package:cryptography/cryptography.dart';
 
 import 'license_plans.dart';
+import 'license_public_key.dart';
 
 /// المفتاح العام اللي بيتحقق بيه التطبيق من شهادات الاشتراك.
 /// مش سري: بيتحط في التطبيق. المفتاح الخاص بيفضل في دالة Appwrite بس،
 /// فمحدش يقدر يعمل شهادة جديدة حتى لو فك التطبيق.
-const String kLicensePublicKey = String.fromEnvironment('LICENSE_PUBLIC_KEY');
+const String kLicensePublicKey = String.fromEnvironment(
+  'LICENSE_PUBLIC_KEY',
+  defaultValue: kCommittedLicensePublicKey,
+);
 
 /// شهادة اشتراك موقّعة من السيرفر ومربوطة بجهاز واحد.
 class LicenseToken {
