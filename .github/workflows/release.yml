@@ -13,6 +13,11 @@ on:
         description: 'Release tag to publish (e.g. v3.0.0). Leave empty to only build.'
         required: false
         default: ''
+      ios:
+        description: 'Also try the iOS job here (macOS runners have not been starting on this account; Codemagic builds the IPAs)'
+        type: boolean
+        required: false
+        default: false
   push:
     branches: [ feat/saas-platform ]
 
@@ -82,6 +87,9 @@ jobs:
 
   ios:
     name: iOS unsigned IPAs
+    # أجهزة macOS على GitHub مش بتبدأ على الحساب ده (اتلغت بعد 15 دقيقة انتظار)،
+    # فالـ IPA بيتبني على Codemagic (codemagic.yaml). هنا بيشتغل بس لو اخترته يدويًا.
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.ios == 'true'
     runs-on: macos-latest
     timeout-minutes: 90
     steps:
@@ -198,7 +206,7 @@ jobs:
   publish:
     name: Publish GitHub release
     if: github.event_name == 'workflow_dispatch' && github.event.inputs.tag != ''
-    needs: [android, ios, windows, linux]
+    needs: [android, windows, linux]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

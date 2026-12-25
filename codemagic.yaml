@@ -52,3 +52,67 @@ workflows:
         notify:
           success: true
           failure: true
+
+  ios-server-unsigned:
+    name: iOS unsigned IPA (network server app)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      flutter: 3.44.0
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Prepare missing assets
+        script: bash tool/ci/prepare_assets.sh || true
+      - name: Flutter precache iOS
+        script: flutter precache --ios
+      - name: Disable Swift Package Manager (use CocoaPods)
+        script: |
+          flutter config --no-enable-swift-package-manager
+          rm -rf ios/Flutter/ephemeral/Packages ios/.symlinks
+      - name: Get Flutter packages
+        script: flutter pub get
+      - name: Apply server flavor
+        script: bash tool/ci/apply_server_flavor.sh ios
+      - name: Point the build at the server entry point
+        script: |
+          if grep -q '^FLUTTER_TARGET=' ios/Flutter/Generated.xcconfig; then
+            sed -i '' 's#^FLUTTER_TARGET=.*#FLUTTER_TARGET=lib/main_server.dart#' ios/Flutter/Generated.xcconfig
+          else
+            echo 'FLUTTER_TARGET=lib/main_server.dart' >> ios/Flutter/Generated.xcconfig
+          fi
+          grep FLUTTER_TARGET ios/Flutter/Generated.xcconfig
+      - name: Raise iOS deployment target to 15.0
+        script: |
+          sed -i '' "s/platform :ios, '13.0'/platform :ios, '15.0'/g" ios/Podfile || true
+          sed -i '' "s/platform :ios, '12.0'/platform :ios, '15.0'/g" ios/Podfile || true
+          sed -i '' "s/= '13.0'/= '15.0'/g" ios/Podfile || true
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 13.0/IPHONEOS_DEPLOYMENT_TARGET = 15.0/g' ios/Runner.xcodeproj/project.pbxproj || true
+          /usr/libexec/PlistBuddy -c "Set :MinimumOSVersion 15.0" ios/Flutter/AppFrameworkInfo.plist || true
+      - name: CocoaPods install
+        script: |
+          cd ios && rm -rf Pods Podfile.lock && pod install --repo-update
+      - name: Patch Pods deployment target
+        script: |
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 13.0/IPHONEOS_DEPLOYMENT_TARGET = 15.0/g' ios/Pods/Pods.xcodeproj/project.pbxproj || true
+          find ios/Pods -name '*.xcconfig' -exec sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET=13.0/IPHONEOS_DEPLOYMENT_TARGET=15.0/g' {} + || true
+      - name: Build iOS unsigned
+        script: |
+          set -o pipefail
+          cd ios
+          xcodebuild -workspace Runner.xcworkspace -scheme Runner -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -archivePath "$CM_BUILD_DIR/build/ios/Runner.xcarchive" archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" IPHONEOS_DEPLOYMENT_TARGET=15.0
+      - name: Package unsigned IPA
+        script: |
+          cd "$CM_BUILD_DIR/build/ios/Runner.xcarchive/Products/Applications"
+          mkdir -p Payload
+          cp -R Runner.app Payload/
+          zip -r "$CM_BUILD_DIR/build/ios/library-management-server.ipa" Payload
+    artifacts:
+      - build/ios/library-management-server.ipa
+    publishing:
+      email:
+        recipients:
+          - drmuntaser00@icloud.com
+        notify:
+          success: true
+          failure: true
