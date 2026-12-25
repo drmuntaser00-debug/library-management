@@ -2,10 +2,6 @@ name: Apply hub join links
 
 on:
   workflow_dispatch:
-    inputs:
-      archive_url:
-        description: 'Direct HTTPS URL of a tar.gz containing repo-relative paths'
-        required: true
 
 permissions:
   contents: write
@@ -20,18 +16,13 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Fetch and extract archive
-        env:
-          ARCHIVE_URL: ${{ inputs.archive_url }}
+      - name: Apply bundled patch
         run: |
           set -euo pipefail
-          case "$ARCHIVE_URL" in
-            https://*) ;;
-            *) echo "archive_url must start with https://"; exit 1;;
-          esac
-          curl -fsSL --retry 3 --max-time 300 -o /tmp/hubjoin.tar.gz "$ARCHIVE_URL"
-          ls -lh /tmp/hubjoin.tar.gz
-          tar xzf /tmp/hubjoin.tar.gz -C .
+          base64 -d .github/hubjoin.patch.b64 | gunzip > /tmp/hubjoin.patch
+          if ! git apply --whitespace=nowarn /tmp/hubjoin.patch; then
+            patch -p1 --forward < /tmp/hubjoin.patch
+          fi
           git status --short | head -100
 
       - name: Commit and push
