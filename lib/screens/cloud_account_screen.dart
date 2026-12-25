@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/license_strings.dart';
+import '../state/license_controller.dart';
+import 'licensing/issue_codes_screen.dart';
+import 'licensing/plan_license_screen.dart';
+
 import '../data/repositories/settings_repository.dart';
 import '../domain/verticals/business_template.dart';
 import '../l10n/app_strings.dart';
@@ -132,27 +137,18 @@ class _CloudAccountScreenState extends State<CloudAccountScreen> {
     final theme = Theme.of(context);
     final lang = Localizations.localeOf(context).languageCode;
     final sync = context.watch<OutboxSyncService>();
-    final plan = cloud.plan;
+    final license = context.watch<LicenseController>();
     final business = BusinessTemplate.byId(cloud.business.isEmpty ? null : cloud.business);
     final last = sync.lastSyncAt;
-    String planLine;
-    Color planColor;
-    if (plan == null) {
-      planLine = cloudText(strings, 'cloud_plan_unknown');
-      planColor = colors.muted;
-    } else if (plan.isTrial) {
-      planLine = cloudText(strings, 'cloud_plan_trial').replaceAll('{days}', '${plan.daysLeft ?? 0}');
-      planColor = plan.isActive ? colors.info : colors.danger;
-    } else if (plan.isActive) {
-      final until = plan.expiresAt == null ? '' : DateFormat('yyyy/MM/dd').format(plan.expiresAt!.toLocal());
-      planLine = cloudText(strings, 'cloud_plan_active')
-          .replaceAll('{plan}', plan.plan)
-          .replaceAll('{until}', until);
-      planColor = colors.success;
-    } else {
-      planLine = cloudText(strings, 'cloud_plan_expired');
-      planColor = colors.danger;
-    }
+    final planColor = license.isLocked
+        ? colors.danger
+        : (license.access == LicenseAccess.trial ? colors.info : colors.success);
+    final expires = license.state.expiresAt;
+    final planLine = license.isLocked
+        ? licText(strings, 'lic_status_locked')
+        : expires == null
+            ? licText(strings, 'lic_ends_never')
+            : licText(strings, 'lic_ends_at', <String, Object>{'date': DateFormat('yyyy/MM/dd').format(expires)});
     return ListView(
       padding: AppSpacing.pagePadding,
       children: <Widget>[
@@ -189,12 +185,22 @@ class _CloudAccountScreenState extends State<CloudAccountScreen> {
                 leading: Icon(Icons.workspace_premium_outlined, color: planColor),
                 title: Text(cloudText(strings, 'cloud_plan')),
                 subtitle: Text(planLine, style: TextStyle(color: planColor)),
-                trailing: IconButton(
-                  tooltip: strings.t('refresh'),
-                  icon: const Icon(Icons.refresh),
-                  onPressed: cloud.refreshPlan,
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const PlanLicenseScreen()),
                 ),
               ),
+              if (cloud.isPlatformAdmin) ...<Widget>[
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(Icons.key_outlined, color: colors.info),
+                  title: Text(licText(strings, 'issue_title')),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const IssueCodesScreen()),
+                  ),
+                ),
+              ],
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.cloud_sync_outlined),

@@ -16,10 +16,6 @@ class CloudConfig {
   /// قاعدة البيانات والجداول (معرّفة في appwrite.config.json في جذر المشروع).
   static const String databaseId = 'platform';
   static const String syncTable = 'sync_rows';
-  static const String plansTable = 'tenant_plans';
-
-  /// مدة التجربة المجانية لأي محل جديد.
-  static const int trialDays = 14;
 
   /// كل قد إيه الجهاز بيزامن مع السحابة وهو شغال.
   static const Duration autoSyncInterval = Duration(minutes: 2);

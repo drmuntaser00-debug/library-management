@@ -20,6 +20,7 @@ import 'data/repositories/settings_repository.dart';
 import 'data/repositories/study_cafe_repository.dart';
 import 'data/repositories/subscriber_repository.dart';
 import 'data/repositories/subscription_plan_repository.dart';
+import 'services/licensing/license_api.dart';
 import 'data/repositories/supplier_repository.dart';
 import 'data/repositories/tenant_subscription_repository.dart';
 import 'services/backup/backup_service.dart';
@@ -120,8 +121,13 @@ Future<void> main() async {
     settingsRepository: settingsRepository,
   );
   final syncRealtime = SyncRealtime(service: hubClientService);
-  final licenseController = LicenseController(settingsRepository);
+  // الاشتراك: شهادة موقّعة من دالة licensing على Appwrite ومربوطة بالجهاز.
+  final licenseController = LicenseController(api: AppwriteLicenseApi(cloudAccount.client))
+    ..tenantProvider = (() => cloudAccount.isSignedIn ? cloudAccount.teamId : null);
   await licenseController.load();
+  // الأجهزة المتصلة بسيرفر المحل بتشتغل باشتراكه.
+  hubClientService.onLicense = (raw) => licenseController.acceptRelayed(raw);
+  hubClientService.onDisconnected = () => licenseController.clearRelayed();
 
   final relayState = RelayState(
     appDatabase: database,
@@ -152,8 +158,7 @@ Future<void> main() async {
   hubClientService.loadConfig().then((c) => connectedToServer = c.isClient && c.isConfigured).catchError((_) => false);
   syncService.cloudRemote = () {
     if (connectedToServer) return null;
-    final plan = cloudAccount.plan;
-    if (plan != null && !plan.isActive) return null;
+    if (licenseController.isLocked) return null;
     return cloudAccount.remoteDataSource();
   };
   void startCloudSync() {

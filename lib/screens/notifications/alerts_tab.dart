@@ -29,7 +29,7 @@ import '../backup_center_screen.dart';
 import '../clients_screen.dart';
 import '../inventory_screen.dart';
 import '../kitchen_display_screen.dart';
-import '../tenant_subscription_screen.dart';
+import '../licensing/plan_license_screen.dart';
 
 /// تبويب التنبيهات الذكية: كل ما يحتاج انتباه صاحب النشاط في مكان واحد.
 class AlertsTab extends StatefulWidget {
@@ -138,7 +138,7 @@ class _AlertsTabState extends State<AlertsTab> with LiveRefresh<AlertsTab> {
         target = const BackupCenterScreen();
         break;
       case HomeSection.subscription:
-        target = const TenantSubscriptionScreen();
+        target = const PlanLicenseScreen();
         break;
       case HomeSection.clients:
         target = const ClientsScreen();

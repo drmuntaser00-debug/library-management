@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'screens/licensing/license_gate.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
@@ -64,6 +65,7 @@ class _ServerAppState extends State<ServerApp> {
         GlobalCupertinoLocalizations.delegate,
       ],
       home: const ServerHomeScreen(),
+      builder: (context, child) => LicenseGate(allowServerLogin: false, child: child ?? const SizedBox.shrink()),
     );
   }
 }

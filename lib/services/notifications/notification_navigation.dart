@@ -10,7 +10,7 @@ import '../../screens/extras/shifts_screen.dart';
 import '../../screens/inventory_screen.dart';
 import '../../screens/kitchen_display_screen.dart';
 import '../../screens/notifications_screen.dart';
-import '../../screens/tenant_subscription_screen.dart';
+import '../../screens/licensing/plan_license_screen.dart';
 import '../../l10n/app_strings.dart';
 import '../../services/security/permissions.dart';
 import '../../state/auth_state.dart';
@@ -40,7 +40,7 @@ Widget screenForNotificationPayload(String? payload) {
     case 'backup':
       return const SectionHost(titleKey: 'nav_backup', child: BackupCenterScreen());
     case 'subscription':
-      return const SectionHost(titleKey: 'nav_subscription', child: TenantSubscriptionScreen());
+      return const SectionHost(titleKey: 'nav_subscription', child: PlanLicenseScreen());
     case 'licenses':
       return const LicenseAlertsScreen();
     case 'clients':

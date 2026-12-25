@@ -49,6 +49,19 @@ void main() {
     return session.token;
   }
 
+  test('staff login carries the server subscription so the device can use it', () async {
+    hub.licenseTokenProvider = () => 'signed.license';
+    await AuthRepository(db).createUser(username: 'lic1', password: 'secret123', role: UserRole.cashier);
+    final session = await HubClientAuth.login(
+      hubUrl: 'http://127.0.0.1:$port',
+      username: 'lic1',
+      password: 'secret123',
+      deviceId: 'dev-lic1',
+    );
+    expect(session.license, 'signed.license');
+    hub.licenseTokenProvider = () => null;
+  });
+
   test('receipt lines survive the trip to the server', () {
     const line = ReceiptLine('الإجمالي 50', bold: true, align: ReceiptAlign.end, barcode: false);
     final back = ReceiptLine.fromJson(line.toJson())!;

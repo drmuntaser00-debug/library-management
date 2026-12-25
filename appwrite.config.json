@@ -6,7 +6,8 @@
         "services": {
             "account": true,
             "teams": true,
-            "databases": true
+            "databases": true,
+            "functions": true
         },
         "auth": {
             "methods": {
@@ -29,48 +30,265 @@
     "tables": [
         {
             "$id": "sync_rows",
-            "$permissions": ["create(\"users\")"],
+            "$permissions": [
+                "create(\"users\")"
+            ],
             "databaseId": "platform",
             "name": "sync_rows",
             "enabled": true,
             "rowSecurity": true,
             "columns": [
-                { "key": "tenant", "type": "varchar", "required": true, "size": 36 },
-                { "key": "tbl", "type": "varchar", "required": true, "size": 40 },
-                { "key": "row_id", "type": "varchar", "required": true, "size": 24 },
-                { "key": "data", "type": "longtext", "required": false },
-                { "key": "deleted", "type": "boolean", "required": false, "default": false },
-                { "key": "changed_at", "type": "varchar", "required": false, "size": 40 }
+                {
+                    "key": "tenant",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 36
+                },
+                {
+                    "key": "tbl",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 40
+                },
+                {
+                    "key": "row_id",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 24
+                },
+                {
+                    "key": "data",
+                    "type": "longtext",
+                    "required": false
+                },
+                {
+                    "key": "deleted",
+                    "type": "boolean",
+                    "required": false,
+                    "default": false
+                },
+                {
+                    "key": "changed_at",
+                    "type": "varchar",
+                    "required": false,
+                    "size": 40
+                }
             ],
             "indexes": [
                 {
                     "key": "idx_tenant_updated",
                     "type": "key",
-                    "columns": ["tenant", "$updatedAt"],
-                    "orders": ["ASC", "ASC"]
+                    "columns": [
+                        "tenant",
+                        "$updatedAt"
+                    ],
+                    "orders": [
+                        "ASC",
+                        "ASC"
+                    ]
                 },
                 {
                     "key": "idx_tenant_row",
                     "type": "unique",
-                    "columns": ["tenant", "tbl", "row_id"],
-                    "orders": ["ASC", "ASC", "ASC"]
+                    "columns": [
+                        "tenant",
+                        "tbl",
+                        "row_id"
+                    ],
+                    "orders": [
+                        "ASC",
+                        "ASC",
+                        "ASC"
+                    ]
                 }
             ]
         },
         {
-            "$id": "tenant_plans",
+            "$id": "activation_codes",
             "$permissions": [],
             "databaseId": "platform",
-            "name": "tenant_plans",
+            "name": "activation_codes",
             "enabled": true,
-            "rowSecurity": true,
+            "rowSecurity": false,
             "columns": [
-                { "key": "plan", "type": "varchar", "required": true, "size": 40 },
-                { "key": "status", "type": "varchar", "required": true, "size": 20 },
-                { "key": "expires_at", "type": "datetime", "required": false },
-                { "key": "note", "type": "varchar", "required": false, "size": 500 }
+                {
+                    "key": "code_hash",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 64
+                },
+                {
+                    "key": "tier",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 16
+                },
+                {
+                    "key": "plan",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 16
+                },
+                {
+                    "key": "note",
+                    "type": "varchar",
+                    "required": false,
+                    "size": 200
+                },
+                {
+                    "key": "created_by",
+                    "type": "varchar",
+                    "required": false,
+                    "size": 36
+                }
             ],
-            "indexes": []
+            "indexes": [
+                {
+                    "key": "idx_code_hash",
+                    "type": "unique",
+                    "columns": [
+                        "code_hash"
+                    ],
+                    "orders": [
+                        "ASC"
+                    ]
+                },
+                {
+                    "key": "idx_plan",
+                    "type": "key",
+                    "columns": [
+                        "plan"
+                    ],
+                    "orders": [
+                        "ASC"
+                    ]
+                }
+            ]
+        },
+        {
+            "$id": "activations",
+            "$permissions": [],
+            "databaseId": "platform",
+            "name": "activations",
+            "enabled": true,
+            "rowSecurity": false,
+            "columns": [
+                {
+                    "key": "kind",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 8
+                },
+                {
+                    "key": "tier",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 16
+                },
+                {
+                    "key": "plan",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 16
+                },
+                {
+                    "key": "device",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 64
+                },
+                {
+                    "key": "tenant",
+                    "type": "varchar",
+                    "required": false,
+                    "size": 36
+                },
+                {
+                    "key": "user_id",
+                    "type": "varchar",
+                    "required": false,
+                    "size": 36
+                },
+                {
+                    "key": "code_ref",
+                    "type": "varchar",
+                    "required": false,
+                    "size": 12
+                },
+                {
+                    "key": "issued_at",
+                    "type": "datetime",
+                    "required": true
+                },
+                {
+                    "key": "expires_at",
+                    "type": "datetime",
+                    "required": false
+                },
+                {
+                    "key": "revoked",
+                    "type": "boolean",
+                    "required": false,
+                    "default": false
+                }
+            ],
+            "indexes": [
+                {
+                    "key": "idx_device",
+                    "type": "key",
+                    "columns": [
+                        "device",
+                        "kind",
+                        "revoked",
+                        "issued_at"
+                    ],
+                    "orders": [
+                        "ASC",
+                        "ASC",
+                        "ASC",
+                        "DESC"
+                    ]
+                },
+                {
+                    "key": "idx_plan_kind",
+                    "type": "key",
+                    "columns": [
+                        "plan",
+                        "kind"
+                    ],
+                    "orders": [
+                        "ASC",
+                        "ASC"
+                    ]
+                }
+            ]
+        }
+    ],
+    "functions": [
+        {
+            "$id": "licensing",
+            "name": "licensing",
+            "enabled": true,
+            "logging": true,
+            "runtime": "node-22",
+            "buildSpecification": "s-1vcpu-512mb",
+            "runtimeSpecification": "s-1vcpu-512mb",
+            "deploymentRetention": 7,
+            "execute": [
+                "any"
+            ],
+            "scopes": [
+                "rows.read",
+                "rows.write",
+                "teams.read"
+            ],
+            "events": [],
+            "schedule": "",
+            "timeout": 15,
+            "entrypoint": "src/main.js",
+            "commands": "npm install --omit=dev",
+            "ignore": "node_modules\ntest",
+            "path": "functions/licensing"
         }
     ]
 }

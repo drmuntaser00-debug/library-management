@@ -33,6 +33,7 @@ class MainActivity : FlutterFragmentActivity() {
     private val updateChannelName = "pally/library_management/app_update"
     private val quickActionsChannelName = "pally/library_management/quick_actions"
     private val deepLinkChannelName = "pally/library_management/deep_link"
+    private val deviceIdChannelName = "pally/library_management/device_id"
     private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     private var socket: BluetoothSocket? = null
     private var quickActionsChannel: MethodChannel? = null
@@ -140,6 +141,16 @@ class MainActivity : FlutterFragmentActivity() {
                             result.error("DELETE_FAILED", e.message ?: "delete failed", null)
                         }
                     }
+                    else -> result.notImplemented()
+                }
+            }
+        // معرّف الجهاز لربط الاشتراك بالجهاز (ANDROID_ID: ثابت للتطبيق على نفس الجهاز).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, deviceIdChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "androidId" -> result.success(
+                        Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
+                    )
                     else -> result.notImplemented()
                 }
             }

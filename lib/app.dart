@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'screens/licensing/license_gate.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -95,6 +96,7 @@ class _LibraryAppState extends State<LibraryApp> with WidgetsBindingObserver {
         GlobalCupertinoLocalizations.delegate,
       ],
       home: const SplashScreen(),
+      builder: (context, child) => LicenseGate(child: child ?? const SizedBox.shrink()),
     );
   }
 }

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/app_strings.dart';
 import '../../l10n/feature_strings.dart';
+import '../../l10n/license_strings.dart';
 import '../../navigation/home_section.dart';
 import '../../services/licensing/license_plans.dart';
 import '../../state/license_controller.dart';
@@ -11,10 +12,9 @@ import '../../theme/app_spacing.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_page.dart';
-import '../../widgets/app_snackbar.dart';
-import '../../widgets/app_text_field.dart';
-import '../../widgets/primary_button.dart';
 import '../../widgets/section_header.dart';
+import '../../widgets/primary_button.dart';
+import 'license_activation_card.dart';
 
 /// شاشة الخطة الحالية وحدودها وتفعيل كود الترخيص.
 class PlanLicenseScreen extends StatefulWidget {
@@ -25,42 +25,6 @@ class PlanLicenseScreen extends StatefulWidget {
 }
 
 class _PlanLicenseScreenState extends State<PlanLicenseScreen> {
-  final TextEditingController _codeController = TextEditingController();
-  bool _busy = false;
-
-  @override
-  void dispose() {
-    _codeController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _activate() async {
-    final strings = context.s;
-    final raw = _codeController.text.trim();
-    if (raw.isEmpty) return;
-    setState(() => _busy = true);
-    try {
-      final result = await context.read<LicenseController>().activate(raw);
-      if (!mounted) return;
-      if (result.valid) {
-        final tier = result.tier ?? LicenseTier.basic;
-        showAppSnackBar(
-          context,
-          featureFormat(strings, 'license_activated_ok', <String, Object>{
-            'tier': featureText(strings, _tierKey(tier)),
-          }),
-          type: AppSnackType.success,
-        );
-        _codeController.clear();
-      } else {
-        final key = result.error == 'EXPIRED_CODE' ? 'license_expired_code' : 'license_invalid_code';
-        showAppSnackBar(context, featureText(strings, key), type: AppSnackType.error);
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   static String _tierKey(LicenseTier tier) {
     switch (tier) {
       case LicenseTier.basic:
@@ -75,17 +39,29 @@ class _PlanLicenseScreenState extends State<PlanLicenseScreen> {
   String _limitText(AppStrings strings, int value) =>
       PlanLimits.isUnlimited(value) ? featureText(strings, 'license_unlimited') : '$value';
 
-  String _statusText(AppStrings strings, LicenseState state) {
-    if (state.activated) return featureText(strings, 'license_status_activated');
-    if (state.isTrial) return featureText(strings, 'license_status_trial');
-    return featureText(strings, 'license_status_basic');
+  String _statusText(AppStrings strings, LicenseController license) {
+    switch (license.access) {
+      case LicenseAccess.unconfigured:
+        return licText(strings, 'lic_status_dev');
+      case LicenseAccess.trial:
+        return licText(strings, 'lic_status_trial');
+      case LicenseAccess.active:
+        final token = license.token;
+        final plan = token == null ? '' : ' (${licPlanName(strings, token.plan)})';
+        return '${licText(strings, 'lic_status_active')}$plan';
+      case LicenseAccess.expired:
+        return licText(strings, 'lic_status_expired');
+      default:
+        return licText(strings, 'lic_status_locked');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final strings = context.s;
     final colors = AppColors.of(context);
-    final state = context.watch<LicenseController>().state;
+    final license = context.watch<LicenseController>();
+    final state = license.state;
     final tierName = featureText(strings, _tierKey(state.tier));
     return AppPage(
       title: featureText(strings, 'license_title'),
@@ -110,32 +86,36 @@ class _PlanLicenseScreenState extends State<PlanLicenseScreen> {
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  '${featureText(strings, 'license_status')}: ${_statusText(strings, state)}',
+                  '${featureText(strings, 'license_status')}: ${_statusText(strings, license)}',
                   style: TextStyle(color: colors.muted),
                 ),
-                if (state.isTrial && state.expiresAt != null) ...<Widget>[
+                if (license.access == LicenseAccess.trial || license.access == LicenseAccess.active) ...<Widget>[
                   const SizedBox(height: 4),
                   Text(
-                    featureFormat(strings, 'license_trial_ends', <String, Object>{
-                      'date': Formatters.date(state.expiresAt!),
-                    }),
+                    state.expiresAt == null
+                        ? licText(strings, 'lic_ends_never')
+                        : licText(strings, 'lic_ends_at', <String, Object>{
+                            'date': Formatters.dateTime(state.expiresAt!),
+                          }),
                     style: TextStyle(color: colors.muted),
                   ),
-                  if (state.daysLeft != null)
+                  if (state.expiresAt != null && state.daysLeft != null)
                     Text(
                       featureFormat(strings, 'license_days_left', <String, Object>{'days': state.daysLeft!}),
                       style: TextStyle(color: colors.muted),
                     ),
                 ],
-                if (state.activated) ...<Widget>[
+                if (license.viaServer) ...<Widget>[
                   const SizedBox(height: 4),
-                  Text(
-                    state.expiresAt == null
-                        ? featureText(strings, 'license_no_expiry')
-                        : featureFormat(strings, 'license_trial_ends', <String, Object>{
-                            'date': Formatters.date(state.expiresAt!),
-                          }),
-                    style: TextStyle(color: colors.muted),
+                  Text(licText(strings, 'lic_via_server'), style: TextStyle(color: colors.info)),
+                ],
+                if (license.deviceId != null) ...<Widget>[
+                  const SizedBox(height: 4),
+                  SelectableText(
+                    licText(strings, 'lic_device', <String, Object>{
+                      'id': license.deviceId!.substring(0, 12).toUpperCase(),
+                    }),
+                    style: TextStyle(color: colors.muted, fontSize: 12),
                   ),
                 ],
                 const SizedBox(height: AppSpacing.md),
@@ -174,28 +154,11 @@ class _PlanLicenseScreenState extends State<PlanLicenseScreen> {
             ),
           ),
           const SizedBox(height: AppSpacing.xl),
-          SectionHeader(title: featureText(strings, 'license_activate_title'), icon: Icons.key_outlined),
+          SectionHeader(title: licText(strings, 'lic_renew_title'), icon: Icons.key_outlined),
+          const SizedBox(height: 4),
+          Text(licText(strings, 'lic_renew_desc'), style: TextStyle(color: colors.muted, fontSize: 12.5)),
           const SizedBox(height: AppSpacing.sm),
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                AppTextField(
-                  controller: _codeController,
-                  label: featureText(strings, 'license_code_hint'),
-                  icon: Icons.vpn_key_outlined,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                AppPrimaryButton(
-                  label: featureText(strings, 'license_activate'),
-                  icon: Icons.verified_outlined,
-                  loading: _busy,
-                  expanded: true,
-                  onPressed: _busy ? null : _activate,
-                ),
-              ],
-            ),
-          ),
+          const LicenseActivationCard(),
           const SizedBox(height: AppSpacing.xl),
           SectionHeader(title: featureText(strings, 'license_plan_features'), icon: Icons.layers_outlined),
           const SizedBox(height: AppSpacing.sm),

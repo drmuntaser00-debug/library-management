@@ -10,34 +10,6 @@ import '../sync/sync_service.dart';
 import 'cloud_config.dart';
 import 'cloud_remote_data_source.dart';
 
-/// حالة اشتراك المحل في المنصة.
-class TenantPlan {
-  const TenantPlan({
-    required this.plan,
-    required this.status,
-    this.expiresAt,
-    this.isTrial = false,
-  });
-
-  final String plan;
-  final String status;
-  final DateTime? expiresAt;
-  final bool isTrial;
-
-  bool get isActive {
-    if (status != 'active' && status != 'trial') return false;
-    final expires = expiresAt;
-    return expires == null || expires.isAfter(DateTime.now());
-  }
-
-  int? get daysLeft {
-    final expires = expiresAt;
-    if (expires == null) return null;
-    final days = expires.difference(DateTime.now()).inHours / 24;
-    return days <= 0 ? 0 : days.ceil();
-  }
-}
-
 /// مخزن الصفوف على Appwrite (جدول sync_rows).
 class AppwriteRowStore implements CloudRowStore {
   AppwriteRowStore(this._tables);
@@ -143,18 +115,24 @@ class CloudAccountService extends ChangeNotifier {
   String _teamId = '';
   String _teamName = '';
   String _business = '';
-  DateTime? _teamCreatedAt;
-  TenantPlan? _plan;
+  bool _isPlatformAdmin = false;
   bool _busy = false;
   String? _lastError;
   Timer? _autoSync;
+
+  /// عميل Appwrite (بيستخدمه نظام الاشتراكات عشان ينادي دالة السيرفر بنفس الجلسة).
+  Client get client => _client;
 
   models.User? get user => _user;
   bool get isSignedIn => _user != null && _teamId.isNotEmpty;
   String get teamId => _teamId;
   String get teamName => _teamName;
   String get business => _business;
-  TenantPlan? get plan => _plan;
+  /// عضو في فريق مالكي المنصة (يقدر يصدر أكواد تفعيل).
+  bool get isPlatformAdmin => _isPlatformAdmin;
+
+  /// فريق مالكي المنصة على Appwrite (مش محل).
+  static const String platformAdminsTeam = 'platform-admins';
   bool get busy => _busy;
   String? get lastError => _lastError;
 
@@ -228,7 +206,7 @@ class CloudAccountService extends ChangeNotifier {
       _user = null;
       _teamId = '';
       _teamName = '';
-      _plan = null;
+      _isPlatformAdmin = false;
       await _settings.setValues(<String, String>{kTeamId: '', kTeamName: ''});
     });
   }
@@ -241,34 +219,6 @@ class CloudAccountService extends ChangeNotifier {
       _business = business;
       notifyListeners();
     } catch (_) {}
-  }
-
-  Future<void> refreshPlan() async {
-    if (!isSignedIn) return;
-    try {
-      final row = await _tables.getRow(
-        databaseId: CloudConfig.databaseId,
-        tableId: CloudConfig.plansTable,
-        rowId: _teamId,
-      );
-      _plan = TenantPlan(
-        plan: '${row.data['plan'] ?? 'basic'}',
-        status: '${row.data['status'] ?? 'active'}',
-        expiresAt: DateTime.tryParse('${row.data['expires_at'] ?? ''}'),
-      );
-    } on AppwriteException catch (e) {
-      if (e.code == 404) {
-        // لسه ما اشتركش: تجربة مجانية من يوم إنشاء المحل.
-        final start = _teamCreatedAt ?? DateTime.now();
-        _plan = TenantPlan(
-          plan: 'trial',
-          status: 'trial',
-          isTrial: true,
-          expiresAt: start.add(const Duration(days: CloudConfig.trialDays)),
-        );
-      }
-    } catch (_) {}
-    notifyListeners();
   }
 
   /// مزامنة تلقائية كل شوية طول ما المحل داخل.
@@ -288,12 +238,14 @@ class CloudAccountService extends ChangeNotifier {
   Future<void> _loadTeam() async {
     final saved = _teamId;
     final list = await _teams.list();
-    if (list.teams.isEmpty) {
+    _isPlatformAdmin = list.teams.any((t) => t.$id == platformAdminsTeam);
+    final shops = list.teams.where((t) => t.$id != platformAdminsTeam).toList();
+    if (shops.isEmpty) {
       _teamId = '';
       return;
     }
-    models.Team team = list.teams.first;
-    for (final t in list.teams) {
+    models.Team team = shops.first;
+    for (final t in shops) {
       if (t.$id == saved) team = t;
     }
     await _selectTeam(team);
@@ -302,11 +254,9 @@ class CloudAccountService extends ChangeNotifier {
   Future<void> _selectTeam(models.Team team) async {
     _teamId = team.$id;
     _teamName = team.name;
-    _teamCreatedAt = DateTime.tryParse(team.$createdAt);
     final prefs = team.prefs.data;
     _business = '${prefs['business'] ?? ''}';
     await _settings.setValues(<String, String>{kTeamId: _teamId, kTeamName: _teamName});
-    await refreshPlan();
   }
 
   Future<void> _run(Future<void> Function() body) async {

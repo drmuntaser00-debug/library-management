@@ -1,0 +1,14 @@
+{
+  "name": "licensing",
+  "version": "1.0.0",
+  "description": "Activation codes and signed device licenses for the SaaS platform",
+  "type": "module",
+  "main": "src/main.js",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "keygen": "node keygen.js"
+  },
+  "dependencies": {
+    "node-appwrite": "^33.1.0"
+  }
+}

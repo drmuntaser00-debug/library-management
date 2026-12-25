@@ -149,6 +149,7 @@ class HubClientSession {
     this.allowedScreens,
     this.idSlot,
     this.business = '',
+    this.license,
   });
 
   final String hubUrl;
@@ -168,6 +169,9 @@ class HubClientSession {
 
   /// نوع نشاط المحل المحفوظ على السيرفر (فاضي لو لسه ما اتحددش).
   final String business;
+
+  /// شهادة اشتراك المحل من السيرفر (الأجهزة المتصلة بتشتغل بيها).
+  final String? license;
 }
 
 /// قراءة قائمة الشاشات من رد السيرفر أو من الإعدادات المحفوظة.
@@ -252,6 +256,7 @@ class HubClientAuth {
             : null,
         idSlot: integer(decoded['idSlot']),
         business: '${decoded['business'] ?? ''}'.trim(),
+        license: decoded['license'] is String ? decoded['license'] as String : null,
       );
     } on HubAuthException {
       rethrow;
@@ -466,13 +471,21 @@ class HubClientService {
     if (slot != null && slot > 0) {
       await IdRanges.apply(_appDatabase.db, slot);
     }
+    onLicense?.call(session.license);
     return session;
   }
 
   Future<void> disconnect() async {
     final current = await loadConfig();
     await saveConfig(current.copyWith(mode: HubDeviceMode.standalone, token: ''));
+    onDisconnected?.call();
   }
+
+  /// شهادة اشتراك المحل وصلت من السيرفر (عند الدخول ومع كل نبضة).
+  void Function(String? license)? onLicense;
+
+  /// الجهاز اتفصل عن السيرفر.
+  void Function()? onDisconnected;
 
   static const String kLastSyncKey = 'hub_client_last_sync_at';
 
@@ -540,6 +553,7 @@ class HubClientService {
       if (decoded is! Map) return;
       final business = '${decoded['business'] ?? ''}'.trim();
       if (business.isNotEmpty) onBusinessChanged?.call(business);
+      if (decoded['license'] is String) onLicense?.call(decoded['license'] as String);
       if (!decoded.containsKey('customScreens')) return;
       final next = decoded['customScreens'] == true
           ? (parseAllowedScreensJson(decoded['allowedScreens']) ?? const <String>[])

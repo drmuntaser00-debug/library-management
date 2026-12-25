@@ -54,6 +54,9 @@ class LanSyncHub {
   /// بترجع null لو الطباعة نجحت أو كود الخطأ.
   Future<String?> Function(List<ReceiptLine> lines)? printHandler;
 
+  /// شهادة اشتراك السيرفر، بتتبعت للأجهزة اللي داخلة بحساب عشان تشتغل بيها.
+  String? Function()? licenseTokenProvider;
+
   /// إرسال أوامر ESC/POS خام لطابعة السيرفر (ملصقات، QR، فتح درج النقود).
   Future<String?> Function(List<int> bytes)? rawPrintHandler;
 
@@ -392,6 +395,8 @@ class LanSyncHub {
           'revision': _revision,
           'stream': true,
           if (auth.session != null) ...await _accessJson(auth),
+          if (auth.session != null && licenseTokenProvider?.call() != null)
+            'license': licenseTokenProvider!.call(),
           'business': await _businessType(),
         });
         return;
@@ -1114,6 +1119,7 @@ class LanSyncHub {
         ...await _accessJson(_HubAuth.session(session)),
         'idSlot': await idSlotFor(session.deviceId),
         'business': await _businessType(),
+        if (licenseTokenProvider?.call() != null) 'license': licenseTokenProvider!.call(),
       });
     } on HubLoginRejected catch (e) {
       await _audit(

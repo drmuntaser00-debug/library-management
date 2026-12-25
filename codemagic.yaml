@@ -18,6 +18,8 @@ workflows:
           rm -rf ios/Flutter/ephemeral/Packages ios/.symlinks
       - name: Get Flutter packages
         script: flutter pub get
+      - name: Entry point, obfuscation and subscription key
+        script: bash tool/ci/ios_xcconfig.sh lib/main.dart
       - name: Raise iOS deployment target to 15.0
         script: |
           sed -i '' "s/platform :ios, '13.0'/platform :ios, '15.0'/g" ios/Podfile || true
@@ -74,14 +76,8 @@ workflows:
         script: flutter pub get
       - name: Apply server flavor
         script: bash tool/ci/apply_server_flavor.sh ios
-      - name: Point the build at the server entry point
-        script: |
-          if grep -q '^FLUTTER_TARGET=' ios/Flutter/Generated.xcconfig; then
-            sed -i '' 's#^FLUTTER_TARGET=.*#FLUTTER_TARGET=lib/main_server.dart#' ios/Flutter/Generated.xcconfig
-          else
-            echo 'FLUTTER_TARGET=lib/main_server.dart' >> ios/Flutter/Generated.xcconfig
-          fi
-          grep FLUTTER_TARGET ios/Flutter/Generated.xcconfig
+      - name: Entry point, obfuscation and subscription key
+        script: bash tool/ci/ios_xcconfig.sh lib/main_server.dart
       - name: Raise iOS deployment target to 15.0
         script: |
           sed -i '' "s/platform :ios, '13.0'/platform :ios, '15.0'/g" ios/Podfile || true

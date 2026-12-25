@@ -32,7 +32,6 @@ import '../notifications_screen.dart';
 import '../public_backup_screen.dart';
 import '../system_settings_screen.dart';
 import '../tools_screen.dart';
-import '../tenant_subscription_screen.dart';
 import '../update_screen.dart';
 import '../user_management_screen.dart';
 import 'about_app_screen.dart';
@@ -212,17 +211,6 @@ class SettingsHubScreen extends StatelessWidget {
           icon: Icons.workspace_premium_outlined,
           title: hubText(strings, 'sh_subscription'),
           subtitle: hubText(strings, 'sh_subscription_sub'),
-          onTap: () => _pushSection(
-            context,
-            hubText(strings, 'sh_subscription'),
-            const TenantSubscriptionScreen(),
-          ),
-        ),
-        _tile(
-          context,
-          icon: Icons.verified_outlined,
-          title: featureText(strings, 'license_title'),
-          subtitle: featureText(strings, 'license_tier_basic_desc'),
           onTap: () => _push(context, const PlanLicenseScreen()),
         ),
         _tile(

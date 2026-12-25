@@ -19,7 +19,7 @@ on:
         required: false
         default: false
   push:
-    branches: [ feat/saas-platform ]
+    branches: [ main, feat/saas-platform ]
 
 permissions:
   contents: write
@@ -30,6 +30,8 @@ concurrency:
 
 env:
   FLUTTER_VERSION: '3.44.0'
+  # المفتاح العام للتحقق من شهادات الاشتراك (مش سري). من Settings > Variables.
+  LICENSE_PUBLIC_KEY: ${{ vars.LICENSE_PUBLIC_KEY }}
 
 jobs:
   android:
@@ -56,6 +58,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Signing certificate fingerprint (app refuses to run if re-signed)
+        run: |
+          PASS="${KEYSTORE_PASSWORD:-library123}"
+          SHA=$(keytool -list -v -keystore android/app/release.p12 -storetype PKCS12 -storepass "$PASS" | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':')
+          echo "APP_SIGNATURE_SHA256=$SHA" >> "$GITHUB_ENV"
+          echo "signing certificate SHA-256: $SHA"
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -69,13 +77,17 @@ jobs:
         run: flutter test
       - name: SaaS app APK
         run: |
-          flutter build apk --release --android-skip-build-dependency-validation
+          flutter build apk --release --android-skip-build-dependency-validation \
+            --obfuscate --split-debug-info=build/symbols/android \
+            --dart-define=LICENSE_PUBLIC_KEY="$LICENSE_PUBLIC_KEY" --dart-define=APP_SIGNATURE_SHA256="$APP_SIGNATURE_SHA256"
           cp build/app/outputs/flutter-apk/app-release.apk library-management.apk
       - name: Network server APK
         env:
           SERVER_APP: '1'
         run: |
-          flutter build apk --release -t lib/main_server.dart --android-skip-build-dependency-validation
+          flutter build apk --release -t lib/main_server.dart --android-skip-build-dependency-validation \
+            --obfuscate --split-debug-info=build/symbols/android-server \
+            --dart-define=LICENSE_PUBLIC_KEY="$LICENSE_PUBLIC_KEY" --dart-define=APP_SIGNATURE_SHA256="$APP_SIGNATURE_SHA256"
           cp build/app/outputs/flutter-apk/app-release.apk library-management-server.apk
       - uses: actions/upload-artifact@v4
         with:
@@ -83,6 +95,11 @@ jobs:
           path: |
             library-management.apk
             library-management-server.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: symbols-android
+          path: build/symbols
+          retention-days: 90
           if-no-files-found: error
 
   ios:
@@ -104,14 +121,16 @@ jobs:
       - run: cd ios && pod install --repo-update
       - name: SaaS app IPA
         run: |
-          flutter build ios --release --no-codesign
+          flutter build ios --release --no-codesign --obfuscate --split-debug-info=build/symbols/ios \
+            --dart-define=LICENSE_PUBLIC_KEY="$LICENSE_PUBLIC_KEY"
           rm -rf Payload && mkdir -p Payload
           cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
           zip -qry library-management.ipa Payload
       - name: Network server IPA
         run: |
           bash tool/ci/apply_server_flavor.sh ios
-          flutter build ios --release --no-codesign -t lib/main_server.dart
+          flutter build ios --release --no-codesign -t lib/main_server.dart --obfuscate --split-debug-info=build/symbols/ios-server \
+            --dart-define=LICENSE_PUBLIC_KEY="$LICENSE_PUBLIC_KEY"
           rm -rf Payload && mkdir -p Payload
           cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
           zip -qry library-management-server.ipa Payload
@@ -141,14 +160,14 @@ jobs:
       - name: SaaS app
         shell: pwsh
         run: |
-          flutter build windows --release
+          flutter build windows --release --obfuscate --split-debug-info=build/symbols/windows "--dart-define=LICENSE_PUBLIC_KEY=$env:LICENSE_PUBLIC_KEY"
           $dir = (Get-ChildItem -Path build\windows -Recurse -Filter library_management.exe | Select-Object -First 1).Directory.FullName
           Compress-Archive -Path (Join-Path $dir '*') -DestinationPath library-management-windows.zip -Force
       - name: Network server app
         shell: pwsh
         run: |
           bash tool/ci/apply_server_flavor.sh windows
-          flutter build windows --release -t lib/main_server.dart
+          flutter build windows --release -t lib/main_server.dart --obfuscate --split-debug-info=build/symbols/windows-server "--dart-define=LICENSE_PUBLIC_KEY=$env:LICENSE_PUBLIC_KEY"
           $exe = Get-ChildItem -Path build\windows -Recurse -Filter library_management.exe | Select-Object -First 1
           $dir = $exe.Directory.FullName
           Rename-Item -Path $exe.FullName -NewName 'library_management_server.exe'
@@ -160,6 +179,11 @@ jobs:
             library-management-windows.zip
             library-management-windows-server.zip
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: symbols-windows
+          path: build/symbols
+          retention-days: 90
 
   linux:
     name: Linux apps
@@ -187,13 +211,13 @@ jobs:
       - run: flutter pub get
       - name: SaaS app
         run: |
-          flutter build linux --release
+          flutter build linux --release --obfuscate --split-debug-info=build/symbols/linux --dart-define=LICENSE_PUBLIC_KEY="$LICENSE_PUBLIC_KEY"
           tar -czf library-management-linux.tar.gz -C build/linux/x64/release/bundle .
       - name: Network server app
         run: |
           bash tool/ci/apply_server_flavor.sh linux
           rm -rf build/linux
-          flutter build linux --release -t lib/main_server.dart
+          flutter build linux --release -t lib/main_server.dart --obfuscate --split-debug-info=build/symbols/linux-server --dart-define=LICENSE_PUBLIC_KEY="$LICENSE_PUBLIC_KEY"
           tar -czf library-management-linux-server.tar.gz -C build/linux/x64/release/bundle .
       - uses: actions/upload-artifact@v4
         with:
@@ -202,6 +226,11 @@ jobs:
             library-management-linux.tar.gz
             library-management-linux-server.tar.gz
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: symbols-linux
+          path: build/symbols
+          retention-days: 90
 
   publish:
     name: Publish GitHub release
@@ -213,6 +242,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: dist
+          pattern: '{android,windows,linux,ios}'
           merge-multiple: true
       - name: Upload files to the release
         env:

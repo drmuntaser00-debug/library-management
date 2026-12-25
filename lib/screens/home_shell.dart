@@ -52,7 +52,6 @@ import 'settings/settings_hub_screen.dart';
 import 'subscription_plans_screen.dart';
 import 'super_admin_dashboard.dart';
 import 'tables_screen.dart';
-import 'tenant_subscription_screen.dart';
 import 'tools_screen.dart';
 import 'user_management_screen.dart';
 
@@ -211,7 +210,7 @@ class _HomeShellState extends State<HomeShell> {
       case HomeSection.audit:
         return const AuditLogScreen();
       case HomeSection.subscription:
-        return const TenantSubscriptionScreen();
+        return const PlanLicenseScreen();
       case HomeSection.backup:
         return const BackupCenterScreen();
     }
