@@ -57,7 +57,9 @@ jobs:
           npm test
           node schema.mjs
       - name: Function settings
-        run: appwrite push function --function-id licensing --no-code --force
+        run: |
+          appwrite push function --function-id licensing --no-code --force 2>&1 | tee /tmp/push.log
+          ! grep -q "Error" /tmp/push.log
       - name: Signing keys and platform owner
         id: keys
         working-directory: functions/licensing
@@ -68,7 +70,9 @@ jobs:
           PUBLIC_KEY_FILE: ${{ github.workspace }}/lib/services/licensing/license_public_key.dart
         run: node setup.mjs
       - name: Deploy the licensing function
-        run: appwrite push function --function-id licensing --force
+        run: |
+          appwrite push function --function-id licensing --force 2>&1 | tee /tmp/deploy.log
+          ! grep -q "Error" /tmp/deploy.log
       - name: Put the public key in the apps and rebuild
         if: steps.keys.outputs.keys_changed == 'true'
         env:

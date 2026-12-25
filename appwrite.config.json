@@ -271,8 +271,8 @@
             "enabled": true,
             "logging": true,
             "runtime": "node-22",
-            "buildSpecification": "s-1vcpu-512mb",
-            "runtimeSpecification": "s-1vcpu-512mb",
+            "buildSpecification": "s-2vcpu-2gb",
+            "runtimeSpecification": "s-2vcpu-2gb",
             "deploymentRetention": 7,
             "execute": [
                 "any"
