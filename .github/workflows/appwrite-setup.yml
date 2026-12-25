@@ -48,11 +48,16 @@ jobs:
         run: |
           npm install -g appwrite-cli@29
           appwrite client --endpoint "$APPWRITE_ENDPOINT" --project-id "$APPWRITE_PROJECT_ID" --key "$APPWRITE_API_KEY" >/dev/null
-      - name: Tables, team and function settings
+      - name: Tables and team
+        working-directory: functions/licensing
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
         run: |
-          appwrite push table --all --force
-          appwrite push team --all --force
-          appwrite push function --function-id licensing --no-code --force
+          npm ci --no-audit --no-fund
+          npm test
+          node schema.mjs
+      - name: Function settings
+        run: appwrite push function --function-id licensing --no-code --force
       - name: Signing keys and platform owner
         id: keys
         working-directory: functions/licensing
@@ -61,10 +66,7 @@ jobs:
           APPWRITE_ADMIN_EMAIL: ${{ secrets.APPWRITE_ADMIN_EMAIL }}
           ROTATE: ${{ inputs.rotate }}
           PUBLIC_KEY_FILE: ${{ github.workspace }}/lib/services/licensing/license_public_key.dart
-        run: |
-          npm ci --no-audit --no-fund
-          npm test
-          node setup.mjs
+        run: node setup.mjs
       - name: Deploy the licensing function
         run: appwrite push function --function-id licensing --force
       - name: Put the public key in the apps and rebuild
