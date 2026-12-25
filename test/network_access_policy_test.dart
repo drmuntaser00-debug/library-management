@@ -9,8 +9,9 @@ void main() {
       );
       expect(rules.length, 3);
       expect(rules[0].prefixLength, 24);
-      expect(rules[1].prefixLength, 16);
+      expect(rules[1].prefixLength, 24);
       expect(rules[2].prefixLength, 32);
+      expect(rules[1].raw, '10.0.0.*');
       expect(NetworkAccessPolicy.parseRule('999.1.1.1'), isNull);
       expect(NetworkAccessPolicy.parseRule('192.168.1.0/40'), isNull);
       expect(NetworkAccessPolicy.parseRule('192.*.1.5'), isNull);
