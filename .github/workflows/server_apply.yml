@@ -14,7 +14,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-      - name: Apply bundle to main
+      - name: Apply bundle to main (code files only)
         run: |
           set -euo pipefail
           base64 -d .github/server_bundle.b64 > /tmp/bundle.tar.gz
@@ -23,8 +23,7 @@ jobs:
           mkdir -p lib/services/relay
           cp /tmp/bundle/lib/services/relay/relay_server.dart lib/services/relay/relay_server.dart
           cp /tmp/bundle/android/app/src/main/res/drawable/ic_server_launcher.xml android/app/src/main/res/drawable/ic_server_launcher.xml
-          cp /tmp/bundle/.github/workflows/server-apk.yml .github/workflows/server-apk.yml
-          for f in .github/workflows/release.yml android/app/build.gradle.kts android/app/src/main/AndroidManifest.xml lib/main.dart lib/services/update/app_update_service.dart lib/screens/system_settings_screen.dart lib/screens/tools_screen.dart lib/screens/settings/settings_hub_screen.dart lib/screens/server/server_home_screen.dart; do
+          for f in android/app/build.gradle.kts android/app/src/main/AndroidManifest.xml lib/main.dart lib/services/update/app_update_service.dart lib/screens/system_settings_screen.dart lib/screens/tools_screen.dart lib/screens/settings/settings_hub_screen.dart lib/screens/server/server_home_screen.dart; do
             cp "/tmp/bundle/$f" "$f"
           done
           python3 - <<'PY'
@@ -42,14 +41,17 @@ jobs:
           else:
               print('app_nav already patched')
           PY
-          git rm -q .github/server_bundle.b64 .github/workflows/server_apply.yml
+          git rm -q .github/server_bundle.b64
           git add -A
+          git reset -q -- .github/workflows
           git status --short | head -40
-          git -c user.name='Munther' -c user.email='drmuntaser00@icloud.com' commit -m "feat(server): add relay node server, SERVER_APP network-server build, server APK workflow, in-app update button"
+          git -c user.name='Munther' -c user.email='drmuntaser00@icloud.com' commit -m "feat(server): add relay node server, SERVER_APP network-server build, in-app update button"
+          pushed=0
           for i in 1 2 3 4; do
             git fetch origin main || true
             git rebase origin/main || git rebase --abort || true
-            if git push origin HEAD:main; then echo pushed; break; fi
+            if git push origin HEAD:main; then pushed=1; break; fi
             sleep 6
           done
+          test "$pushed" = "1"
           git log -1 --format='%H %s'
