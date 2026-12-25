@@ -331,6 +331,7 @@ class _HubModeScreenState extends State<HubModeScreen> {
     final strings = context.s;
     final colors = AppColors.of(context);
     final lanSync = context.watch<LanSyncState>();
+    final authState = context.watch<AuthState>();
     final license = context.watch<LicenseController>().state;
     if (!license.hasFeature(LicenseFeature.hub) && !license.isTrial) {
       return AppPage(
@@ -343,6 +344,12 @@ class _HubModeScreenState extends State<HubModeScreen> {
     final clientConfig = _state.config;
     final lastSync = _state.lastSyncAt;
     final syncRealtime = context.read<SyncRealtime>();
+    // جهاز السيرفر نفسه: مش شاشة عميل — قسم «وضع الموظف (كلينت)» يظهر
+    // للأجهزة التانية اللي عايزة تتوصّل كعميل بس.
+    final isServerDevice = _state.hostActive ||
+        _state.hostRequested ||
+        clientConfig.mode == HubDeviceMode.host ||
+        HubServerAccount.isServerAccount(authState.currentUser);
     return AppPage(
       title: featureText(strings, 'hub_mode_title'),
       body: ListView(
@@ -552,136 +559,138 @@ class _HubModeScreenState extends State<HubModeScreen> {
               ],
             ),
           ),
-          const SizedBox(height: AppSpacing.xl),
-          SectionHeader(
-            title: featureText(strings, 'hub_mode_staff_title'),
-            icon: Icons.devices_outlined,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Text(featureText(strings, 'hub_mode_staff_desc'), style: TextStyle(color: colors.muted)),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  '${featureText(strings, 'hub_device_current')}: ${lanSync.deviceName} • ${lanSync.deviceId} • ${lanSync.deviceModel}',
-                  style: TextStyle(color: colors.muted, fontSize: 11),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                if (_state.clientActive && clientConfig.hubUrl.isNotEmpty) ...<Widget>[
+          if (!isServerDevice) ...<Widget>[
+            const SizedBox(height: AppSpacing.xl),
+            SectionHeader(
+              title: featureText(strings, 'hub_mode_staff_title'),
+              icon: Icons.devices_outlined,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(featureText(strings, 'hub_mode_staff_desc'), style: TextStyle(color: colors.muted)),
+                  const SizedBox(height: AppSpacing.xs),
                   Text(
-                    featureFormat(strings, 'hub_mode_logged_in', <String, Object>{
-                      'url': clientConfig.hubUrl,
-                      'user': clientConfig.username,
-                      'role': clientConfig.role,
-                    }),
-                    style: TextStyle(fontWeight: FontWeight.w700, color: colors.success),
+                    '${featureText(strings, 'hub_device_current')}: ${lanSync.deviceName} • ${lanSync.deviceId} • ${lanSync.deviceModel}',
+                    style: TextStyle(color: colors.muted, fontSize: 11),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    featureFormat(strings, 'hub_mode_pending', <String, Object>{
-                      'count': _state.pendingCount,
-                    }),
-                    style: TextStyle(color: colors.muted, fontSize: 12),
-                  ),
-                  Text(
-                    lastSync == null
-                        ? featureText(strings, 'hub_mode_never_synced')
-                        : featureFormat(strings, 'hub_mode_last_sync', <String, Object>{
-                            'date': Formatters.dateTime(lastSync),
-                          }),
-                    style: TextStyle(color: colors.muted, fontSize: 12),
-                  ),
-                  const SizedBox(height: 4),
-                  ValueListenableBuilder<SyncLinkState>(
-                    valueListenable: syncRealtime.state,
-                    builder: (context, value, _) {
-                      final live = value == SyncLinkState.live;
-                      return Row(
-                        children: <Widget>[
-                          Icon(
-                            live ? Icons.bolt : Icons.cloud_off,
-                            size: 16,
-                            color: live ? colors.success : colors.muted,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              featureText(strings, syncStateKey(value)),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: live ? colors.success : colors.muted,
+                  const SizedBox(height: AppSpacing.md),
+                  if (_state.clientActive && clientConfig.hubUrl.isNotEmpty) ...<Widget>[
+                    Text(
+                      featureFormat(strings, 'hub_mode_logged_in', <String, Object>{
+                        'url': clientConfig.hubUrl,
+                        'user': clientConfig.username,
+                        'role': clientConfig.role,
+                      }),
+                      style: TextStyle(fontWeight: FontWeight.w700, color: colors.success),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      featureFormat(strings, 'hub_mode_pending', <String, Object>{
+                        'count': _state.pendingCount,
+                      }),
+                      style: TextStyle(color: colors.muted, fontSize: 12),
+                    ),
+                    Text(
+                      lastSync == null
+                          ? featureText(strings, 'hub_mode_never_synced')
+                          : featureFormat(strings, 'hub_mode_last_sync', <String, Object>{
+                              'date': Formatters.dateTime(lastSync),
+                            }),
+                      style: TextStyle(color: colors.muted, fontSize: 12),
+                    ),
+                    const SizedBox(height: 4),
+                    ValueListenableBuilder<SyncLinkState>(
+                      valueListenable: syncRealtime.state,
+                      builder: (context, value, _) {
+                        final live = value == SyncLinkState.live;
+                        return Row(
+                          children: <Widget>[
+                            Icon(
+                              live ? Icons.bolt : Icons.cloud_off,
+                              size: 16,
+                              color: live ? colors.success : colors.muted,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                featureText(strings, syncStateKey(value)),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: live ? colors.success : colors.muted,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.sm,
-                    children: <Widget>[
-                      AppPrimaryButton(
-                        label: featureText(strings, 'hub_mode_sync_now'),
-                        icon: Icons.sync,
-                        loading: _state.busy,
-                        onPressed: _state.busy ? null : _syncNow,
-                      ),
-                      AppSecondaryButton(
-                        label: featureText(strings, 'hub_mode_logout'),
-                        icon: Icons.link_off,
-                        onPressed: _state.busy ? null : () => _state.disconnectClient(),
-                      ),
-                    ],
-                  ),
-                ] else ...<Widget>[
-                  Text(featureText(strings, 'hub_mode_not_connected'), style: TextStyle(color: colors.muted)),
-                  const SizedBox(height: AppSpacing.md),
-                  AppTextField(
-                    controller: _urlController,
-                    label: 'http://192.168.1.20:8090',
-                    icon: Icons.link,
-                    keyboardType: TextInputType.url,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  AppSecondaryButton(
-                    label: featureText(strings, 'hub_mode_discover'),
-                    icon: Icons.wifi_find_outlined,
-                    expanded: true,
-                    onPressed: _state.busy ? null : _discover,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  AppTextField(
-                    controller: _usernameController,
-                    label: featureText(strings, 'hub_mode_username'),
-                    icon: Icons.person_outline,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  AppTextField(
-                    controller: _passwordController,
-                    label: featureText(strings, 'hub_mode_password'),
-                    icon: Icons.lock_outline,
-                    obscure: _obscure,
-                    suffixIcon: IconButton(
-                      icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility),
-                      onPressed: () => setState(() => _obscure = !_obscure),
+                          ],
+                        );
+                      },
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  AppPrimaryButton(
-                    label: featureText(strings, 'hub_mode_login'),
-                    icon: Icons.login,
-                    loading: _state.busy,
-                    expanded: true,
-                    onPressed: _state.busy ? null : _login,
-                  ),
+                    const SizedBox(height: AppSpacing.md),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.sm,
+                      children: <Widget>[
+                        AppPrimaryButton(
+                          label: featureText(strings, 'hub_mode_sync_now'),
+                          icon: Icons.sync,
+                          loading: _state.busy,
+                          onPressed: _state.busy ? null : _syncNow,
+                        ),
+                        AppSecondaryButton(
+                          label: featureText(strings, 'hub_mode_logout'),
+                          icon: Icons.link_off,
+                          onPressed: _state.busy ? null : () => _state.disconnectClient(),
+                        ),
+                      ],
+                    ),
+                  ] else ...<Widget>[
+                    Text(featureText(strings, 'hub_mode_not_connected'), style: TextStyle(color: colors.muted)),
+                    const SizedBox(height: AppSpacing.md),
+                    AppTextField(
+                      controller: _urlController,
+                      label: 'http://192.168.1.20:8090',
+                      icon: Icons.link,
+                      keyboardType: TextInputType.url,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    AppSecondaryButton(
+                      label: featureText(strings, 'hub_mode_discover'),
+                      icon: Icons.wifi_find_outlined,
+                      expanded: true,
+                      onPressed: _state.busy ? null : _discover,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    AppTextField(
+                      controller: _usernameController,
+                      label: featureText(strings, 'hub_mode_username'),
+                      icon: Icons.person_outline,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    AppTextField(
+                      controller: _passwordController,
+                      label: featureText(strings, 'hub_mode_password'),
+                      icon: Icons.lock_outline,
+                      obscure: _obscure,
+                      suffixIcon: IconButton(
+                        icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility),
+                        onPressed: () => setState(() => _obscure = !_obscure),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    AppPrimaryButton(
+                      label: featureText(strings, 'hub_mode_login'),
+                      icon: Icons.login,
+                      loading: _state.busy,
+                      expanded: true,
+                      onPressed: _state.busy ? null : _login,
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: AppSpacing.xxl),
         ],
       ),
