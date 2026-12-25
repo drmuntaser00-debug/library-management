@@ -320,9 +320,10 @@ class _ServerConsoleScreenState extends State<ServerConsoleScreen> {
         ? _addresses.first
         : (lanSync.hubIp ?? lanServer.ip ?? '');
     final menuPort = lanServer.activePort > 0 ? lanServer.activePort : lanServer.port;
+    final menuToken = lanServer.token ?? '';
     final fallbackMenuUrl = firstAddress.isEmpty
         ? null
-        : 'http://$firstAddress:$menuPort/menu${lanServer.requireToken && lanServer.token.isNotEmpty ? '?k=${lanServer.token}' : ''}';
+        : 'http://$firstAddress:$menuPort/menu${lanServer.requireToken && menuToken.isNotEmpty ? '?k=$menuToken' : ''}';
     final qrMenu = menuUrl ?? fallbackMenuUrl;
 
     return ListView(
