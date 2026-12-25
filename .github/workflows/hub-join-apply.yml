@@ -16,13 +16,45 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Apply bundled patch
+      - name: Apply bundled patch (skip the two Android files that moved on)
         run: |
           set -euo pipefail
           base64 -d .github/hubjoin.patch.b64 | gunzip > /tmp/hubjoin.patch
-          if ! git apply --whitespace=nowarn /tmp/hubjoin.patch; then
-            patch -p1 --forward < /tmp/hubjoin.patch
-          fi
+          git apply --whitespace=nowarn \
+            --exclude=android/app/src/main/kotlin/com/example/library_management/MainActivity.kt \
+            --exclude=android/app/src/main/AndroidManifest.xml \
+            /tmp/hubjoin.patch
+          git status --short | head -100
+
+      - name: Merge Android deep-link hooks into current MainActivity and Manifest
+        run: |
+          set -euo pipefail
+          python3 - <<'PYS'
+          import sys
+          from pathlib import Path
+
+          def rep(text, old, new):
+              if old not in text and new in text:
+                  return text
+              if text.count(old) != 1:
+                  print("anchor missing or ambiguous:", old.splitlines()[0][:70])
+                  sys.exit(1)
+              return text.replace(old, new, 1)
+
+          p = Path("android/app/src/main/kotlin/com/example/library_management/MainActivity.kt")
+          kt = p.read_text(encoding="utf-8")
+          kt = rep(kt, '    private val quickActionsChannelName = "pally/library_management/quick_actions"\n', '    private val quickActionsChannelName = "pally/library_management/quick_actions"\n    private val deepLinkChannelName = "pally/library_management/deep_link"\n')
+          kt = rep(kt, '    private var pendingShortcutAction: String? = null\n', '    private var pendingShortcutAction: String? = null\n    private var deepLinkChannel: MethodChannel? = null\n    private var pendingDeepLink: String? = null\n')
+          kt = rep(kt, '        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)\n', '        // رابط pallylm://hub?url=...&pin=... (تشغيل بارد: من intent الافتتاح)\n        pendingDeepLink = extractHubDeepLink(intent) ?: pendingDeepLink\n        val dlChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, deepLinkChannelName)\n        deepLinkChannel = dlChannel\n        dlChannel.setMethodCallHandler { call, result ->\n            when (call.method) {\n                "getInitialLink" -> {\n                    val link = pendingDeepLink\n                    pendingDeepLink = null\n                    result.success(link)\n                }\n                "clearPending" -> {\n                    pendingDeepLink = null\n                    result.success(null)\n                }\n                else -> result.notImplemented()\n            }\n        }\n' + '        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)\n')
+          kt = rep(kt, '        val action = readShortcutAction(intent) ?: return\n        consumeShortcutIntent(intent)\n        pendingShortcutAction = action\n        val channel = quickActionsChannel\n        if (channel != null) {\n            channel.invokeMethod("onShortcut", action)\n        }\n', '        val action = readShortcutAction(intent)\n        if (action != null) {\n            consumeShortcutIntent(intent)\n            pendingShortcutAction = action\n            val channel = quickActionsChannel\n            if (channel != null) {\n                channel.invokeMethod("onShortcut", action)\n            }\n        }\n        val link = extractHubDeepLink(intent)\n        if (link != null) {\n            val channel = deepLinkChannel\n            if (channel != null) {\n                channel.invokeMethod("onDeepLink", link)\n            } else {\n                pendingDeepLink = link\n            }\n        }\n    }\n\n    private fun extractHubDeepLink(intent: Intent?): String? {\n        val data = intent?.data ?: return null\n        if (data.scheme?.lowercase() != "pallylm") return null\n        if (data.host?.lowercase() != "hub") return null\n        return data.toString()\n')
+          p.write_text(kt, encoding="utf-8")
+
+          m = Path("android/app/src/main/AndroidManifest.xml")
+          man = m.read_text(encoding="utf-8")
+          man = rep(man, '                <category android:name="android.intent.category.LAUNCHER"/>\n            </intent-filter>\n', '                <category android:name="android.intent.category.LAUNCHER"/>\n            </intent-filter>\n            <!-- رابط ربط السيرفر: pallylm://hub?url=...&pin=... -->\n            <intent-filter>\n                <action android:name="android.intent.action.VIEW"/>\n                <category android:name="android.intent.category.DEFAULT"/>\n                <category android:name="android.intent.category.BROWSABLE"/>\n                <data android:scheme="pallylm" android:host="hub"/>\n            </intent-filter>\n')
+          m.write_text(man, encoding="utf-8")
+          print("android merge ok")
+          PYS
           git status --short | head -100
 
       - name: Commit and push
