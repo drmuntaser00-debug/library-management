@@ -1,0 +1,34 @@
+name: Apply step3 patch (temp)
+on:
+  push:
+    paths:
+      - .github/workflows/apply_step3.yml
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Patch existing files
+        run: python3 tool/step3_apply.py
+      - name: Commit and push
+        run: |
+          git config user.name "منتصر محمد احمد محمد"
+          git config user.email "drmuntaser00@icloud.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "no changes"
+            exit 0
+          fi
+          git commit -m "feat(server): multi-network allowlist/diagnostics/floor QR + manager device binding"
+          for i in 1 2 3 4 5; do
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep 5
+            git pull --rebase origin main || true
+          done
+          exit 1
