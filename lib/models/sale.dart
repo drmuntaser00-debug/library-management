@@ -25,6 +25,8 @@ class Sale {
     this.notes,
     required this.saleDate,
     this.branchId,
+    this.userId,
+    this.userName,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -65,6 +67,10 @@ class Sale {
 
   /// الفرع الذي تمت فيه الفاتورة (إن وُجد).
   final int? branchId;
+
+  /// الكاشير/المستخدم اللي عمل الفاتورة.
+  final int? userId;
+  final String? userName;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -104,6 +110,8 @@ class Sale {
       notes: map['notes'] as String?,
       saleDate: parseDate(map['sale_date']) ?? createdAt,
       branchId: parseIntOrNull(map['branch_id']),
+      userId: parseIntOrNull(map['user_id']),
+      userName: map['user_name'] as String?,
       createdAt: createdAt,
       updatedAt: parseDate(map['updated_at']) ?? createdAt,
       deletedAt: parseDate(map['deleted_at']),
@@ -132,6 +140,8 @@ class Sale {
         'notes': notes,
         'sale_date': saleDate.toIso8601String(),
         'branch_id': branchId,
+        'user_id': userId,
+        'user_name': userName,
         'created_at': createdAt.toIso8601String(),
         'updated_at': updatedAt.toIso8601String(),
         'deleted_at': isoOrNull(deletedAt),

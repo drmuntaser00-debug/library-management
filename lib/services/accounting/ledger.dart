@@ -38,6 +38,8 @@ class Expense {
     this.branchId,
     this.note,
     this.status = ExpenseStatus.paid,
+    this.userId,
+    this.userName,
   });
 
   final int? id;
@@ -47,6 +49,10 @@ class Expense {
   final int? branchId;
   final String? note;
   final ExpenseStatus status;
+
+  /// المستخدم اللي سجّل المصروف.
+  final int? userId;
+  final String? userName;
 
   /// المصروف يحسب في الشهر إذا كان مدفوعاً أو معتمداً فقط.
   bool get countsInMonth => status == ExpenseStatus.paid || status == ExpenseStatus.approved;
@@ -96,6 +102,8 @@ class MonthlySalary {
     this.status = SalaryStatus.unpaid,
     this.branchId,
     this.note,
+    this.userId,
+    this.userName,
   });
 
   final int employeeId;
@@ -105,6 +113,10 @@ class MonthlySalary {
   final SalaryStatus status;
   final int? branchId;
   final String? note;
+
+  /// المستخدم اللي عدّل/صرف المرتب.
+  final int? userId;
+  final String? userName;
 
   bool get isSettled => status == SalaryStatus.approved;
 }

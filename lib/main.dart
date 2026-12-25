@@ -45,6 +45,7 @@ import 'state/lan_server_state.dart';
 import 'state/lan_sync_state.dart';
 import 'state/license_controller.dart';
 import 'widgets/app_error_fallback.dart';
+import 'services/security/current_actor.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -123,7 +124,10 @@ Future<void> main() async {
     settingsRepository,
     userProvider: () => authState.currentUser,
   );
-  authState.onUserChanged = branchState.applyUserScope;
+  authState.onUserChanged = (user) {
+    branchState.applyUserScope(user);
+    CurrentActor.applyUser(database.db, user).catchError((_) {});
+  };
   await branchState.load();
 
   runApp(

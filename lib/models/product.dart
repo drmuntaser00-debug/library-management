@@ -143,6 +143,8 @@ class InventoryMovement {
     this.cost = 0,
     this.notes,
     this.branchId,
+    this.userId,
+    this.userName,
     required this.createdAt,
   });
 
@@ -155,6 +157,10 @@ class InventoryMovement {
   final double cost;
   final String? notes;
   final int? branchId;
+
+  /// المستخدم اللي عمل حركة المخزون.
+  final int? userId;
+  final String? userName;
   final DateTime createdAt;
 
   String get typeLabel {
@@ -183,6 +189,8 @@ class InventoryMovement {
       cost: parseDouble(map['cost']),
       notes: map['notes'] as String?,
       branchId: parseIntOrNull(map['branch_id']),
+      userId: parseIntOrNull(map['user_id']),
+      userName: map['user_name'] as String?,
       createdAt: parseDate(map['created_at']) ?? DateTime.now(),
     );
   }

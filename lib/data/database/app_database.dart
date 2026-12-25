@@ -15,6 +15,7 @@ import 'schema_v7.dart';
 import 'schema_v8.dart';
 import 'schema_v9.dart';
 import 'schema_v10.dart';
+import 'schema_v11.dart';
 import 'sync_triggers.dart';
 
 /// الغلاف الرئيسي لاتصال SQLite المحلي.
@@ -57,6 +58,8 @@ class AppDatabase {
     // إضافات الإصدار 10 (نقطة البيع الحديثة: إعفاء ضريبي، كود رف، خصم بند،
     // مفتاح منع التكرار، المبلغ المستلم والفكة) — فحص الأعمدة.
     await SchemaV10.ensure(database);
+    // إضافات الإصدار 11 (جدول app_session وأعمدة الفاعل user_id/user_name) — فحص الأعمدة.
+    await SchemaV11.ensure(database);
     // مشغلات سجل التدقيق تُنشأ أيضاً بـ IF NOT EXISTS لكل قاعدة قائمة.
     await AuditTriggers.ensure(database);
     return AppDatabase._(database);
