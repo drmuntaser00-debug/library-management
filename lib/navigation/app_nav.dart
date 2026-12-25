@@ -186,7 +186,7 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       id: 'daily_summary',
       titleKey: 'nav_daily_summary',
       icon: Icons.summarize_outlined,
-      permission: AppPermission.manageSettings,
+      permission: AppPermission.manageSales,
       gatedBySection: HomeSection.pos,
       builder: (_) => const DailySummaryScreen(),
     ),
