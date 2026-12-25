@@ -5,7 +5,6 @@ import 'package:sqflite/sqflite.dart';
 import '../../models/models.dart';
 import '../../services/analytics/money_math.dart';
 import '../../state/app_events.dart';
-import '../../utils/formatters.dart';
 import '../../services/security/branch_scope.dart';
 import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
