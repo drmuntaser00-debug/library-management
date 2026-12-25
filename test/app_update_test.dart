@@ -86,5 +86,79 @@ void main() {
       expect(withoutApk.hasApk, isFalse);
       expect(withoutApk.version, '2.0.1');
     });
+
+    test('official app never falls back to the network-server apk', () {
+      final info = AppUpdateInfo.fromGitHubRelease(<String, dynamic>{
+        'tag_name': 'v2.5.0',
+        'assets': <dynamic>[
+          <String, dynamic>{
+            'name': 'library-management-server.apk',
+            'browser_download_url': 'https://example.com/library-management-server.apk',
+          },
+          <String, dynamic>{
+            'name': 'other-build.apk',
+            'browser_download_url': 'https://example.com/other-build.apk',
+          },
+        ],
+      });
+      expect(info.downloadUrl, 'https://example.com/other-build.apk');
+      expect(info.assetName, 'other-build.apk');
+    });
+
+    test('official app picks its own apk even when the server apk comes first', () {
+      final info = AppUpdateInfo.fromGitHubRelease(<String, dynamic>{
+        'tag_name': 'v2.5.0',
+        'assets': <dynamic>[
+          <String, dynamic>{
+            'name': 'library-management-server.apk',
+            'browser_download_url': 'https://example.com/library-management-server.apk',
+          },
+          <String, dynamic>{
+            'name': 'library-management.apk',
+            'browser_download_url': 'https://example.com/library-management.apk',
+          },
+        ],
+      });
+      expect(info.assetName, 'library-management.apk');
+      expect(info.downloadUrl, 'https://example.com/library-management.apk');
+    });
+
+    test('network-server app picks only its own apk and never falls back', () {
+      final withServer = AppUpdateInfo.fromGitHubRelease(
+        <String, dynamic>{
+          'tag_name': 'v2.5.0',
+          'assets': <dynamic>[
+            <String, dynamic>{
+              'name': 'library-management.apk',
+              'browser_download_url': 'https://example.com/library-management.apk',
+            },
+            <String, dynamic>{
+              'name': 'library-management-server.apk',
+              'browser_download_url': 'https://example.com/library-management-server.apk',
+            },
+          ],
+        },
+        preferredAsset: AppUpdateService.serverAssetName,
+        fallbackToAnyApk: false,
+      );
+      expect(withServer.assetName, 'library-management-server.apk');
+      expect(withServer.downloadUrl, 'https://example.com/library-management-server.apk');
+
+      final officialOnly = AppUpdateInfo.fromGitHubRelease(
+        <String, dynamic>{
+          'tag_name': 'v2.5.0',
+          'assets': <dynamic>[
+            <String, dynamic>{
+              'name': 'library-management.apk',
+              'browser_download_url': 'https://example.com/library-management.apk',
+            },
+          ],
+        },
+        preferredAsset: AppUpdateService.serverAssetName,
+        fallbackToAnyApk: false,
+      );
+      expect(officialOnly.hasApk, isFalse);
+      expect(officialOnly.downloadUrl, isEmpty);
+    });
   });
 }
