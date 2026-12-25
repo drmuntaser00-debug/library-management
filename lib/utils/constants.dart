@@ -1,5 +1,6 @@
 // lib/utils/constants.dart
 import 'package:flutter/material.dart';
+import '../l10n/ui_strings.dart';
 
 // Oracle ERP Color Constants
 class OracleColors {
@@ -89,7 +90,7 @@ class AppUtils {
             const CircularProgressIndicator(),
             const SizedBox(width: 20),
             Expanded(
-              child: Text(message ?? 'جاري التحميل...'),
+              child: Text(message ?? tr('loading')),
             ),
           ],
         ),

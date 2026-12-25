@@ -46,7 +46,7 @@ class SubscriptionPlanRepository {
 
   Future<SubscriptionPlan> updatePlan(SubscriptionPlan plan) async {
     final id = plan.id;
-    if (id == null) throw const DataException('معرف الخطة غير موجود');
+    if (id == null) throw const DataException('err_plan_id_missing');
     final updated = plan.copyWith(updatedAt: DateTime.now());
     await _db.update(
       'subscription_plans',
@@ -69,10 +69,10 @@ class SubscriptionPlanRepository {
     List<String> features = const <String>[],
   }) async {
     final trimmedCode = code.trim();
-    if (trimmedCode.isEmpty) throw const DataException('كود الخطة مطلوب');
-    if (durationDays <= 0) throw const DataException('مدة الخطة يجب أن تكون أكبر من صفر');
+    if (trimmedCode.isEmpty) throw const DataException('err_plan_code_required');
+    if (durationDays <= 0) throw const DataException('err_plan_duration_positive');
     final existing = await getByCode(trimmedCode);
-    if (existing != null) throw const DataException('كود الخطة مستخدم بالفعل');
+    if (existing != null) throw const DataException('err_plan_code_taken');
     final nowDate = DateTime.now();
     final now = nowDate.toIso8601String();
     final id = await _db.insert('subscription_plans', <String, Object?>{

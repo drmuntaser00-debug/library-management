@@ -1,15 +1,16 @@
 import '../../models/models.dart';
 import '../analytics/money_math.dart';
+import '../../l10n/ui_strings.dart';
 
 /// محطة طباعة الطلب (مطبخ/بار/شواية...).
 enum KitchenStation { kitchen, grill, drinks, dessert, other }
 
-const Map<KitchenStation, String> stationLabelsAr = <KitchenStation, String>{
-  KitchenStation.kitchen: 'المطبخ',
-  KitchenStation.grill: 'الشواية',
-  KitchenStation.drinks: 'المشروبات',
-  KitchenStation.dessert: 'الحلويات',
-  KitchenStation.other: 'أخرى',
+Map<KitchenStation, String> get stationLabelsAr => <KitchenStation, String>{
+  KitchenStation.kitchen: tr('station_kitchen'),
+  KitchenStation.grill: tr('station_grill'),
+  KitchenStation.drinks: tr('station_drinks'),
+  KitchenStation.dessert: tr('station_dessert'),
+  KitchenStation.other: tr('station_other'),
 };
 
 /// مكوّن في وصفة: منتج خام بكمية لكل وحدة مباعة.

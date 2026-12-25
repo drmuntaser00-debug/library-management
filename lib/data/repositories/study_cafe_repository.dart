@@ -7,11 +7,12 @@ import '../data_exception.dart';
 import '../database/app_database.dart';
 import 'product_repository.dart';
 import '../../services/security/current_actor.dart';
+import '../../l10n/ui_strings.dart';
 
 /// يرمى عند محاولة تسجيل خروج وعليه تاب مفتوح غير مسدد.
 class StudyOpenTabException implements Exception {
   StudyOpenTabException(this.tabId, this.total)
-      : message = 'عليه حساب مفتوح بمبلغ ${total.toStringAsFixed(2)} — سدده أو حوّله على الحساب';
+      : message = tr('sc_open_tab', <String, Object>{'total': total.toStringAsFixed(2)});
 
   final int tabId;
   final double total;
@@ -112,7 +113,7 @@ class StudyCafeRepository {
     int sortOrder = 0,
   }) async {
     final trimmed = code.trim();
-    if (trimmed.isEmpty) throw const DataException('كود الكرسي مطلوب');
+    if (trimmed.isEmpty) throw const DataException('err_seat_code_required');
     final now = DateTime.now();
     final targetBranch = await _branchOrDefault(branchId);
     final id = await _db.insert('study_seats', <String, Object?>{
@@ -213,7 +214,7 @@ class StudyCafeRepository {
       whereArgs: <Object?>[memberId],
       limit: 1,
     );
-    if (memberRows.isEmpty) throw const DataException('المشترك غير موجود');
+    if (memberRows.isEmpty) throw const DataException('err_subscriber_not_found');
     final now = at ?? DateTime.now();
     final nowIso = now.toIso8601String();
     final targetBranch = await _branchOrDefault(branchId);
@@ -281,7 +282,7 @@ class StudyCafeRepository {
       whereArgs: <Object?>[visitId],
       limit: 1,
     );
-    if (rows.isEmpty) throw const DataException('الزيارة غير موجودة');
+    if (rows.isEmpty) throw const DataException('err_visit_not_found');
     final visit = StudyVisit.fromMap(rows.first);
     if (!visit.isOpen) return visit;
     final now = at ?? DateTime.now();
@@ -312,7 +313,7 @@ class StudyCafeRepository {
         await _addMemberDebt(
           memberId: visit.memberId,
           amount: tab.total,
-          notes: 'تاب مكتبة المذاكرة على الحساب',
+          notes: tr('note_study_tab_credit'),
           at: now,
         );
       }
@@ -344,7 +345,7 @@ class StudyCafeRepository {
       await _addMemberDebt(
         memberId: visit.memberId,
         amount: billing.amount,
-        notes: 'تحويل زيارة مكتبة المذاكرة إلى اشتراك يومي',
+        notes: tr('note_study_visit_to_day'),
         at: now,
       );
     }
@@ -462,7 +463,7 @@ class StudyCafeRepository {
     int? visitId,
     int? branchId,
   }) async {
-    if (quantity <= 0) throw const DataException('الكمية يجب أن تكون أكبر من صفر');
+    if (quantity <= 0) throw const DataException('err_qty_positive');
     final tab = await openOrCreateTab(memberId: memberId, visitId: visitId, branchId: branchId);
     final now = DateTime.now();
     final total = (unitPrice * quantity * 100).roundToDouble() / 100;
@@ -531,7 +532,7 @@ class StudyCafeRepository {
       whereArgs: <Object?>[tabId],
       limit: 1,
     );
-    if (rows.isEmpty) throw const DataException('التاب غير موجود');
+    if (rows.isEmpty) throw const DataException('err_tab_not_found');
     final tab = StudyTab.fromMap(rows.first);
     if (!tab.isOpen) return;
     final now = DateTime.now();
@@ -541,7 +542,7 @@ class StudyCafeRepository {
       await _addMemberDebt(
         memberId: tab.memberId,
         amount: tab.total,
-        notes: 'تاب مكتبة المذاكرة على الحساب',
+        notes: tr('note_study_tab_credit'),
         at: now,
       );
     } else if (tab.total > 0) {
@@ -558,7 +559,7 @@ class StudyCafeRepository {
         'payment_method': paymentMethod,
         'status': 'completed',
         'order_type': 'takeaway',
-        'notes': 'تاب مكتبة المذاكرة',
+        'notes': tr('note_study_tab'),
         'sale_date': nowIso,
         'branch_id': tab.branchId ?? branchId,
         'created_at': nowIso,
@@ -636,8 +637,8 @@ class StudyCafeRepository {
   }) async {
     final trimmedName = name.trim();
     final trimmedUrl = rtspUrl.trim();
-    if (trimmedName.isEmpty) throw const DataException('اسم الكاميرا مطلوب');
-    if (trimmedUrl.isEmpty) throw const DataException('رابط RTSP مطلوب');
+    if (trimmedName.isEmpty) throw const DataException('err_camera_name_required');
+    if (trimmedUrl.isEmpty) throw const DataException('err_rtsp_required');
     final now = DateTime.now();
     final nowIso = now.toIso8601String();
     final data = <String, Object?>{

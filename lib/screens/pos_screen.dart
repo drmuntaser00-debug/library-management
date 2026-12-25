@@ -30,6 +30,7 @@ import '../widgets/sale_receipt_dialog.dart';
 import '../widgets/surface_card.dart';
 import '../widgets/weight_entry_dialog.dart';
 import 'daily_summary_screen.dart';
+import '../l10n/ui_strings.dart';
 
 /// بند في سلة البيع مع خصمه الخاص (نسبة و/أو مبلغ).
 class _CartLine {
@@ -515,7 +516,7 @@ class _PosScreenState extends State<PosScreen> {
               subscriberId: customerId,
               points: redeemedPoints,
               saleId: sale.id,
-              notes: 'فاتورة ${sale.invoiceNumber}',
+              notes: tr('note_invoice', <String, Object>{'n': sale.invoiceNumber}),
             );
           }
           earnedPoints = _loyalty.earnPoints(sale.totalAmount);
@@ -524,7 +525,7 @@ class _PosScreenState extends State<PosScreen> {
               subscriberId: customerId,
               points: earnedPoints.toDouble(),
               saleId: sale.id,
-              notes: 'فاتورة ${sale.invoiceNumber}',
+              notes: tr('note_invoice', <String, Object>{'n': sale.invoiceNumber}),
             );
           }
         } catch (_) {}

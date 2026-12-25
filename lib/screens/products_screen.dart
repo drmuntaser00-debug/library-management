@@ -101,7 +101,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
     final sellController = TextEditingController(text: (product?.sellPrice ?? 0).toStringAsFixed(2));
     final stockController = TextEditingController(text: (product?.stock ?? 0).toStringAsFixed(0));
     final minController = TextEditingController(text: (product?.minStock ?? 0).toStringAsFixed(0));
-    final unitController = TextEditingController(text: product?.unit ?? settings.business.defaultUnit);
+    final unitController = TextEditingController(text: product?.unit ?? settings.business.unitFor(settings.languageCode));
     final descController = TextEditingController(text: product?.description ?? '');
     final shelfController = TextEditingController(text: product?.shelfCode ?? '');
     var taxExempt = product?.taxExempt ?? false;
@@ -200,7 +200,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
           sellPrice: double.tryParse(sellController.text.trim()) ?? 0,
           stock: double.tryParse(stockController.text.trim()) ?? 0,
           minStock: double.tryParse(minController.text.trim()) ?? 0,
-          unit: unitController.text.trim().isEmpty ? settings.business.defaultUnit : unitController.text.trim(),
+          unit: unitController.text.trim().isEmpty ? settings.business.unitFor(settings.languageCode) : unitController.text.trim(),
           description: descController.text.trim().isEmpty ? null : descController.text.trim(),
           branchId: branchId,
           taxExempt: taxExempt,

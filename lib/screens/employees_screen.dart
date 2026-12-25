@@ -20,6 +20,7 @@ import '../widgets/loading_state.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/stat_card.dart';
 import '../widgets/status_badge.dart';
+import '../l10n/ui_strings.dart';
 
 class EmployeesScreen extends StatefulWidget {
   const EmployeesScreen({super.key});
@@ -102,8 +103,8 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                       const SizedBox(height: AppSpacing.sm),
                       DropdownButtonFormField<String>(
                         value: selectedPreset?.id,
-                        decoration: const InputDecoration(
-                          labelText: 'وظيفة جاهزة حسب النشاط',
+                        decoration: InputDecoration(
+                          labelText: tr('emp_preset_title'),
                           prefixIcon: Icon(Icons.assignment_ind_outlined),
                         ),
                         items: <DropdownMenuItem<String>>[

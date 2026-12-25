@@ -7,6 +7,7 @@ import '../data/repositories/settings_repository.dart';
 import '../services/sync/device_identity.dart';
 import '../services/sync/lan_sync_client.dart';
 import '../services/sync/lan_sync_hub.dart';
+import '../l10n/ui_strings.dart';
 
 class LanSyncState extends ChangeNotifier {
   LanSyncState({required this.hub, required this.settingsRepository, required AppDatabase appDatabase})
@@ -65,7 +66,7 @@ class LanSyncState extends ChangeNotifier {
     deviceId = await hub.ensureDeviceId();
     deviceName = await settingsRepository.getString(
       kDeviceName,
-      fallback: 'جهاز ${deviceId.length >= 4 ? deviceId.substring(0, 4) : deviceId}',
+      fallback: tr('device_short', <String, Object>{'id': deviceId.length >= 4 ? deviceId.substring(0, 4) : deviceId}),
     );
     final savedModel = await settingsRepository.getString(DeviceIdentity.modelKey, fallback: '');
     deviceModel = savedModel.trim().isEmpty ? DeviceIdentity.describeCurrent() : savedModel.trim();

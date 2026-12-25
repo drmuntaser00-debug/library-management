@@ -7,6 +7,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../reminders/reminder_models.dart';
 import '../reminders/reminder_settings_store.dart';
+import '../../l10n/ui_strings.dart';
 
 /// إشعارات النظام المحلية (أندرويد/آيفون): إشعارات فورية وإشعارات مجدولة.
 /// كل الإشعارات محلية بالكامل ولا تحتاج إنترنت أو خدمة دفع.
@@ -96,7 +97,7 @@ class LocalNotificationService {
     await android.createNotificationChannel(
       AndroidNotificationChannel(
         remindersChannelId,
-        'التذكيرات',
+        tr('notif_reminders'),
         description: 'Scheduled reminders',
         importance: Importance.high,
       ),
@@ -104,7 +105,7 @@ class LocalNotificationService {
     await android.createNotificationChannel(
       AndroidNotificationChannel(
         silentChannelId,
-        'تذكيرات صامتة',
+        tr('notif_silent'),
         description: 'Reminders during quiet hours',
         importance: Importance.defaultImportance,
         playSound: false,
@@ -154,7 +155,7 @@ class LocalNotificationService {
       return NotificationDetails(
         android: AndroidNotificationDetails(
           silentChannelId,
-          'تذكيرات صامتة',
+          tr('notif_silent'),
           channelDescription: 'Reminders during quiet hours',
           importance: Importance.defaultImportance,
           priority: Priority.defaultPriority,
@@ -171,7 +172,7 @@ class LocalNotificationService {
     return NotificationDetails(
       android: AndroidNotificationDetails(
         remindersChannelId,
-        'التذكيرات',
+        tr('notif_reminders'),
         channelDescription: 'Scheduled reminders',
         importance: high ? Importance.high : Importance.defaultImportance,
         priority: high ? Priority.high : Priority.defaultPriority,

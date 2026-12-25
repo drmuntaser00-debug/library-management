@@ -8,6 +8,7 @@ import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
 import '../../services/security/current_actor.dart';
+import '../../l10n/ui_strings.dart';
 
 class ProductRepository {
   ProductRepository(this._appDatabase);
@@ -153,9 +154,9 @@ class ProductRepository {
     String? shelfCode,
   }) async {
     final trimmedName = name.trim();
-    if (trimmedName.isEmpty) throw const DataException('اسم المنتج مطلوب');
-    if (buyPrice < 0 || sellPrice < 0) throw const DataException('السعر لا يمكن أن يكون سالباً');
-    if (stock < 0) throw const DataException('الكمية لا يمكن أن تكون سالبة');
+    if (trimmedName.isEmpty) throw const DataException('err_product_name_required');
+    if (buyPrice < 0 || sellPrice < 0) throw const DataException('err_price_negative');
+    if (stock < 0) throw const DataException('err_qty_negative');
 
     final scopedBranchId = BranchScope.resolveWritableBranch(branchId);
     final cleanShelf = (shelfCode == null || shelfCode.trim().isEmpty) ? null : shelfCode.trim();
@@ -199,7 +200,7 @@ class ProductRepository {
           'old_stock': 0,
           'new_stock': stock,
           'cost': 0,
-          'notes': 'رصيد افتتاحي',
+          'notes': tr('note_opening_stock'),
           'branch_id': targetBranch,
           'created_at': now,
         });
@@ -227,7 +228,7 @@ class ProductRepository {
   /// تحديث بيانات المنتج فقط. المخزون يُدار عبر [adjustStock] لكل فرع.
   Future<Product> update(Product product) async {
     final id = product.id;
-    if (id == null) throw const DataException('معرف المنتج غير موجود');
+    if (id == null) throw const DataException('err_product_id_missing');
     final data = product.toMap()
       ..remove('id')
       ..remove('stock');
@@ -256,7 +257,7 @@ class ProductRepository {
     String? notes,
     int? branchId,
   }) async {
-    if (quantity == 0) throw const DataException('الكمية يجب أن تكون مختلفة عن صفر');
+    if (quantity == 0) throw const DataException('err_qty_nonzero');
     final scopedBranchId = BranchScope.resolveWritableBranch(branchId);
     return _db.transaction<Product>((txn) async {
       final rows = await txn.query(
@@ -265,7 +266,7 @@ class ProductRepository {
         whereArgs: <Object?>[productId],
         limit: 1,
       );
-      if (rows.isEmpty) throw const DataException('المنتج غير موجود');
+      if (rows.isEmpty) throw const DataException('err_product_not_found');
       final product = Product.fromMap(rows.first);
       final targetBranch = scopedBranchId ?? product.branchId ?? await defaultBranchId(txn);
       final oldStock = await _stockInTxn(txn, productId, targetBranch, fallback: product.stock);
@@ -309,14 +310,14 @@ class ProductRepository {
   }) async {
     final normalized = mode.trim().toLowerCase();
     if (normalized != 'receive' && normalized != 'remove' && normalized != 'recount') {
-      throw const DataException('نوع تعديل المخزون غير معروف');
+      throw const DataException('err_stock_adjust_type');
     }
-    if (!quantity.isFinite) throw const DataException('الكمية غير صحيحة');
+    if (!quantity.isFinite) throw const DataException('err_qty_invalid');
     if (normalized != 'recount' && quantity <= 0) {
-      throw const DataException('الكمية يجب أن تكون أكبر من صفر');
+      throw const DataException('err_qty_positive');
     }
     if (normalized == 'recount' && quantity < 0) {
-      throw const DataException('الكمية المعدودة لا يمكن أن تكون سالبة');
+      throw const DataException('err_counted_negative');
     }
     final scopedBranchId = BranchScope.resolveWritableBranch(branchId);
     final cleanNote = (notes == null || notes.trim().isEmpty) ? null : notes.trim();
@@ -327,7 +328,7 @@ class ProductRepository {
         whereArgs: <Object?>[productId],
         limit: 1,
       );
-      if (rows.isEmpty) throw const DataException('المنتج غير موجود');
+      if (rows.isEmpty) throw const DataException('err_product_not_found');
       final product = Product.fromMap(rows.first);
       final targetBranch = scopedBranchId ?? product.branchId ?? await defaultBranchId(txn);
       final oldStock = await _stockInTxn(txn, productId, targetBranch, fallback: product.stock);
@@ -337,21 +338,19 @@ class ProductRepository {
       if (normalized == 'receive') {
         delta = quantity;
         movementType = 'purchase';
-        savedNote = cleanNote ?? 'استلام مخزون';
+        savedNote = cleanNote ?? tr('note_stock_in');
       } else if (normalized == 'remove') {
         if (quantity > oldStock + 0.000001) {
-          throw DataException(
-            'الكمية المطلوب صرفها أكبر من المتاح (${oldStock.toStringAsFixed(0)})',
-          );
+          throw DataException('err_issue_more_than_stock', <String, Object>{'stock': oldStock.toStringAsFixed(0)});
         }
         delta = -quantity;
         movementType = 'adjustment';
-        savedNote = cleanNote ?? 'صرف من المخزون';
+        savedNote = cleanNote ?? tr('note_stock_out');
       } else {
         delta = quantity - oldStock;
         movementType = 'adjustment';
         final recountNote =
-            'جرد: ${oldStock.toStringAsFixed(0)} → ${quantity.toStringAsFixed(0)}';
+            tr('note_count_change', <String, Object>{'from': oldStock.toStringAsFixed(0), 'to': quantity.toStringAsFixed(0)});
         savedNote = cleanNote == null ? recountNote : '$cleanNote - $recountNote';
       }
       final nowDate = DateTime.now();

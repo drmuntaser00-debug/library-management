@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/verticals/business_template.dart';
 import '../l10n/app_strings.dart';
+import '../l10n/strings_en.dart';
 import '../theme/app_palette.dart';
 
 /// إعدادات العرض العامة: اللغة، نمط الثيم، لوحة الألوان، نوع النشاط.
@@ -65,7 +66,9 @@ class AppSettingsState extends ChangeNotifier {
 
   /// نص مترجم مع مراعاة مصطلحات نوع النشاط المختار.
   String term(AppStrings strings, String key) {
-    final override = _business.termOverrides[key];
+    final override = identical(strings, AppStringsEn)
+        ? _business.termOverridesEn[key]
+        : _business.termOverrides[key];
     if (override != null) return override;
     return strings.t(key);
   }

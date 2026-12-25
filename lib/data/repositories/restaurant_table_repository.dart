@@ -40,7 +40,7 @@ class RestaurantTableRepository {
     int? branchId,
   }) async {
     final trimmed = number.trim();
-    if (trimmed.isEmpty) throw const DataException('رقم الطاولة مطلوب');
+    if (trimmed.isEmpty) throw const DataException('err_table_number_required');
     final nowDate = DateTime.now();
     final now = nowDate.toIso8601String();
     final targetBranch = branchId ?? await ProductRepository.defaultBranchId(_db);
@@ -68,7 +68,7 @@ class RestaurantTableRepository {
 
   Future<RestaurantTable> update(RestaurantTable table) async {
     final id = table.id;
-    if (id == null) throw const DataException('معرف الطاولة غير موجود');
+    if (id == null) throw const DataException('err_table_id_missing');
     final updated = table.copyWith(updatedAt: DateTime.now());
     final data = updated.toMap()
       ..remove('id')

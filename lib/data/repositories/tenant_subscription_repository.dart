@@ -33,7 +33,7 @@ class TenantSubscriptionRepository {
     DateTime? expiresAt;
     if (!plan.isLifetime) {
       final days = durationDays ?? plan.durationDays;
-      if (days <= 0) throw const DataException('مدة الاشتراك يجب أن تكون أكبر من صفر');
+      if (days <= 0) throw const DataException('err_subscription_days_positive');
       expiresAt = at.add(Duration(days: days));
     }
     final id = await _db.insert('tenant_subscriptions', <String, Object?>{

@@ -54,6 +54,7 @@ import 'super_admin_dashboard.dart';
 import 'tables_screen.dart';
 import 'tools_screen.dart';
 import 'user_management_screen.dart';
+import '../l10n/ui_strings.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -364,7 +365,7 @@ class _HomeShellState extends State<HomeShell> {
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: Text(
-              'حسابك غير مربوط بفرع. اطلب من المدير العام تعيين فرعك ثم أعد تسجيل الدخول.',
+              tr('home_no_branch'),
               textAlign: TextAlign.center,
             ),
           ),

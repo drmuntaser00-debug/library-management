@@ -10,6 +10,7 @@ import 'app_card.dart';
 import 'app_text_field.dart';
 import 'primary_button.dart';
 import 'secondary_button.dart';
+import '../l10n/ui_strings.dart';
 
 /// بطاقة المزامنة المحلية على نفس الواي فاي: مركز (Hub) أو جهاز عميل.
 /// متوقفة افتراضياً ولا تفتح أي منفذ إلا بتشغيلها.
@@ -69,8 +70,8 @@ class _LanSyncCardState extends State<LanSyncCard> {
     final text = result == null
         ? (state.error ?? 'SYNC_DISABLED')
         : (result.ok
-            ? 'تمت المزامنة: رُفع ${result.pushed} واستُقبل ${result.pulled} وطُبّق ${result.applied}'
-            : 'فشلت المزامنة: ${result.error}');
+            ? tr('lsc_synced', <String, Object>{'pushed': result.pushed, 'pulled': result.pulled, 'applied': result.applied})
+            : tr('lsc_failed', <String, Object>{'error': '${result.error}'}));
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text)));
   }
 
@@ -98,7 +99,7 @@ class _LanSyncCardState extends State<LanSyncCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Text(
-            'المزامنة المحلية (LAN): جهاز واحد مركز يوزّع البيانات على باقي الأجهزة على نفس الواي فاي بدون إنترنت.',
+            tr('lsc_desc'),
             style: TextStyle(color: colors.muted),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -106,33 +107,33 @@ class _LanSyncCardState extends State<LanSyncCard> {
             contentPadding: EdgeInsets.zero,
             value: _enabled,
             onChanged: (value) => setState(() => _enabled = value),
-            title: const Text('تفعيل المزامنة المحلية'),
-            subtitle: const Text('متوقفة افتراضياً'),
+            title: Text(tr('lsc_enable')),
+            subtitle: Text(tr('lsc_off_default')),
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: _hubEnabled,
             onChanged: _enabled ? (value) => setState(() => _hubEnabled = value) : null,
-            title: const Text('هذا الجهاز مركز المزامنة (Hub)'),
-            subtitle: const Text('يفتح منفذاً محلياً لاستقبال باقي الأجهزة'),
+            title: Text(tr('lsc_is_hub')),
+            subtitle: Text(tr('lsc_is_hub_sub')),
           ),
           const SizedBox(height: AppSpacing.sm),
           AppTextField(
             controller: _portController,
-            label: 'منفذ المركز',
+            label: tr('lsc_port'),
             icon: Icons.sync_alt,
             keyboardType: TextInputType.number,
           ),
           const SizedBox(height: AppSpacing.sm),
           AppTextField(
             controller: _urlController,
-            label: 'عنوان المركز (للأجهزة العميلة) مثل http://192.168.1.20:8090',
+            label: tr('lsc_url'),
             icon: Icons.link,
           ),
           const SizedBox(height: AppSpacing.sm),
           AppTextField(
             controller: _tokenController,
-            label: 'رمز المشاركة (نفس الرمز على كل الأجهزة)',
+            label: tr('lsc_token'),
             icon: Icons.key_outlined,
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -142,7 +143,7 @@ class _LanSyncCardState extends State<LanSyncCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  state.hubRunning ? 'المركز يعمل' : 'المركز متوقف',
+                  state.hubRunning ? tr('lsc_running') : tr('lsc_stopped'),
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     color: state.hubRunning ? colors.success : colors.muted,
@@ -163,22 +164,22 @@ class _LanSyncCardState extends State<LanSyncCard> {
                 ],
                 const SizedBox(height: 6),
                 Text(
-                  'رقم الجهاز: ${state.deviceId}',
+                  tr('lsc_device', <String, Object>{'id': state.deviceId}),
                   style: const TextStyle(fontSize: 12),
                 ),
                 Text(
-                  'آخر مزامنة لهذا الجهاز: ${state.lastSyncAt == null ? '—' : _formatTime(state.lastSyncAt!.toIso8601String())}',
+                  tr('lsc_last', <String, Object>{'time': state.lastSyncAt == null ? '—' : _formatTime(state.lastSyncAt!.toIso8601String())}),
                   style: const TextStyle(fontSize: 12),
                 ),
                 const SizedBox(height: 6),
-                Text('الأجهزة المتصلة بالمركز: ${state.devices.length}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text(tr('lsc_devices', <String, Object>{'n': state.devices.length}), style: const TextStyle(fontWeight: FontWeight.w600)),
                 if (state.devices.isEmpty)
-                  Text('لا توجد أجهزة سجّلت بعد', style: TextStyle(color: colors.muted, fontSize: 12)),
+                  Text(tr('lsc_no_devices'), style: TextStyle(color: colors.muted, fontSize: 12)),
                 for (final device in state.devices)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
-                      '• ${device['name']} (${device['deviceId']}) — آخر ظهور ${_formatTime(device['lastSeen'] as String?)} — أرسل ${device['pushedRows'] ?? 0} واستقبل ${device['pulledRows'] ?? 0}',
+                      tr('lsc_device_row', <String, Object>{'name': '${device['name']}', 'id': '${device['deviceId']}', 'seen': _formatTime(device['lastSeen'] as String?), 'sent': '${device['pushedRows'] ?? 0}', 'got': '${device['pulledRows'] ?? 0}'}),
                       style: const TextStyle(fontSize: 12),
                     ),
                   ),
@@ -191,13 +192,13 @@ class _LanSyncCardState extends State<LanSyncCard> {
             runSpacing: AppSpacing.sm,
             children: <Widget>[
               AppPrimaryButton(
-                label: 'حفظ',
+                label: tr('save'),
                 icon: Icons.save_outlined,
                 loading: _busy,
                 onPressed: state.busy ? null : () => _save(state),
               ),
               AppSecondaryButton(
-                label: 'مزامنة الآن',
+                label: tr('lsc_sync_now'),
                 icon: Icons.sync,
                 onPressed: state.busy ? null : () => _syncNow(state),
               ),

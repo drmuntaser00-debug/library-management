@@ -39,7 +39,7 @@ class SupplierRepository {
     String? notes,
   }) async {
     final trimmed = name.trim();
-    if (trimmed.isEmpty) throw const DataException('اسم المورد مطلوب');
+    if (trimmed.isEmpty) throw const DataException('err_supplier_name_required');
     final now = DateTime.now();
     final iso = now.toIso8601String();
     final id = await _db.insert('suppliers', <String, Object?>{
@@ -67,8 +67,8 @@ class SupplierRepository {
 
   Future<Supplier> update(Supplier supplier) async {
     final id = supplier.id;
-    if (id == null) throw const DataException('معرف المورد غير موجود');
-    if (supplier.name.trim().isEmpty) throw const DataException('اسم المورد مطلوب');
+    if (id == null) throw const DataException('err_supplier_id_missing');
+    if (supplier.name.trim().isEmpty) throw const DataException('err_supplier_name_required');
     final updated = supplier.copyWith(updatedAt: DateTime.now());
     final data = updated.toMap()
       ..remove('id')

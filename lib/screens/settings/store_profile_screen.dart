@@ -15,6 +15,7 @@ import '../../widgets/app_text_field.dart';
 import '../../widgets/loading_state.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/section_header.dart';
+import '../../utils/formatters.dart';
 
 /// شاشة بيانات المتجر والفاتورة: الاسم والشعار والضرائب والإيصال وتقريب النقد.
 class StoreProfileScreen extends StatefulWidget {
@@ -145,19 +146,7 @@ class _StoreProfileScreenState extends State<StoreProfileScreen> {
     return value == value.roundToDouble() ? '${value.round()}' : '$value';
   }
 
-  String _monthLabel(BuildContext context, int month) {
-    final strings = context.s;
-    final isEn = strings == AppStringsEn;
-    const arMonths = <String>[
-      'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-      'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
-    ];
-    const enMonths = <String>[
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December',
-    ];
-    return isEn ? enMonths[month - 1] : arMonths[month - 1];
-  }
+  String _monthLabel(BuildContext context, int month) => Formatters.monthLabel(month);
 
   @override
   Widget build(BuildContext context) {

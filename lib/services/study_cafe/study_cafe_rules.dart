@@ -1,4 +1,5 @@
 import '../../models/study_cafe_models.dart';
+import '../../l10n/ui_strings.dart';
 
 /// قواعد عمل مكتبة المذاكرة (دوال نقية قابلة للاختبار بدون واجهة أو قاعدة بيانات).
 
@@ -53,13 +54,13 @@ bool isTabBlockingExit(double openTabTotal) => openTabTotal > 0.0001;
 
 /// نص المدة المتبقية لاشتراك (عدّ تنازلي) أو "منتهي".
 String membershipCountdownLabel(DateTime? endDate, DateTime now) {
-  if (endDate == null) return 'بدون اشتراك';
+  if (endDate == null) return tr('sc_no_sub');
   final diff = endDate.difference(now);
-  if (diff.isNegative) return 'منتهي';
+  if (diff.isNegative) return tr('sc_expired');
   final days = diff.inDays;
   final hours = diff.inHours % 24;
   final minutes = diff.inMinutes % 60;
-  if (days > 0) return '$days ي ${hours.toString().padLeft(2, '0')}:00';
+  if (days > 0) return tr('sc_days_hours', <String, Object>{'d': days, 'h': hours.toString().padLeft(2, '0')});
   return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}';
 }
 

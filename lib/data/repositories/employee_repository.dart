@@ -55,7 +55,7 @@ class EmployeeRepository {
     int? branchId,
   }) async {
     final trimmedName = name.trim();
-    if (trimmedName.isEmpty) throw const DataException('اسم الموظف مطلوب');
+    if (trimmedName.isEmpty) throw const DataException('err_employee_name_required');
 
     return _db.transaction<Employee>((txn) async {
       final nowDate = DateTime.now();
@@ -65,10 +65,10 @@ class EmployeeRepository {
       if (password != null && password.isNotEmpty) {
         final loginName = (username ?? email ?? '').trim();
         if (loginName.isEmpty) {
-          throw const DataException('اسم المستخدم أو البريد مطلوب لإنشاء حساب الموظف');
+          throw const DataException('err_employee_login_required');
         }
         if (password.length < 6) {
-          throw const DataException('كلمة المرور يجب أن تكون 6 أحرف على الأقل');
+          throw const DataException('err_password_min6');
         }
         final existing = await txn.query(
           'users',
@@ -77,7 +77,7 @@ class EmployeeRepository {
           limit: 1,
         );
         if (existing.isNotEmpty) {
-          throw const DataException('اسم المستخدم مستخدم بالفعل');
+          throw const DataException('err_username_taken');
         }
         final salt = PasswordHasher.generateSalt();
         final hash = PasswordHasher.hash(password, salt);
@@ -133,7 +133,7 @@ class EmployeeRepository {
 
   Future<void> updateEmployee(Employee employee) async {
     final id = employee.id;
-    if (id == null) throw const DataException('معرف الموظف غير موجود');
+    if (id == null) throw const DataException('err_employee_id_missing');
     final data = employee.toMap()..remove('id');
     data['updated_at'] = isoNow();
     await _db.update('employees', data, where: 'id = ?', whereArgs: <Object?>[id]);
@@ -158,7 +158,7 @@ class EmployeeRepository {
   }
 
   Future<void> updateSalary(int id, double salary) async {
-    if (salary < 0) throw const DataException('الراتب لا يمكن أن يكون سالباً');
+    if (salary < 0) throw const DataException('err_salary_negative');
     await _db.update(
       'employees',
       <String, Object?>{'salary': salary, 'updated_at': isoNow()},

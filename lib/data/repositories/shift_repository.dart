@@ -56,13 +56,13 @@ class ShiftRepository {
 
   Future<StaffShift> save(StaffShift shift, {bool allowOverlap = false}) async {
     if (shift.employeeName.trim().isEmpty) {
-      throw const DataException('اسم الموظف مطلوب');
+      throw const DataException('err_employee_name_required');
     }
     if (shift.startTime.trim().isEmpty || shift.endTime.trim().isEmpty) {
-      throw const DataException('وقت البداية والنهاية مطلوبان');
+      throw const DataException('err_shift_times_required');
     }
     if (!allowOverlap && await hasConflict(shift)) {
-      throw const DataException('يوجد تداخل مع وردية أخرى لنفس الموظف');
+      throw const DataException('err_shift_overlap');
     }
     final now = DateTime.now();
     final updated = shift.copyWith(updatedAt: now);

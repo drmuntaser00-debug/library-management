@@ -48,7 +48,7 @@ class AppErrorFallback extends StatelessWidget {
     final title = en ? 'Something went wrong on this page' : 'حدث خطأ في عرض الصفحة';
     final body = en
         ? 'An unexpected problem happened. Try again or go back to the previous screen.'
-        : 'حصلت مشكلة غير متوقعة. جرّب إعادة المحاولة أو ارجع للشاشة السابقة.';
+        : 'حدثت مشكلة غير متوقعة. أعد المحاولة أو ارجع إلى الشاشة السابقة.';
     final retryLabel = en ? 'Try again' : 'إعادة المحاولة';
     final backLabel = en ? 'Back' : 'رجوع';
 

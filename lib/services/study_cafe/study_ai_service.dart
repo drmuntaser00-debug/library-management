@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import '../../l10n/ui_strings.dart';
 
 /// إعدادات الذكاء الاصطناعي لمكتبة المذاكرة (تُحفظ في جدول settings ما عدا المفتاح).
 class StudyAiConfig {
@@ -42,7 +43,7 @@ class StudyAiService {
     String? imageBase64,
   }) async {
     if (!config.enabled) {
-      throw StudyAiException('الذكاء الاصطناعي غير مفعّل. اختر مزوّداً من الإعدادات.');
+      throw StudyAiException(tr('ai_off'));
     }
     try {
       if (config.isLocal) {
@@ -54,18 +55,18 @@ class StudyAiService {
       if (config.provider == 'cloud_openai') {
         return await _callOpenAi(config: config, apiKey: apiKey, input: input, imageBase64: imageBase64);
       }
-      throw StudyAiException('مزوّد غير معروف: ${config.provider}');
+      throw StudyAiException(tr('ai_unknown_provider', <String, Object>{'p': '${config.provider}'}));
     } on StudyAiException {
       rethrow;
     } on SocketException {
       throw StudyAiException(
-        'لا يوجد اتصال بالإنترنت — التحليل السحابي يحتاج إنترنت. استخدم المزوّد المحلي أو فعّل الإنترنت.',
+        tr('ai_offline'),
         offline: true,
       );
     } on TimeoutException {
-      throw StudyAiException('انتهت مهلة الاتصال بالخدمة. جرّب مرة أخرى.', offline: true);
+      throw StudyAiException(tr('ai_timeout'), offline: true);
     } on HttpException catch (e) {
-      throw StudyAiException('فشل الاتصال بالخدمة: ${e.message}');
+      throw StudyAiException(tr('ai_conn_failed', <String, Object>{'e': '${e.message}'}));
     }
   }
 
@@ -85,7 +86,7 @@ class StudyAiService {
     });
     final response = await _postJson(uri, body, headers: const <String, String>{});
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw StudyAiException('السيرفر المحلي رجّع خطأ ${response.statusCode}: ${response.body}');
+      throw StudyAiException(tr('ai_local_error', <String, Object>{'code': response.statusCode, 'body': response.body}));
     }
     final data = jsonDecode(response.body);
     if (data is Map && data['result'] != null) return '${data['result']}';
@@ -100,7 +101,7 @@ class StudyAiService {
     String? imageBase64,
   }) async {
     if (apiKey.trim().isEmpty) {
-      throw StudyAiException('مفتاح API مطلوب لمزوّد Gemini.');
+      throw StudyAiException(tr('ai_gemini_key'));
     }
     final base = config.baseUrl.trim().isEmpty
         ? 'https://generativelanguage.googleapis.com/v1beta'
@@ -121,7 +122,7 @@ class StudyAiService {
     });
     final response = await _postJson(uri, body, headers: const <String, String>{});
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw StudyAiException('خدمة Gemini رجّعت خطأ ${response.statusCode}: ${response.body}');
+      throw StudyAiException(tr('ai_gemini_error', <String, Object>{'code': response.statusCode, 'body': response.body}));
     }
     final data = jsonDecode(response.body);
     try {
@@ -141,7 +142,7 @@ class StudyAiService {
     String? imageBase64,
   }) async {
     if (apiKey.trim().isEmpty) {
-      throw StudyAiException('مفتاح API مطلوب لمزوّد OpenAI.');
+      throw StudyAiException(tr('ai_openai_key'));
     }
     final base = config.baseUrl.trim().isEmpty
         ? 'https://api.openai.com/v1'
@@ -168,7 +169,7 @@ class StudyAiService {
       headers: <String, String>{'Authorization': 'Bearer ${apiKey.trim()}'},
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw StudyAiException('خدمة OpenAI رجّعت خطأ ${response.statusCode}: ${response.body}');
+      throw StudyAiException(tr('ai_openai_error', <String, Object>{'code': response.statusCode, 'body': response.body}));
     }
     final data = jsonDecode(response.body);
     try {

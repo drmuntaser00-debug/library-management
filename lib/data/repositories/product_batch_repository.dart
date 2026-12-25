@@ -5,6 +5,7 @@ import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
 import 'product_repository.dart';
+import '../../l10n/ui_strings.dart';
 
 /// دفعات المخزون (رقم التشغيلة/الصلاحية) للصيدليات وغيرها.
 class ProductBatchRepository {
@@ -45,7 +46,7 @@ class ProductBatchRepository {
     double cost = 0,
     String? notes,
   }) async {
-    if (quantity <= 0) throw const DataException('الكمية يجب أن تكون أكبر من صفر');
+    if (quantity <= 0) throw const DataException('err_qty_positive');
     final nowDate = DateTime.now();
     final now = nowDate.toIso8601String();
     final targetBranch = branchId ?? await ProductRepository.defaultBranchId(_db);
@@ -65,7 +66,7 @@ class ProductBatchRepository {
         type: 'purchase',
         quantity: quantity,
         cost: cost,
-        notes: notes ?? (cleanBatch == null ? 'دفعة مخزون' : 'دفعة $cleanBatch'),
+        notes: notes ?? (cleanBatch == null ? tr('note_stock_batch') : tr('note_batch', <String, Object>{'b': cleanBatch})),
         branchId: targetBranch,
       );
     } catch (_) {

@@ -13,6 +13,7 @@ import '../theme/app_spacing.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_snackbar.dart';
+import '../l10n/ui_strings.dart';
 
 /// وضع الكشك (الخدمة الذاتية): شاشة كبيرة يختار منها الزبون بنفسه ويرسل طلبه
 /// للمطبخ/الكاشير بدون تدخل الموظف. تعمل أوفلاين على نفس الجهاز.
@@ -121,16 +122,16 @@ class _KioskScreenState extends State<KioskScreen> {
       final order = await context.read<OrderRepository>().createCustomerOrder(
         items: items,
         orderType: 'takeaway',
-        customerName: 'كشك الخدمة الذاتية',
+        customerName: tr('kiosk_customer'),
       );
       if (!mounted) return;
       setState(() => _cart.clear());
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('تم إرسال طلبك'),
+          title: Text(tr('kiosk_sent')),
           content: Text(
-            'رقم الطلب: ${order.invoiceNumber}\nالإجمالي: ${Formatters.money(order.totalAmount)}\nيرجى التوجه للكاشير للدفع.',
+            tr('kiosk_sent_body', <String, Object>{'n': order.invoiceNumber, 'total': Formatters.money(order.totalAmount)}),
           ),
           actions: <Widget>[
             ElevatedButton(onPressed: () => Navigator.pop(dialogContext), child: Text(strings.t('ok'))),
@@ -151,7 +152,7 @@ class _KioskScreenState extends State<KioskScreen> {
     final colors = AppColors.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('الخدمة الذاتية'),
+        title: Text(tr('kiosk_title')),
         actions: <Widget>[
           IconButton(
             tooltip: strings.t('close'),
@@ -262,7 +263,7 @@ class _KioskScreenState extends State<KioskScreen> {
                       children: <Widget>[
                         Expanded(
                           child: Text(
-                            '$_itemCount صنف • ${Formatters.money(_total)}',
+                            tr('kiosk_summary', <String, Object>{'count': _itemCount, 'total': Formatters.money(_total)}),
                             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                           ),
                         ),
@@ -272,7 +273,7 @@ class _KioskScreenState extends State<KioskScreen> {
                           icon: _sending
                               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                               : const Icon(Icons.send),
-                          label: const Text('إرسال الطلب'),
+                          label: Text(tr('kiosk_send')),
                         ),
                       ],
                     ),

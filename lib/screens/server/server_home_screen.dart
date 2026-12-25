@@ -21,6 +21,7 @@ import 'server_devices_tab.dart';
 import 'multi_network_screen.dart';
 import '../desktop/server_console_screen.dart';
 import '../update_screen.dart';
+import '../../l10n/ui_strings.dart';
 
 /// الصفحة الرئيسية لتطبيق «سيرفر الشبكة» الخفيف:
 /// 1) السيرفر: مركز المزامنة + منيو الشبكة + البوابة + الأجهزة + QR + حساب السيرفر.
@@ -51,11 +52,10 @@ class _ServerHomeScreenState extends State<ServerHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = context.s;
-    final english = Localizations.localeOf(context).languageCode == 'en';
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          english ? 'Network server' : 'سيرفر الشبكة',
+          tr('server_app_title'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -63,7 +63,7 @@ class _ServerHomeScreenState extends State<ServerHomeScreen> {
           TextButton.icon(
             onPressed: _openUpdate,
             icon: const Icon(Icons.system_update_alt, size: 18),
-            label: Text(english ? 'Update' : 'تحديث'),
+            label: Text(tr('server_update')),
           ),
         ],
       ),
@@ -102,12 +102,12 @@ class _ServerHomeScreenState extends State<ServerHomeScreen> {
           NavigationDestination(
             icon: const Icon(Icons.settings_outlined),
             selectedIcon: const Icon(Icons.settings),
-            label: english ? 'Settings' : 'الإعدادات',
+            label: tr('server_tab_settings'),
           ),
           NavigationDestination(
             icon: const Icon(Icons.backup_outlined),
             selectedIcon: const Icon(Icons.backup),
-            label: english ? 'Backup' : 'النسخ الاحتياطي',
+            label: tr('server_tab_backup'),
           ),
         ],
       ),
@@ -210,7 +210,7 @@ class _SettingsTab extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.xl),
         SectionHeader(
-          title: Localizations.localeOf(context).languageCode == 'en' ? 'Custom sync server' : 'سيرفر مزامنة خاص',
+          title: tr('server_custom_sync'),
           icon: Icons.cloud_sync_outlined,
         ),
         const SizedBox(height: AppSpacing.sm),

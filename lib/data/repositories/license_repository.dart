@@ -22,8 +22,8 @@ class LicenseRepository {
   }
 
   Future<LicenseAlert> saveAlert(LicenseAlert alert) async {
-    if (alert.title.trim().isEmpty) throw const DataException('عنوان الترخيص مطلوب');
-    if (alert.remindDays < 0) throw const DataException('أيام التذكير غير صحيحة');
+    if (alert.title.trim().isEmpty) throw const DataException('err_license_title_required');
+    if (alert.remindDays < 0) throw const DataException('err_remind_days_invalid');
     final now = DateTime.now();
     final updated = alert.copyWith(updatedAt: now);
     if (updated.id == null) {

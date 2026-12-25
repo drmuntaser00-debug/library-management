@@ -82,7 +82,7 @@ class AuthState extends ChangeNotifier {
   Future<User> login(String username, String password) async {
     final user = await _repository.authenticate(username, password);
     if (user == null) {
-      throw const DataException('اسم المستخدم أو كلمة المرور غير صحيحة، أو الحساب موقوف');
+      throw const DataException('err_bad_login');
     }
     currentUser = user;
     isHubSession = false;
@@ -102,14 +102,14 @@ class AuthState extends ChangeNotifier {
   }) async {
     final hubConfigured = await isHubClientConfigured();
     if (hubConfigured) {
-      throw const DataException('هذا الجهاز متصل بسيرفر المدير؛ سجّل الدخول بحساب من السيرفر');
+      throw const DataException('err_device_uses_server');
     }
     final count = await _repository.countUsers();
     if (!LocalAuthPolicy.allowLocalFirstAdmin(
       hubClientConfigured: hubConfigured,
       localUserCount: count,
     )) {
-      throw const DataException('التسجيل مغلق؛ الحسابات الجديدة تُضاف من شاشة إدارة المستخدمين');
+      throw const DataException('err_signup_closed');
     }
     final user = await _repository.createUser(
       username: username,

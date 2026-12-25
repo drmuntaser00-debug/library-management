@@ -13,6 +13,7 @@ import '../../data/repositories/settings_repository.dart';
 import '../../models/models.dart';
 import 'lan_menu_html.dart';
 import 'lan_portal_html.dart';
+import '../../l10n/ui_strings.dart';
 
 /// سيرفر HTTP محلي خفيف (dart:io) لطلبات الزبائن عبر QR على نفس الواي فاي.
 /// يعمل بدون إنترنت تماماً ومقيد بالشبكة المحلية.
@@ -245,7 +246,7 @@ class LanOrderServer {
   }
 
   Future<String> _storeName() async {
-    return settingsRepository.getString('app_name', fallback: 'المنيو');
+    return settingsRepository.getString('app_name', fallback: tr('menu_default'));
   }
 
   RestaurantTable? _tableById(List<RestaurantTable> tables, int? id) {
@@ -281,7 +282,7 @@ class LanOrderServer {
     final grouped = <String, List<Map<String, dynamic>>>{};
     for (final product in products) {
       if (product.id == null) continue;
-      final category = (product.category ?? '').trim().isEmpty ? 'عام' : product.category!.trim();
+      final category = (product.category ?? '').trim().isEmpty ? tr('lan_cat_general') : product.category!.trim();
       final image = await _menuImageUrl(product.imageUrl);
       grouped.putIfAbsent(category, () => <Map<String, dynamic>>[]).add(<String, dynamic>{
         'id': product.id,

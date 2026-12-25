@@ -12,6 +12,7 @@ import '../../widgets/app_page.dart';
 import '../../widgets/app_snackbar.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/primary_button.dart';
+import '../../l10n/ui_strings.dart';
 
 /// إعدادات الذكاء الاصطناعي لمكتبة المذاكرة:
 /// معطّل (none) / محلي عبر سيرفر Rust (local) / سحابي Gemini أو OpenAI-compatible.
@@ -266,7 +267,7 @@ class _StudyAiSettingsScreenState extends State<StudyAiSettingsScreen> {
                       controller: _apiKey,
                       label: studyCafeText(strings, 'sc_api_key'),
                       hint: _hasStoredKey
-                          ? '•••••••• (محفوظ)'
+                          ? tr('ai_key_saved')
                           : studyCafeText(strings, 'sc_api_key_hint'),
                       obscure: true,
                       suffixIcon: _hasStoredKey

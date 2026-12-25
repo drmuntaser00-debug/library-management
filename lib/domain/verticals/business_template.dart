@@ -12,6 +12,7 @@ class BusinessTemplate {
     required this.descriptionEn,
     required this.icon,
     required this.termOverrides,
+    this.termOverridesEn = const <String, String>{},
     required this.sampleCategories,
     required this.defaultUnit,
     this.tracksExpiry = false,
@@ -26,12 +27,27 @@ class BusinessTemplate {
   final String descriptionEn;
   final IconData icon;
   final Map<String, String> termOverrides;
+
+  /// نفس المصطلحات بالإنجليزية (لما التطبيق يكون بالإنجليزي).
+  final Map<String, String> termOverridesEn;
   final List<String> sampleCategories;
   final String defaultUnit;
   final bool tracksExpiry;
   final bool tracksTables;
 
   String label(String languageCode) => languageCode == 'en' ? labelEn : labelAr;
+
+  /// الوحدة الافتراضية للأصناف حسب اللغة.
+  String unitFor(String languageCode) => languageCode == 'en' ? (_unitsEn[defaultUnit] ?? defaultUnit) : defaultUnit;
+
+  static const Map<String, String> _unitsEn = <String, String>{
+    'قطعة': 'piece',
+    'علبة': 'box',
+    'طلب': 'order',
+    'اشتراك': 'membership',
+    'خدمة': 'service',
+    'كرتونة': 'carton',
+  };
   String description(String languageCode) =>
       languageCode == 'en' ? descriptionEn : descriptionAr;
 
@@ -67,6 +83,19 @@ class BusinessTemplate {
       'product_name': 'اسم الدواء / الصنف',
       'pos_cart': 'فاتورة البيع',
     },
+    termOverridesEn: <String, String>{
+      'nav_clients': 'Customers',
+      'nav_products': 'Medicines and items',
+      'nav_pos': 'Sell medicine',
+      'nav_debts': 'Customer accounts',
+      'nav_inventory': 'Stock movements',
+      'kpi_products': 'Items',
+      'kpi_low_stock': 'Low stock items',
+      'kpi_out_of_stock': 'Out of stock items',
+      'add_product': 'Add item',
+      'product_name': 'Medicine / item name',
+      'pos_cart': 'Sales invoice',
+    },
     sampleCategories: <String>['أدوية', 'مستلزمات طبية', 'عناية شخصية', 'فيتامينات'],
     defaultUnit: 'علبة',
     tracksExpiry: true,
@@ -88,6 +117,16 @@ class BusinessTemplate {
       'add_product': 'إضافة سلعة',
       'product_name': 'اسم السلعة',
       'pos_cart': 'سلة المشتريات',
+    },
+    termOverridesEn: <String, String>{
+      'nav_clients': 'Customers',
+      'nav_products': 'Goods',
+      'nav_pos': 'Cashier',
+      'nav_debts': 'Credit accounts',
+      'kpi_products': 'Number of goods',
+      'add_product': 'Add goods',
+      'product_name': 'Goods name',
+      'pos_cart': 'Shopping cart',
     },
     sampleCategories: <String>['بقالة', 'مشروبات', 'منظفات', 'مجمدات'],
     defaultUnit: 'قطعة',
@@ -121,6 +160,27 @@ class BusinessTemplate {
       'kpi_month_sales': 'طلبات الشهر',
       'recent_sales_title': 'أحدث الطلبات',
     },
+    termOverridesEn: <String, String>{
+      'nav_clients': 'Customers',
+      'nav_products': 'Meals',
+      'nav_pos': 'Orders',
+      'nav_debts': 'Customer accounts',
+      'nav_sales': 'Order history',
+      'nav_tables': 'Tables',
+      'kpi_products': 'Number of items',
+      'kpi_sales_count': 'Number of orders',
+      'add_product': 'Add item',
+      'product_name': 'Meal / item name',
+      'pos_cart': 'Order',
+      'pos_complete_sale': 'Complete order',
+      'pos_new_sale': 'New order',
+      'pos_receipt_title': 'Order receipt',
+      'invoice_number': 'Order number',
+      'sale_date': 'Order time',
+      'kpi_today_sales': 'Today\'s orders',
+      'kpi_month_sales': 'This month\'s orders',
+      'recent_sales_title': 'Latest orders',
+    },
     sampleCategories: <String>['مقبلات', 'أطباق رئيسية', 'مشروبات', 'حلويات'],
     defaultUnit: 'طلب',
     tracksTables: true,
@@ -139,6 +199,13 @@ class BusinessTemplate {
       'nav_pos': 'الكاشير',
       'nav_debts': 'الحسابات الآجلة',
       'pos_cart': 'سلة المشتريات',
+    },
+    termOverridesEn: <String, String>{
+      'nav_clients': 'Customers',
+      'nav_products': 'Products',
+      'nav_pos': 'Cashier',
+      'nav_debts': 'Credit accounts',
+      'pos_cart': 'Shopping cart',
     },
     sampleCategories: <String>['ملابس', 'إكسسوارات', 'إلكترونيات', 'منزلية'],
     defaultUnit: 'قطعة',
@@ -163,6 +230,19 @@ class BusinessTemplate {
       'pos_cart': 'السلة',
       'pos_receipt_title': 'فاتورة الاشتراك / البيع',
       'recent_sales_title': 'أحدث المبيعات والاشتراكات',
+    },
+    termOverridesEn: <String, String>{
+      'nav_clients': 'Members',
+      'nav_pos': 'Sell membership / item',
+      'nav_products': 'Services and supplies',
+      'nav_debts': 'Member accounts',
+      'kpi_products': 'Number of services and items',
+      'kpi_subscribers': 'Members',
+      'add_product': 'Add service / item',
+      'product_name': 'Service / item name',
+      'pos_cart': 'Cart',
+      'pos_receipt_title': 'Membership / sale receipt',
+      'recent_sales_title': 'Latest sales and memberships',
     },
     sampleCategories: <String>['اشتراكات شهرية', 'اشتراكات سنوية', 'تدريب شخصي', 'مكملات'],
     defaultUnit: 'اشتراك',
@@ -191,6 +271,22 @@ class BusinessTemplate {
       'pos_receipt_title': 'فاتورة الطلب',
       'recent_sales_title': 'أحدث المبيعات',
     },
+    termOverridesEn: <String, String>{
+      'nav_clients': 'Members',
+      'nav_products': 'Buffet and items',
+      'nav_pos': 'Cashier / orders',
+      'nav_debts': 'Member accounts',
+      'nav_sales': 'Sales history',
+      'kpi_products': 'Buffet items',
+      'kpi_subscribers': 'Members',
+      'add_product': 'Add item',
+      'product_name': 'Item name',
+      'pos_cart': 'Order',
+      'pos_complete_sale': 'Complete order',
+      'pos_new_sale': 'New order',
+      'pos_receipt_title': 'Order receipt',
+      'recent_sales_title': 'Latest sales',
+    },
     sampleCategories: <String>['مشروبات ساخنة', 'مشروبات باردة', 'ساندوتشات', 'حلويات', 'قرطاسية'],
     defaultUnit: 'قطعة',
   );
@@ -212,6 +308,15 @@ class BusinessTemplate {
       'product_name': 'اسم الموديل / الصنف',
       'pos_cart': 'سلة المشتريات',
     },
+    termOverridesEn: <String, String>{
+      'nav_clients': 'Customers',
+      'nav_products': 'Styles and items',
+      'nav_pos': 'Cashier',
+      'nav_debts': 'Credit accounts',
+      'add_product': 'Add style',
+      'product_name': 'Style / item name',
+      'pos_cart': 'Shopping cart',
+    },
     sampleCategories: <String>['رجالي', 'حريمي', 'أطفال', 'أحذية', 'إكسسوارات'],
     defaultUnit: 'قطعة',
   );
@@ -231,6 +336,15 @@ class BusinessTemplate {
       'add_product': 'إضافة جهاز / صنف',
       'product_name': 'اسم الجهاز / الصنف',
       'pos_cart': 'الفاتورة',
+    },
+    termOverridesEn: <String, String>{
+      'nav_clients': 'Customers',
+      'nav_products': 'Devices and items',
+      'nav_pos': 'Cashier',
+      'nav_debts': 'Installments and credit',
+      'add_product': 'Add device / item',
+      'product_name': 'Device / item name',
+      'pos_cart': 'Invoice',
     },
     sampleCategories: <String>['موبايلات', 'إكسسوارات', 'قطع غيار', 'كمبيوتر', 'صيانة'],
     defaultUnit: 'قطعة',
@@ -252,6 +366,16 @@ class BusinessTemplate {
       'product_name': 'اسم الصنف',
       'pos_cart': 'الطلب',
       'pos_new_sale': 'طلب جديد',
+    },
+    termOverridesEn: <String, String>{
+      'nav_clients': 'Customers',
+      'nav_products': 'Baked goods and sweets',
+      'nav_pos': 'Cashier',
+      'nav_debts': 'Credit accounts',
+      'add_product': 'Add item',
+      'product_name': 'Item name',
+      'pos_cart': 'Order',
+      'pos_new_sale': 'New order',
     },
     sampleCategories: <String>['خبز', 'معجنات', 'تورت', 'حلويات شرقية', 'مشروبات'],
     defaultUnit: 'قطعة',
@@ -275,6 +399,16 @@ class BusinessTemplate {
       'product_name': 'اسم الخدمة / المنتج',
       'pos_cart': 'الفاتورة',
     },
+    termOverridesEn: <String, String>{
+      'nav_clients': 'Clients',
+      'nav_products': 'Services and products',
+      'nav_pos': 'Record service / sale',
+      'nav_debts': 'Client accounts',
+      'nav_plans': 'Packages',
+      'add_product': 'Add service / product',
+      'product_name': 'Service / product name',
+      'pos_cart': 'Invoice',
+    },
     sampleCategories: <String>['شعر', 'بشرة', 'أظافر', 'مكياج', 'منتجات'],
     defaultUnit: 'خدمة',
   );
@@ -297,6 +431,17 @@ class BusinessTemplate {
       'product_name': 'اسم الكورس / المذكرة',
       'pos_cart': 'الإيصال',
     },
+    termOverridesEn: <String, String>{
+      'nav_clients': 'Students',
+      'nav_products': 'Courses and notes',
+      'nav_pos': 'Collect / sell',
+      'nav_debts': 'Student accounts',
+      'nav_plans': 'Courses',
+      'kpi_subscribers': 'Students',
+      'add_product': 'Add course / notes',
+      'product_name': 'Course / notes name',
+      'pos_cart': 'Receipt',
+    },
     sampleCategories: <String>['كورسات', 'مذكرات', 'امتحانات', 'أدوات'],
     defaultUnit: 'اشتراك',
   );
@@ -317,6 +462,15 @@ class BusinessTemplate {
       'product_name': 'اسم الخدمة / القطعة',
       'pos_cart': 'أمر الشغل',
     },
+    termOverridesEn: <String, String>{
+      'nav_clients': 'Customers',
+      'nav_products': 'Services and spare parts',
+      'nav_pos': 'Work order / invoice',
+      'nav_debts': 'Customer accounts',
+      'add_product': 'Add service / part',
+      'product_name': 'Service / part name',
+      'pos_cart': 'Work order',
+    },
     sampleCategories: <String>['خدمات', 'قطع غيار', 'مستلزمات'],
     defaultUnit: 'خدمة',
   );
@@ -336,6 +490,15 @@ class BusinessTemplate {
       'add_product': 'إضافة صنف',
       'product_name': 'اسم الصنف',
       'pos_cart': 'الفاتورة',
+    },
+    termOverridesEn: <String, String>{
+      'nav_clients': 'Traders and customers',
+      'nav_products': 'Items',
+      'nav_pos': 'Sales invoice',
+      'nav_debts': 'Credit accounts',
+      'add_product': 'Add item',
+      'product_name': 'Item name',
+      'pos_cart': 'Invoice',
     },
     sampleCategories: <String>['مواد غذائية', 'منظفات', 'أدوات منزلية', 'كرتونة'],
     defaultUnit: 'كرتونة',

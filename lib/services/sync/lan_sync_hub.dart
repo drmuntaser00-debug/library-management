@@ -25,6 +25,7 @@ import 'lan_sync_merge.dart';
 import 'sync_rate_limiter.dart';
 import 'sync_tables.dart';
 import 'sync_validation.dart';
+import '../../l10n/ui_strings.dart';
 
 /// مركز المزامنة المحلي على نفس الواي فاي (بدون إنترنت).
 ///
@@ -176,7 +177,7 @@ class LanSyncHub {
     _deviceId = saved;
     _deviceName = await _settingsRepository.getString(
       kDeviceNameKey,
-      fallback: 'جهاز ${saved.length >= 4 ? saved.substring(0, 4) : saved}',
+      fallback: tr('device_short', <String, Object>{'id': saved.length >= 4 ? saved.substring(0, 4) : saved}),
     );
     return _deviceId;
   }

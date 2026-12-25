@@ -27,6 +27,7 @@ import '../widgets/primary_button.dart';
 import '../widgets/qr_view.dart';
 import '../widgets/secondary_button.dart';
 import '../widgets/section_header.dart';
+import '../l10n/ui_strings.dart';
 
 class AttendanceScreen extends StatefulWidget {
   const AttendanceScreen({super.key});
@@ -131,7 +132,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
   Future<void> _punch(User user, String type) async {
     final strings = context.s;
-    final ok = await _confirmIdentity(type == 'check_in' ? 'تأكيد الحضور بالبصمة' : 'تأكيد الانصراف بالبصمة');
+    final ok = await _confirmIdentity(type == 'check_in' ? tr('att_confirm_in') : tr('att_confirm_out'));
     if (!ok || !mounted) return;
     try {
       final lanSync = context.read<LanSyncState>();
@@ -149,7 +150,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       if (!mounted) return;
       showAppSnackBar(
         context,
-        type == 'check_in' ? 'تم تسجيل حضور ${user.displayName}' : 'تم تسجيل انصراف ${user.displayName}',
+        type == 'check_in' ? tr('att_done_in', <String, Object>{'name': user.displayName}) : tr('att_done_out', <String, Object>{'name': user.displayName}),
         type: AppSnackType.success,
       );
       await _load(silent: true);
@@ -320,7 +321,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     final colors = AppColors.of(context);
     final lanSync = context.watch<LanSyncState>();
     return Scaffold(
-      appBar: AppBar(title: const Text('الحضور والانصراف')),
+      appBar: AppBar(title: Text(tr('att_title'))),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -338,8 +339,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                       Expanded(
                         child: Text(
                           _biometricsAvailable
-                              ? 'البصمة/الوجه متاحة على هذا الجهاز'
-                              : 'الجهاز لا يدعم البصمة — التسجيل اليدوي مفعّل',
+                              ? tr('att_bio_ok')
+                              : tr('att_bio_no'),
                           style: TextStyle(color: colors.muted),
                         ),
                       ),
@@ -402,7 +403,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xl),
-                SectionHeader(title: 'الموظفون', icon: Icons.badge_outlined),
+                SectionHeader(title: tr('att_staff'), icon: Icons.badge_outlined),
                 const SizedBox(height: AppSpacing.sm),
                 if (_users.isEmpty)
                   EmptyState(icon: Icons.people_outline, title: strings.t('no_users'))
@@ -422,7 +423,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                                   style: const TextStyle(fontWeight: FontWeight.w700),
                                 ),
                                 Text(
-                                  'اليوم: ${(_hours[user.id] ?? 0).toStringAsFixed(2)} ساعة',
+                                  tr('att_hours_today', <String, Object>{'h': (_hours[user.id] ?? 0).toStringAsFixed(2)}),
                                   style: TextStyle(color: colors.muted, fontSize: 12),
                                 ),
                               ],
@@ -430,21 +431,21 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                           ),
                           TextButton(
                             onPressed: () => _punch(user, 'check_out'),
-                            child: const Text('انصراف'),
+                            child: Text(tr('att_out')),
                           ),
                           const SizedBox(width: 4),
                           FilledButton(
                             onPressed: () => _punch(user, 'check_in'),
-                            child: const Text('حضور'),
+                            child: Text(tr('att_in')),
                           ),
                         ],
                       ),
                     ),
                 const SizedBox(height: AppSpacing.xl),
-                SectionHeader(title: 'حركة اليوم', icon: Icons.history),
+                SectionHeader(title: tr('att_today'), icon: Icons.history),
                 const SizedBox(height: AppSpacing.sm),
                 if (_records.isEmpty)
-                  AppCard(child: Text('لا توجد سجلات بعد', style: TextStyle(color: colors.muted)))
+                  AppCard(child: Text(tr('att_empty'), style: TextStyle(color: colors.muted)))
                 else
                   for (final record in _records.take(30))
                     ListTile(

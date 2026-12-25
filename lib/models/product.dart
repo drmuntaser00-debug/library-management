@@ -1,4 +1,5 @@
 import '../utils/type_parsers.dart';
+import '../l10n/ui_strings.dart';
 
 class Product {
   const Product({
@@ -166,13 +167,13 @@ class InventoryMovement {
   String get typeLabel {
     switch (type) {
       case 'purchase':
-        return 'مشتريات';
+        return tr('move_purchase');
       case 'sale':
-        return 'بيع';
+        return tr('move_sale');
       case 'adjustment':
-        return 'تعديل يدوي';
+        return tr('move_adjustment');
       case 'damage':
-        return 'تالف';
+        return tr('move_damage');
       default:
         return type;
     }

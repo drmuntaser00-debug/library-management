@@ -4,10 +4,10 @@ const Map<String, String> kRoleStringsAr = <String, String>{
   'nav_daily_summary': 'ملخص الوردية واليوم',
   'kpi_employees': 'الموظفون',
   'kpi_employees_active': 'على رأس العمل: {count}',
-  'no_access_title': 'هذه الشاشة مش متاحة لحسابك',
-  'no_access_message': 'الشاشة دي مش ضمن شغلك في حسابك. ارجع لشاشتك الأساسية.',
+  'no_access_title': 'هذه الشاشة غير متاحة لحسابك',
+  'no_access_message': 'هذه الشاشة ليست ضمن مهام حسابك. ارجع إلى شاشتك الأساسية.',
   'no_access_home': 'الرجوع لشاشتي',
-  'server_only_hint': 'إعدادات النظام والشبكة والنسخ الاحتياطي في حساب السيرفر بس',
+  'server_only_hint': 'إعدادات النظام والشبكة والنسخ الاحتياطي في حساب السيرفر فقط',
 };
 
 const Map<String, String> kRoleStringsEn = <String, String>{

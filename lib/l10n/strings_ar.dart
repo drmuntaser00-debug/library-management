@@ -450,7 +450,7 @@ const AppStrings AppStringsAr = AppStrings(<String, String>{
 
   // الطابعة الحرارية
   'printer_title': 'الطابعة الحرارية',
-  'printer_desc': 'اختر طريقة اتصال الطابعة. لو مفيش طابعة متصلة التطبيق يشتغل عادي.',
+  'printer_desc': 'اختر طريقة اتصال الطابعة. إذا لم تكن هناك طابعة متصلة فالتطبيق يعمل كالمعتاد.',
   'printer_enabled': 'تفعيل الطباعة',
   'printer_transport': 'طريقة الاتصال',
   'printer_transport_network': 'شبكة (IP:9100)',
@@ -470,7 +470,7 @@ const AppStrings AppStringsAr = AppStrings(<String, String>{
   'printer_timeout': 'انتهت مهلة الاتصال بالطابعة',
   'printer_connection_failed': 'تعذر الاتصال بالطابعة',
   'printer_bluetooth_unsupported': 'البلوتوث متاح على أندرويد فقط — استخدم الشبكة أو طباعة النظام',
-  'printer_bluetooth_not_connected': 'الطابعة مش موصولة',
+  'printer_bluetooth_not_connected': 'الطابعة غير متصلة',
   'printer_bluetooth_permission': 'محتاج تسمح بصلاحية البلوتوث للتطبيق',
   'printer_bluetooth_failed': 'تعذر الاتصال بطابعة البلوتوث',
   'printer_system_failed': 'طباعة الملف من خلال حوار الطباعة لم تكتمل',

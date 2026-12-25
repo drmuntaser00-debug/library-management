@@ -15,6 +15,7 @@ import '../database/app_database.dart';
 import '../database/id_ranges.dart';
 import 'product_repository.dart';
 import '../../services/security/current_actor.dart';
+import '../../l10n/ui_strings.dart';
 
 class SalesRepository {
   SalesRepository(this._appDatabase);
@@ -39,13 +40,13 @@ class SalesRepository {
     String orderType = 'dine_in',
     String? idempotencyKey,
   }) async {
-    if (items.isEmpty) throw const DataException('السلة فارغة');
+    if (items.isEmpty) throw const DataException('err_cart_empty');
     for (final item in items) {
-      if (item.quantity <= 0) throw const DataException('الكمية يجب أن تكون أكبر من صفر');
-      if (item.unitPrice < 0) throw const DataException('السعر لا يمكن أن يكون سالباً');
+      if (item.quantity <= 0) throw const DataException('err_qty_positive');
+      if (item.unitPrice < 0) throw const DataException('err_price_negative');
     }
     if (paymentMethod == 'credit' && subscriberId == null) {
-      throw const DataException('يجب اختيار مشترك للبيع الآجل');
+      throw const DataException('err_credit_needs_subscriber');
     }
     // نطاق الفرع: غير المدير العام لا يبيع في فرع آخر، ويُثبَّت على فرعه.
     final scopedBranchId = BranchScope.resolveWritableBranch(branchId);
@@ -78,7 +79,7 @@ class SalesRepository {
           whereArgs: <Object?>[subscriberId],
           limit: 1,
         );
-        if (rows.isEmpty) throw const DataException('المشترك غير موجود');
+        if (rows.isEmpty) throw const DataException('err_subscriber_not_found');
         subscriber = Subscriber.fromMap(rows.first);
       }
 
@@ -100,13 +101,13 @@ class SalesRepository {
         );
         if (rows.isEmpty) {
           final requested = items.firstWhere((i) => i.productId == productId);
-          throw DataException('المنتج "${requested.productName}" غير موجود');
+          throw DataException('err_product_missing_named', <String, Object>{'name': requested.productName});
         }
         final product = Product.fromMap(rows.first);
         final itemBranch = scopedBranchId ?? product.branchId ?? await ProductRepository.defaultBranchId(txn);
         final available = await _stockInTxn(txn, productId, itemBranch, fallback: product.stock);
         if (available < requiredByProduct[productId]!) {
-          throw DataException('الكمية المطلوبة من "${product.name}" غير متوفرة في مخزون الفرع');
+          throw DataException('err_branch_stock_short', <String, Object>{'name': product.name});
         }
         productsById[productId] = product;
         branchByProduct[productId] = itemBranch;
@@ -144,7 +145,7 @@ class SalesRepository {
       final invoiceNumber =
           idSlot == 0 ? 'INV-$stamp-$serial' : 'INV-$stamp-D$idSlot-$serial';
       final resolvedCustomer = (customerName == null || customerName.trim().isEmpty)
-          ? (subscriber?.name ?? 'عميل نقدي')
+          ? (subscriber?.name ?? tr('customer_cash'))
           : customerName.trim();
       final resolvedBranchId = scopedBranchId ??
           (branchByProduct.values.isNotEmpty ? branchByProduct.values.first : null);
@@ -207,7 +208,7 @@ class SalesRepository {
           'old_stock': oldStock,
           'new_stock': newStock,
           'cost': 0,
-          'notes': 'بيع - فاتورة $invoiceNumber',
+          'notes': tr('note_sale_invoice', <String, Object>{'n': invoiceNumber}),
           'branch_id': itemBranch,
           'created_at': now,
         });
@@ -231,7 +232,7 @@ class SalesRepository {
             'type': 'charge',
             'amount': remaining,
             'balance_after': newDebt,
-            'notes': 'بيع آجل - $invoiceNumber',
+            'notes': tr('note_credit_sale', <String, Object>{'n': invoiceNumber}),
             'created_at': now,
             'updated_at': now,
           });
@@ -243,7 +244,7 @@ class SalesRepository {
             'amount': remaining,
             'previous_debt': currentDebt,
             'new_debt': newDebt,
-            'notes': 'بيع آجل - $invoiceNumber',
+            'notes': tr('note_credit_sale', <String, Object>{'n': invoiceNumber}),
             'paid_at': now,
             'created_at': now,
           });
@@ -259,7 +260,7 @@ class SalesRepository {
             'payment_method': paymentMethod,
             'previous_debt': currentDebt,
             'new_debt': currentDebt,
-            'notes': 'فاتورة $invoiceNumber',
+            'notes': tr('note_invoice', <String, Object>{'n': invoiceNumber}),
             'paid_at': now,
             'created_at': now,
           });
@@ -271,7 +272,7 @@ class SalesRepository {
           'type': 'sale',
           'amount': safePaid,
           'payment_method': paymentMethod,
-          'notes': 'فاتورة $invoiceNumber',
+          'notes': tr('note_invoice', <String, Object>{'n': invoiceNumber}),
           'paid_at': now,
           'created_at': now,
         });

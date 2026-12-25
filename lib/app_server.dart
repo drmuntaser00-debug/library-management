@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'l10n/current_locale.dart';
 import 'screens/licensing/license_gate.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
@@ -50,6 +51,7 @@ class _ServerAppState extends State<ServerApp> {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<AppSettingsState>();
+    CurrentStrings.value = AppLocalizations.forLocale(settings.locale);
     return MaterialApp(
       title: 'سيرفر الشبكة',
       debugShowCheckedModeBanner: false,

@@ -68,12 +68,12 @@ class BranchScope {
     final fixed = fixedBranchId(user, _branches);
     if (fixed == null) {
       if (_branches.length > 1) {
-        throw const DataException('حسابك غير مربوط بفرع؛ اطلب من المدير العام تعيين فرعك');
+        throw const DataException('err_no_branch_assigned');
       }
       return requested;
     }
     if (requested != null && requested != fixed) {
-      throw const DataException('ليس لديك صلاحية للوصول إلى بيانات فرع آخر');
+      throw const DataException('err_other_branch_denied');
     }
     return fixed;
   }

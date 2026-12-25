@@ -7,6 +7,7 @@ import '../data_exception.dart';
 import '../database/app_database.dart';
 import 'product_repository.dart';
 import '../../services/security/current_actor.dart';
+import '../../l10n/ui_strings.dart';
 
 /// فواتير المشتريات من الموردين؛ عند الحفظ تضاف الكميات لمخزون الفرع.
 class PurchaseRepository {
@@ -26,12 +27,12 @@ class PurchaseRepository {
     DateTime? purchaseDate,
     int? branchId,
   }) async {
-    if (items.isEmpty) throw const DataException('أضف صنفاً واحداً على الأقل للفاتورة');
+    if (items.isEmpty) throw const DataException('err_purchase_needs_item');
     for (final item in items) {
-      if (item.quantity <= 0) throw const DataException('الكمية يجب أن تكون أكبر من صفر');
-      if (item.unitCost < 0) throw const DataException('التكلفة لا يمكن أن تكون سالبة');
+      if (item.quantity <= 0) throw const DataException('err_qty_positive');
+      if (item.unitCost < 0) throw const DataException('err_cost_negative');
     }
-    if (paidAmount < 0) throw const DataException('المبلغ المدفوع لا يمكن أن يكون سالباً');
+    if (paidAmount < 0) throw const DataException('err_paid_negative');
 
     final nowDate = purchaseDate ?? DateTime.now();
     final now = nowDate.toIso8601String();
@@ -75,7 +76,7 @@ class PurchaseRepository {
         type: 'purchase',
         quantity: item.quantity,
         cost: item.total,
-        notes: 'مشتريات $number',
+        notes: tr('note_purchase', <String, Object>{'n': number}),
         branchId: branchId,
       );
     }

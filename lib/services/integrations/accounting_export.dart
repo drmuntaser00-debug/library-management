@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../models/models.dart';
 import '../../utils/formatters.dart';
+import '../../l10n/ui_strings.dart';
 
 /// تصدير محاسبي للبرامج الخارجية (Excel/CSV أو API):
 /// ملف مبيعات مفصّل، وقيود يومية مدين/دائن، وحمولة JSON جاهزة للـAPI.
@@ -50,7 +51,7 @@ class AccountingExport {
     buffer.writeln('date,reference,account,debit,credit,memo');
     for (final sale in sales) {
       final date = Formatters.date(sale.saleDate);
-      final memo = _csv('فاتورة ${sale.invoiceNumber}');
+      final memo = _csv(tr('note_invoice', <String, Object>{'n': sale.invoiceNumber}));
       if (sale.paidAmount > 0) {
         buffer.writeln('$date,${_csv(sale.invoiceNumber)},$cashAccount,${sale.paidAmount.toStringAsFixed(2)},0,$memo');
       }

@@ -55,10 +55,10 @@ class ChequeRepository {
 
   Future<PostdatedCheque> saveCheque(PostdatedCheque cheque) async {
     if (cheque.partyName.trim().isEmpty) {
-      throw const DataException('اسم الطرف مطلوب');
+      throw const DataException('err_party_name_required');
     }
     if (cheque.amount <= 0) {
-      throw const DataException('المبلغ يجب أن يكون أكبر من صفر');
+      throw const DataException('err_amount_positive');
     }
     final now = DateTime.now();
     final updated = cheque.copyWith(updatedAt: now);
@@ -163,10 +163,10 @@ class ChequeRepository {
 
   Future<CustomerInstallment> saveInstallment(CustomerInstallment item) async {
     if (item.customerName.trim().isEmpty) {
-      throw const DataException('اسم العميل مطلوب');
+      throw const DataException('err_customer_name_required');
     }
     if (item.amount <= 0) {
-      throw const DataException('قيمة القسط يجب أن تكون أكبر من صفر');
+      throw const DataException('err_installment_positive');
     }
     final now = DateTime.now();
     final status = item.computedStatus;
@@ -192,9 +192,9 @@ class ChequeRepository {
 
   /// سداد مبلغ من قسط؛ لا يتجاوز المتبقي ويحدّث الحالة تلقائياً.
   Future<CustomerInstallment> payInstallment(int id, double amount) async {
-    if (amount <= 0) throw const DataException('المبلغ يجب أن يكون أكبر من صفر');
+    if (amount <= 0) throw const DataException('err_amount_positive');
     final current = await getInstallment(id);
-    if (current == null) throw const DataException('القسط غير موجود');
+    if (current == null) throw const DataException('err_installment_not_found');
     final paid = current.paidAmount + amount;
     final capped = paid > current.amount ? current.amount : paid;
     final next = current.copyWith(

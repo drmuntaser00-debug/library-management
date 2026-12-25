@@ -97,8 +97,8 @@ class ReportBuilderRepository {
   }
 
   Future<ReportDefinition> saveDefinition(ReportDefinition def) async {
-    if (def.name.trim().isEmpty) throw const DataException('اسم التقرير مطلوب');
-    if (def.columns.isEmpty) throw const DataException('اختر عموداً واحداً على الأقل');
+    if (def.name.trim().isEmpty) throw const DataException('err_report_name_required');
+    if (def.columns.isEmpty) throw const DataException('err_pick_one_column');
     final now = DateTime.now();
     final updated = def.copyWith(updatedAt: now);
     if (updated.id == null) {
@@ -120,9 +120,9 @@ class ReportBuilderRepository {
   /// تنفيذ التقرير: يرجع العناوين والمفاتيح والصفوف.
   Future<ReportResult> run(ReportDefinition def) async {
     final source = reportSources[def.source];
-    if (source == null) throw const DataException('مصدر التقرير غير معروف');
+    if (source == null) throw const DataException('err_report_source_unknown');
     final chosen = def.columns.where(source.columns.containsKey).toList();
-    if (chosen.isEmpty) throw const DataException('اختر عموداً واحداً على الأقل');
+    if (chosen.isEmpty) throw const DataException('err_pick_one_column');
     final where = <String>[source.baseWhere];
     final args = <Object?>[];
     if (def.dateFrom != null && source.dateColumn != null) {
@@ -137,7 +137,7 @@ class ReportBuilderRepository {
     String groupExpr = '';
     if (group.isNotEmpty) {
       groupExpr = source.groupExpressions[group] ?? '';
-      if (groupExpr.isEmpty) throw const DataException('تجميع غير مدعوم');
+      if (groupExpr.isEmpty) throw const DataException('err_grouping_unsupported');
     }
     final select = <String>[];
     final headers = <String>[];

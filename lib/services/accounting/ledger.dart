@@ -1,5 +1,6 @@
 import '../../models/models.dart';
 import '../analytics/money_math.dart';
+import '../../l10n/ui_strings.dart';
 
 /// بنود المصروفات التشغيلية.
 enum ExpenseCategory {
@@ -14,16 +15,16 @@ enum ExpenseCategory {
   other,
 }
 
-const Map<ExpenseCategory, String> expenseCategoryLabelsAr = <ExpenseCategory, String>{
-  ExpenseCategory.electricity: 'كهرباء',
-  ExpenseCategory.water: 'مياه',
-  ExpenseCategory.rent: 'إيجار',
-  ExpenseCategory.internet: 'إنترنت',
-  ExpenseCategory.salaries: 'رواتب',
-  ExpenseCategory.supplies: 'مستلزمات',
-  ExpenseCategory.maintenance: 'صيانة',
-  ExpenseCategory.marketing: 'تسويق',
-  ExpenseCategory.other: 'أخرى',
+Map<ExpenseCategory, String> get expenseCategoryLabelsAr => <ExpenseCategory, String>{
+  ExpenseCategory.electricity: tr('exp_electricity'),
+  ExpenseCategory.water: tr('exp_water'),
+  ExpenseCategory.rent: tr('exp_rent'),
+  ExpenseCategory.internet: tr('exp_internet'),
+  ExpenseCategory.salaries: tr('exp_salaries'),
+  ExpenseCategory.supplies: tr('exp_supplies'),
+  ExpenseCategory.maintenance: tr('exp_maintenance'),
+  ExpenseCategory.marketing: tr('exp_marketing'),
+  ExpenseCategory.other: tr('exp_other'),
 };
 
 enum ExpenseStatus { paid, pending, approved, rejected }
@@ -147,7 +148,7 @@ SalaryDecision markSalaryPaid(MonthlySalary salary) => SalaryDecision(
         amount: salary.amount,
         date: salary.month,
         branchId: salary.branchId,
-        note: salary.note ?? 'مرتب ${salary.employeeName}',
+        note: salary.note ?? tr('note_salary', <String, Object>{'name': salary.employeeName}),
         status: ExpenseStatus.paid,
       ),
     );
@@ -181,7 +182,7 @@ SalaryDecision approveSalary(MonthlySalary salary, {DateTime? approvedAt}) => Sa
         amount: salary.amount,
         date: approvedAt ?? salary.month,
         branchId: salary.branchId,
-        note: salary.note ?? 'مرتب ${salary.employeeName}',
+        note: salary.note ?? tr('note_salary', <String, Object>{'name': salary.employeeName}),
         status: ExpenseStatus.approved,
       ),
     );

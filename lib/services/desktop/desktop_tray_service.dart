@@ -8,6 +8,7 @@ import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../platform/desktop_platform.dart';
+import '../../l10n/ui_strings.dart';
 
 /// نصوص قائمة شريط النظام (عربي/إنجليزي حسب لغة التطبيق).
 class DesktopTrayLabels {
@@ -26,10 +27,10 @@ class DesktopTrayLabels {
   factory DesktopTrayLabels.byLanguage(String languageCode) {
     final english = languageCode == 'en';
     return DesktopTrayLabels(
-      show: english ? 'Open window' : 'فتح النافذة',
-      startServer: english ? 'Start server mode' : 'تشغيل وضع السيرفر',
-      stopServer: english ? 'Stop server mode' : 'إيقاف وضع السيرفر',
-      quit: english ? 'Quit' : 'خروج كامل',
+      show: english ? 'Open window' : tr('tray_open'),
+      startServer: english ? 'Start server mode' : tr('tray_start'),
+      stopServer: english ? 'Stop server mode' : tr('tray_stop'),
+      quit: english ? 'Quit' : tr('tray_quit'),
     );
   }
 }

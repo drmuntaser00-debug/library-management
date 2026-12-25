@@ -22,7 +22,7 @@ class DesktopServerStatus {
       return 'Server running • port $port • $devices $unit';
     }
     final unit = devices == 1 ? 'جهاز' : 'أجهزة';
-    return 'السيرفر شغال • المنفذ $port • $devices $unit';
+    return 'السيرفر يعمل • المنفذ $port • $devices $unit';
   }
 }
 

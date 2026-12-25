@@ -25,6 +25,7 @@ import '../widgets/loading_state.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/status_badge.dart';
 import 'user_screens_screen.dart';
+import '../l10n/ui_strings.dart';
 
 class UserManagementScreen extends StatefulWidget {
   const UserManagementScreen({super.key});
@@ -94,7 +95,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     for (final b in _branches) {
       if (b.id == id) return b.name;
     }
-    return 'فرع #$id';
+    return tr('um_branch_n', <String, Object>{'id': id});
   }
 
   Future<void> _addUser() async {
@@ -190,9 +191,9 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                         value: branchId,
                         items: <DropdownMenuItem<int?>>[
                           if (role.isGeneralManager)
-                            const DropdownMenuItem<int?>(
+                            DropdownMenuItem<int?>(
                               value: null,
-                              child: Text('كل الفروع (مدير عام)'),
+                              child: Text(tr('um_all_branches')),
                             ),
                           for (final branch in branches)
                             DropdownMenuItem<int?>(
@@ -212,8 +213,8 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                       const SizedBox(height: AppSpacing.xs),
                       Text(
                         role.isGeneralManager
-                            ? 'المدير العام يرى كل الفروع ويبدّل بينها.'
-                            : 'الموظف مربوط بفرعه فقط ولا يرى بيانات الفروع الأخرى.',
+                            ? tr('um_gm_sees_all')
+                            : tr('um_staff_one_branch'),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       const SizedBox(height: AppSpacing.md),
@@ -251,7 +252,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
               onPressed: () {
                 if (!formKey.currentState!.validate()) return;
                 if (!role.isGeneralManager && branches.length > 1 && branchId == null) {
-                  setDialogState(() => branchError = 'اختر الفرع الذي يتبعه الموظف');
+                  setDialogState(() => branchError = tr('um_pick_branch'));
                   return;
                 }
                 Navigator.pop(dialogContext, true);
@@ -326,14 +327,14 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Text('فرع ${user.displayName}'),
+          title: Text(tr('um_branch_of', <String, Object>{'name': user.displayName})),
           content: DropdownButtonFormField<int?>(
             value: selected,
             items: <DropdownMenuItem<int?>>[
               if (generalManager)
-                const DropdownMenuItem<int?>(
+                DropdownMenuItem<int?>(
                   value: null,
-                  child: Text('كل الفروع (مدير عام)'),
+                  child: Text(tr('um_all_branches')),
                 ),
               for (final branch in branches)
                 DropdownMenuItem<int?>(
@@ -393,7 +394,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                 borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
               ),
               child: Text(
-                'حسابات المدير العام تُنشأ من تطبيق «سيرفر الشبكة» — هنا للموظفين ومديري الفروع فقط.',
+                tr('um_gm_from_server'),
                 style: TextStyle(color: colors.muted, fontSize: 12),
               ),
             ),

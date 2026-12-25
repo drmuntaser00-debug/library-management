@@ -6,6 +6,7 @@ import '../data_exception.dart';
 import '../database/app_database.dart';
 import 'product_repository.dart';
 import '../../services/security/current_actor.dart';
+import '../../l10n/ui_strings.dart';
 
 /// الجرد بالباركود: لقطة مخزون، عد بالمسح، ثم ترحيل الفروقات للمخزون.
 class StocktakeRepository {
@@ -43,7 +44,7 @@ class StocktakeRepository {
     int? branchId,
     String? notes,
   }) async {
-    if (name.trim().isEmpty) throw const DataException('اسم الجرد مطلوب');
+    if (name.trim().isEmpty) throw const DataException('err_stocktake_name_required');
     final now = DateTime.now();
     final iso = now.toIso8601String();
     return _db.transaction<Stocktake>((txn) async {
@@ -152,7 +153,7 @@ class StocktakeRepository {
   /// ترحيل الجرد: يعدّل مخزون كل صنف اختلف عدّه ويحدّث حالة الجرد.
   Future<Stocktake?> complete(int id) async {
     final take = await get(id);
-    if (take == null) throw const DataException('الجرد غير موجود');
+    if (take == null) throw const DataException('err_stocktake_not_found');
     if (!take.isOpen) return take;
     final list = await items(id);
     for (final item in list) {
@@ -163,7 +164,7 @@ class StocktakeRepository {
           productId: item.productId,
           type: 'stocktake',
           quantity: diff,
-          notes: 'تسوية جرد: ${take.name}',
+          notes: tr('note_stocktake', <String, Object>{'name': take.name}),
           branchId: take.branchId,
         );
       } catch (_) {

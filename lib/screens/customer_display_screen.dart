@@ -9,6 +9,7 @@ import '../theme/app_spacing.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/section_header.dart';
+import '../l10n/ui_strings.dart';
 
 /// شاشة الزبون على الكاشير: تشغيل السيرفر المحلي وعرض العنوان لفتحه
 /// على شاشة/تابلت الزبون.
@@ -37,7 +38,7 @@ class _CustomerDisplayScreenState extends State<CustomerDisplayScreen> {
         if (!ok && mounted) {
           showAppSnackBar(
             context,
-            'تعذر تشغيل شاشة الزبون على المنفذ ${CustomerDisplayServer.defaultPort}',
+            tr('cd_failed', <String, Object>{'port': CustomerDisplayServer.defaultPort}),
             type: AppSnackType.warning,
           );
         }
@@ -52,40 +53,40 @@ class _CustomerDisplayScreenState extends State<CustomerDisplayScreen> {
     final colors = AppColors.of(context);
     final url = _server.url;
     return Scaffold(
-      appBar: AppBar(title: const Text('شاشة الزبون')),
+      appBar: AppBar(title: Text(tr('cd_title'))),
       body: ListView(
         padding: AppSpacing.pagePadding,
         children: <Widget>[
-          SectionHeader(title: 'العرض على شاشة الكاشير', icon: Icons.monitor_outlined),
+          SectionHeader(title: tr('cd_section'), icon: Icons.monitor_outlined),
           const SizedBox(height: AppSpacing.sm),
           AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 Text(
-                  'شغّل الشاشة، وافتح العنوان التالي في متصفح تابلت/شاشة الزبون على نفس الواي فاي. الفاتورة تظهر لحظياً أثناء البيع.',
+                  tr('cd_how'),
                   style: TextStyle(color: colors.muted),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 SelectableText(
-                  url ?? 'الشاشة متوقفة',
+                  url ?? tr('cd_stopped'),
                   style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 ElevatedButton.icon(
                   onPressed: _busy ? null : _toggle,
                   icon: Icon(_server.isRunning ? Icons.stop : Icons.play_arrow),
-                  label: Text(_server.isRunning ? 'إيقاف الشاشة' : 'تشغيل الشاشة'),
+                  label: Text(_server.isRunning ? tr('cd_stop') : tr('cd_start')),
                 ),
               ],
             ),
           ),
           const SizedBox(height: AppSpacing.xl),
-          SectionHeader(title: 'ملاحظات', icon: Icons.info_outline),
+          SectionHeader(title: tr('notes'), icon: Icons.info_outline),
           const SizedBox(height: AppSpacing.sm),
           AppCard(
             child: Text(
-              'الشاشة تعمل محلياً تماماً (HTTP على المنفذ ${CustomerDisplayServer.defaultPort}). لا تحتاج إنترنت ولا حساب.',
+              tr('cd_local', <String, Object>{'port': CustomerDisplayServer.defaultPort}),
               style: TextStyle(color: colors.muted),
             ),
           ),

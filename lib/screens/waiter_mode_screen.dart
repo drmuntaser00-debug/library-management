@@ -13,6 +13,7 @@ import '../theme/app_spacing.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_snackbar.dart';
+import '../l10n/ui_strings.dart';
 
 /// وضع الويتر: شبكة طاولات، لكل طاولة طلباتها النشطة، وإضافة طلب جديد
 /// من موبايل الويتر على نفس الشبكة المحلية (بدون إنترنت).
@@ -95,7 +96,7 @@ class _WaiterModeScreenState extends State<WaiterModeScreen> {
                         children: <Widget>[
                           Expanded(
                             child: Text(
-                              'طلبية ${table.displayName}',
+                              tr('waiter_order_for', <String, Object>{'table': table.displayName}),
                               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                             ),
                           ),
@@ -107,8 +108,8 @@ class _WaiterModeScreenState extends State<WaiterModeScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                       child: TextField(
                         onChanged: (value) => setSheetState(() => query = value),
-                        decoration: const InputDecoration(
-                          hintText: 'بحث عن صنف',
+                        decoration: InputDecoration(
+                          hintText: tr('waiter_search'),
                           prefixIcon: Icon(Icons.search),
                           isDense: true,
                         ),
@@ -163,7 +164,7 @@ class _WaiterModeScreenState extends State<WaiterModeScreen> {
                           Expanded(
                             child: OutlinedButton(
                               onPressed: () => Navigator.pop(sheetContext, false),
-                              child: const Text('إلغاء'),
+                              child: Text(tr('cancel')),
                             ),
                           ),
                           const SizedBox(width: AppSpacing.sm),
@@ -171,7 +172,7 @@ class _WaiterModeScreenState extends State<WaiterModeScreen> {
                             child: ElevatedButton.icon(
                               onPressed: cart.isEmpty ? null : () => Navigator.pop(sheetContext, true),
                               icon: const Icon(Icons.send),
-                              label: const Text('إرسال للمطبخ'),
+                              label: Text(tr('waiter_send_kitchen')),
                             ),
                           ),
                         ],
@@ -199,7 +200,7 @@ class _WaiterModeScreenState extends State<WaiterModeScreen> {
       if (!mounted) return;
       showAppSnackBar(
         context,
-        'تم إرسال ${order.invoiceNumber} للمطبخ',
+        tr('waiter_sent', <String, Object>{'n': order.invoiceNumber}),
         type: AppSnackType.success,
       );
       await _load();
@@ -214,7 +215,7 @@ class _WaiterModeScreenState extends State<WaiterModeScreen> {
     final colors = AppColors.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('وضع الويتر'),
+        title: Text(tr('waiter_title')),
         actions: <Widget>[
           IconButton(
             tooltip: strings.t('close'),
@@ -254,7 +255,7 @@ class _WaiterModeScreenState extends State<WaiterModeScreen> {
                         style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                       ),
                       Text(
-                        active > 0 ? '$active طلب نشط' : 'متاحة',
+                        active > 0 ? tr('waiter_active', <String, Object>{'n': active}) : tr('waiter_free'),
                         style: TextStyle(color: active > 0 ? colors.warning : colors.muted, fontSize: 12),
                       ),
                     ],

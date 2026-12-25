@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import '../../l10n/ui_strings.dart';
 
 /// إعلان أرقام الطلبات بصوت المسؤول (TTS) على سماعة الجهاز.
 /// محمي بالكامل: أي خطأ في محرك الصوت لا يؤثر على البيع.
@@ -44,11 +45,11 @@ class OrderAnnouncer {
 
   /// إعلان جاهزية طلب: «الطلب رقم INV-... جاهز».
   Future<void> announceOrderReady(String invoiceNumber) =>
-      announce('الطلب رقم ${_spoken(invoiceNumber)} جاهز للاستلام');
+      announce(tr('ann_ready', <String, Object>{'n': _spoken(invoiceNumber)}));
 
   /// إعلان طلب جديد في المطبخ.
   Future<void> announceNewOrder(String invoiceNumber) =>
-      announce('طلب جديد رقم ${_spoken(invoiceNumber)}');
+      announce(tr('ann_new', <String, Object>{'n': _spoken(invoiceNumber)}));
 
   Future<void> stop() async {
     try {

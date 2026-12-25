@@ -63,8 +63,8 @@ class AuthRepository {
     bool isActive = true,
   }) async {
     final trimmed = username.trim();
-    if (trimmed.isEmpty) throw const DataException('اسم المستخدم مطلوب');
-    if (password.length < 6) throw const DataException('كلمة المرور يجب أن تكون 6 أحرف على الأقل');
+    if (trimmed.isEmpty) throw const DataException('err_username_required');
+    if (password.length < 6) throw const DataException('err_password_min6');
 
     final existing = await _db.query(
       'users',
@@ -72,7 +72,7 @@ class AuthRepository {
       whereArgs: <Object?>[trimmed],
       limit: 1,
     );
-    if (existing.isNotEmpty) throw const DataException('اسم المستخدم مستخدم بالفعل');
+    if (existing.isNotEmpty) throw const DataException('err_username_taken');
 
     final salt = PasswordHasher.generateSalt();
     final hash = PasswordHasher.hash(password, salt);
@@ -124,7 +124,7 @@ class AuthRepository {
 
   Future<void> updateUser(User user) async {
     final id = user.id;
-    if (id == null) throw const DataException('معرف المستخدم غير موجود');
+    if (id == null) throw const DataException('err_user_id_missing');
     final data = user.toMap()..remove('id');
     data['updated_at'] = isoNow();
     await _db.update('users', data, where: 'id = ?', whereArgs: <Object?>[id]);
@@ -180,7 +180,7 @@ class AuthRepository {
   }
 
   Future<void> updatePassword(int userId, String newPassword) async {
-    if (newPassword.length < 6) throw const DataException('كلمة المرور يجب أن تكون 6 أحرف على الأقل');
+    if (newPassword.length < 6) throw const DataException('err_password_min6');
     final salt = PasswordHasher.generateSalt();
     final hash = PasswordHasher.hash(newPassword, salt);
     await _db.update(

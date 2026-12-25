@@ -1,6 +1,7 @@
 import '../services/analytics/cart_pricing.dart';
 import '../services/analytics/money_math.dart';
 import '../utils/type_parsers.dart';
+import '../l10n/ui_strings.dart';
 
 class Sale {
   const Sale({
@@ -78,11 +79,11 @@ class Sale {
   String get paymentMethodLabel {
     switch (paymentMethod) {
       case 'card':
-        return 'بطاقة';
+        return tr('pay_card');
       case 'credit':
-        return 'آجل';
+        return tr('pay_credit');
       default:
-        return 'نقدي';
+        return tr('pay_cash');
     }
   }
 

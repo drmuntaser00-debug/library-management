@@ -12,6 +12,7 @@ import '../data_exception.dart';
 import '../database/app_database.dart';
 import 'product_repository.dart';
 import '../../services/security/current_actor.dart';
+import '../../l10n/ui_strings.dart';
 
 class OrderItemInput {
   const OrderItemInput({required this.productId, required this.quantity});
@@ -78,7 +79,7 @@ class OrderRepository {
         ...CurrentActor.columns,
         'invoice_number': invoiceNumber,
         'subscriber_id': null,
-        'customer_name': cleanName.isEmpty ? 'عميل' : cleanName,
+        'customer_name': cleanName.isEmpty ? tr('customer_default') : cleanName,
         'subtotal': total,
         'discount': 0.0,
         'tax_amount': 0.0,
@@ -244,7 +245,7 @@ class OrderRepository {
             'old_stock': oldStock,
             'new_stock': newStock,
             'cost': 0,
-            'notes': 'طلب $invoice',
+            'notes': tr('note_order', <String, Object>{'n': invoice}),
             'branch_id': branch,
             'created_at': now,
           });

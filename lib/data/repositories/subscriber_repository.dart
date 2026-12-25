@@ -8,6 +8,7 @@ import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
 import '../../services/security/current_actor.dart';
+import '../../l10n/ui_strings.dart';
 
 class SubscriberRepository {
   SubscriberRepository(this._appDatabase);
@@ -87,7 +88,7 @@ class SubscriberRepository {
     int? branchId,
   }) async {
     final trimmedName = name.trim();
-    if (trimmedName.isEmpty) throw const DataException('اسم المشترك مطلوب');
+    if (trimmedName.isEmpty) throw const DataException('err_subscriber_name_required');
     final nowDate = DateTime.now();
     final now = nowDate.toIso8601String();
     final effectiveEnd = endDate ?? nowDate.add(const Duration(days: 30));
@@ -120,7 +121,7 @@ class SubscriberRepository {
         'start_date': now,
         'end_date': effectiveEnd.toIso8601String(),
         'is_paid': 1,
-        'notes': 'اشتراك جديد',
+        'notes': tr('note_new_subscription'),
         'created_at': now,
         'updated_at': now,
       });
@@ -133,7 +134,7 @@ class SubscriberRepository {
         'payment_method': paymentMethod,
         'previous_debt': 0,
         'new_debt': 0,
-        'notes': 'اشتراك جديد${subscriptionType == null ? '' : ' - $subscriptionType'}',
+        'notes': subscriptionType == null ? tr('note_new_subscription') : tr('note_new_subscription_of', <String, Object>{'type': subscriptionType}),
         'paid_at': now,
         'created_at': now,
       });
@@ -158,7 +159,7 @@ class SubscriberRepository {
 
   Future<Subscriber> update(Subscriber subscriber) async {
     final id = subscriber.id;
-    if (id == null) throw const DataException('معرف المشترك غير موجود');
+    if (id == null) throw const DataException('err_subscriber_id_missing');
     final updated = subscriber.copyWith(updatedAt: DateTime.now());
     final data = updated.toMap()..remove('id');
     await _db.update('subscribers', data, where: 'id = ?', whereArgs: <Object?>[id]);
@@ -195,7 +196,7 @@ class SubscriberRepository {
     String? notes,
     String paymentMethod = 'cash',
   }) async {
-    if (days <= 0) throw const DataException('مدة التجديد يجب أن تكون أكبر من صفر');
+    if (days <= 0) throw const DataException('err_renew_days_positive');
 
     return _db.transaction<Subscriber>((txn) async {
       final rows = await txn.query(
@@ -204,7 +205,7 @@ class SubscriberRepository {
         whereArgs: <Object?>[subscriberId],
         limit: 1,
       );
-      if (rows.isEmpty) throw const DataException('المشترك غير موجود');
+      if (rows.isEmpty) throw const DataException('err_subscriber_not_found');
       final subscriber = Subscriber.fromMap(rows.first);
 
       final nowDate = DateTime.now();
@@ -226,7 +227,7 @@ class SubscriberRepository {
           'payment_method': paymentMethod,
           'previous_debt': currentDebt,
           'new_debt': newDebt,
-          'notes': 'سداد جزء من الدين مع التجديد',
+          'notes': tr('note_partial_debt_renew'),
           'paid_at': now,
           'created_at': now,
         });
@@ -236,7 +237,7 @@ class SubscriberRepository {
           'type': 'payment',
           'amount': applied,
           'balance_after': newDebt,
-          'notes': 'سداد مع التجديد',
+          'notes': tr('note_paid_renew'),
           'created_at': now,
           'updated_at': now,
         });
@@ -267,7 +268,7 @@ class SubscriberRepository {
         'start_date': start.toIso8601String(),
         'end_date': newEnd.toIso8601String(),
         'is_paid': 1,
-        'notes': notes ?? 'تجديد اشتراك',
+        'notes': notes ?? tr('note_renewal'),
         'created_at': now,
         'updated_at': now,
       });
@@ -280,7 +281,7 @@ class SubscriberRepository {
         'payment_method': paymentMethod,
         'previous_debt': currentDebt,
         'new_debt': newDebt,
-        'notes': notes ?? 'تجديد اشتراك',
+        'notes': notes ?? tr('note_renewal'),
         'paid_at': now,
         'created_at': now,
       });
@@ -301,7 +302,7 @@ class SubscriberRepository {
     String paymentMethod = 'cash',
     String? notes,
   }) async {
-    if (amount <= 0) throw const DataException('المبلغ يجب أن يكون أكبر من صفر');
+    if (amount <= 0) throw const DataException('err_amount_positive');
     return _db.transaction<Subscriber>((txn) async {
       final rows = await txn.query(
         'subscribers',
@@ -309,10 +310,10 @@ class SubscriberRepository {
         whereArgs: <Object?>[subscriberId],
         limit: 1,
       );
-      if (rows.isEmpty) throw const DataException('المشترك غير موجود');
+      if (rows.isEmpty) throw const DataException('err_subscriber_not_found');
       final subscriber = Subscriber.fromMap(rows.first);
       if (subscriber.debts <= 0) {
-        throw const DataException('لا توجد ديون مستحقة على هذا المشترك');
+        throw const DataException('err_no_debts');
       }
       final applied = math.min(amount, subscriber.debts);
       final newDebt = subscriber.debts - applied;
@@ -364,7 +365,7 @@ class SubscriberRepository {
     int? saleId,
     String type = 'charge',
   }) async {
-    if (amount <= 0) throw const DataException('مبلغ الدين يجب أن يكون أكبر من صفر');
+    if (amount <= 0) throw const DataException('err_debt_amount_positive');
     return _db.transaction<Subscriber>((txn) async {
       final rows = await txn.query(
         'subscribers',
@@ -372,7 +373,7 @@ class SubscriberRepository {
         whereArgs: <Object?>[subscriberId],
         limit: 1,
       );
-      if (rows.isEmpty) throw const DataException('المشترك غير موجود');
+      if (rows.isEmpty) throw const DataException('err_subscriber_not_found');
       final subscriber = Subscriber.fromMap(rows.first);
       final newDebt = subscriber.debts + amount;
       final now = isoNow();
@@ -423,7 +424,7 @@ class SubscriberRepository {
         whereArgs: <Object?>[subscriberId],
         limit: 1,
       );
-      if (rows.isEmpty) throw const DataException('المشترك غير موجود');
+      if (rows.isEmpty) throw const DataException('err_subscriber_not_found');
       final subscriber = Subscriber.fromMap(rows.first);
       if (subscriber.debts <= 0) return subscriber;
       final now = isoNow();
@@ -440,7 +441,7 @@ class SubscriberRepository {
         'amount': subscriber.debts,
         'previous_debt': subscriber.debts,
         'new_debt': 0.0,
-        'notes': notes ?? 'مسح الدين بالكامل',
+        'notes': notes ?? tr('note_debt_cleared'),
         'paid_at': now,
         'created_at': now,
       });
@@ -450,7 +451,7 @@ class SubscriberRepository {
         'type': 'clear',
         'amount': subscriber.debts,
         'balance_after': 0.0,
-        'notes': notes ?? 'مسح الدين بالكامل',
+        'notes': notes ?? tr('note_debt_cleared'),
         'created_at': now,
         'updated_at': now,
       });

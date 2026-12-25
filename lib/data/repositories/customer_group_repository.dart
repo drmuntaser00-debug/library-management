@@ -24,7 +24,7 @@ class CustomerGroupRepository {
   }
 
   Future<CustomerGroup> saveGroup(CustomerGroup group) async {
-    if (group.name.trim().isEmpty) throw const DataException('اسم المجموعة مطلوب');
+    if (group.name.trim().isEmpty) throw const DataException('err_group_name_required');
     final now = DateTime.now();
     final updated = group.copyWith(updatedAt: now);
     if (updated.id == null) {
@@ -110,8 +110,8 @@ class CustomerGroupRepository {
   }
 
   Future<CampaignMessage> saveCampaign(CampaignMessage campaign) async {
-    if (campaign.name.trim().isEmpty) throw const DataException('اسم الحملة مطلوب');
-    if (campaign.message.trim().isEmpty) throw const DataException('نص الرسالة مطلوب');
+    if (campaign.name.trim().isEmpty) throw const DataException('err_campaign_name_required');
+    if (campaign.message.trim().isEmpty) throw const DataException('err_message_required');
     final now = DateTime.now();
     final updated = campaign.copyWith(updatedAt: now);
     if (updated.id == null) {

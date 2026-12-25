@@ -1,6 +1,7 @@
 import '../../data/database/app_database.dart';
 import '../../models/user.dart';
 import '../security/password_hasher.dart';
+import '../../l10n/ui_strings.dart';
 
 /// حساب السيرفر الثابت (حساب الجهاز/الماكينة) — منفصل تماماً عن حسابات
 /// المدير والمستخدمين. لا يُسجَّل الدخول به إلا من جهاز السيرفر نفسه، ولا يُحذف،
@@ -9,7 +10,7 @@ class HubServerAccount {
   HubServerAccount._();
 
   static const String username = 'server';
-  static const String displayName = 'جهاز السيرفر';
+  static String get displayName => tr('server_device_name');
   static const String deviceId = 'hub-server';
   static const String roleValue = 'superAdmin';
   static const String marker = 'server';

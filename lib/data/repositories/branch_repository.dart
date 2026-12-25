@@ -50,7 +50,7 @@ class BranchRepository {
     String? phone,
   }) async {
     final trimmed = name.trim();
-    if (trimmed.isEmpty) throw const DataException('اسم الفرع مطلوب');
+    if (trimmed.isEmpty) throw const DataException('err_branch_name_required');
     final nowDate = DateTime.now();
     final now = nowDate.toIso8601String();
     final cleanCode = (code == null || code.trim().isEmpty) ? null : code.trim();
@@ -62,7 +62,7 @@ class BranchRepository {
         limit: 1,
       );
       if (existing.isNotEmpty) {
-        throw const DataException('كود الفرع مستخدم بالفعل');
+        throw const DataException('err_branch_code_taken');
       }
     }
     final id = await _db.insert('branches', <String, Object?>{
@@ -89,7 +89,7 @@ class BranchRepository {
 
   Future<Branch> update(Branch branch) async {
     final id = branch.id;
-    if (id == null) throw const DataException('معرف الفرع غير موجود');
+    if (id == null) throw const DataException('err_branch_id_missing');
     final updated = branch.copyWith(updatedAt: DateTime.now());
     await _db.update(
       'branches',

@@ -2,23 +2,24 @@ import 'dart:convert';
 
 import '../../models/models.dart';
 import 'integration_hooks.dart';
+import '../../l10n/ui_strings.dart';
 
 /// منصات التوصيل (خطافات لمرحلة الإنترنت):
 /// استقبال طلب خارجي وتحويله لطلب داخلي، وإرسال تغيير الحالة للمنصة.
 enum DeliveryPlatform { talabat, elmenus, otlob, ownApp }
 
-const Map<DeliveryPlatform, String> deliveryPlatformKeys = <DeliveryPlatform, String>{
+Map<DeliveryPlatform, String> get deliveryPlatformKeys => <DeliveryPlatform, String>{
   DeliveryPlatform.talabat: 'talabat',
   DeliveryPlatform.elmenus: 'elmenus',
   DeliveryPlatform.otlob: 'otlob',
   DeliveryPlatform.ownApp: 'own_app',
 };
 
-const Map<DeliveryPlatform, String> deliveryPlaceholderAr = <DeliveryPlatform, String>{
-  DeliveryPlatform.talabat: 'طلبات: يُستقبل الطلب ويُحوّل لطلب فرع عند تفعيل الربط بالحساب التجاري.',
-  DeliveryPlatform.elmenus: 'إلمينس: نفس الفكرة — الطلب الخارجي يظهر في «طلبات واردة».',
-  DeliveryPlatform.otlob: 'أوتلوب: خطاف استقبال جاهز للتفعيل.',
-  DeliveryPlatform.ownApp: 'تطبيقك الخاص: يستخدم نفس REST contract الموجود في README.',
+Map<DeliveryPlatform, String> get deliveryPlaceholderAr => <DeliveryPlatform, String>{
+  DeliveryPlatform.talabat: tr('dlv_talabat'),
+  DeliveryPlatform.elmenus: tr('dlv_elmenus'),
+  DeliveryPlatform.otlob: tr('dlv_otlob'),
+  DeliveryPlatform.ownApp: tr('dlv_own'),
 };
 
 /// معرّف منتج منصة التوصيل إلى رقم المنتج الداخلي.

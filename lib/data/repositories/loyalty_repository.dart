@@ -44,7 +44,7 @@ class LoyaltyRepository {
         whereArgs: <Object?>[subscriberId],
         limit: 1,
       );
-      if (rows.isEmpty) throw const DataException('المشترك غير موجود');
+      if (rows.isEmpty) throw const DataException('err_subscriber_not_found');
       final current = parseDouble(rows.first['loyalty_points']);
       final updated = math.max(0.0, current + points);
       final applied = updated - current;
@@ -75,7 +75,7 @@ class LoyaltyRepository {
     int? saleId,
     String? notes,
   }) {
-    if (points <= 0) throw const DataException('عدد النقاط يجب أن يكون أكبر من صفر');
+    if (points <= 0) throw const DataException('err_points_positive');
     return addPoints(
       subscriberId: subscriberId,
       points: -points.toDouble(),

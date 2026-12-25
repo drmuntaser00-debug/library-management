@@ -6,13 +6,13 @@ import 'strings_en.dart';
 /// محفوظة هنا في ملف صغير بدل تعديل القاموسين الكبيرين strings_ar.dart
 /// و strings_en.dart، وبتتقدّم على القاموس الأساسي لو نفس المفتاح موجود فيه.
 const Map<String, String> _bleAr = <String, String>{
-  'printer_bluetooth_unsupported': 'البلوتوث مش متاح على الجهاز ده',
+  'printer_bluetooth_unsupported': 'البلوتوث غير متاح على هذا الجهاز',
   'printer_bluetooth_off': 'شغّل البلوتوث من إعدادات الجهاز وحاول تاني',
   'printer_bluetooth_permission':
       'محتاج تسمح للتطبيق باستخدام البلوتوث من إعدادات الجهاز',
   'printer_bluetooth_busy': 'الطابعة مشغولة، استنى ثانية وحاول تاني',
   'printer_ble_hint':
-      'على الآيفون بندوّر على طابعات البلوتوث الحديثة BLE (طابعات ESC/POS زي Xprinter و Goojprt). الطابعات الكلاسيكية اللي بتشتغل على أندرويد مش هتظهر.',
+      'على الآيفون يُبحث عن طابعات البلوتوث الحديثة BLE (طابعات ESC/POS مثل Xprinter وGoojprt). لن تظهر الطابعات الكلاسيكية التي تعمل على أندرويد.',
 };
 
 const Map<String, String> _bleEn = <String, String>{

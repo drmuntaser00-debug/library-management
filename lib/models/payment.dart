@@ -1,4 +1,5 @@
 import '../utils/type_parsers.dart';
+import '../l10n/ui_strings.dart';
 
 /// أي حركة مالية مرتبطة بمشترك أو فاتورة.
 class Payment {
@@ -31,17 +32,17 @@ class Payment {
   String get typeLabel {
     switch (type) {
       case 'debt_payment':
-        return 'دفع دين';
+        return tr('paytype_debt_payment');
       case 'debt_charge':
-        return 'إضافة دين';
+        return tr('paytype_debt_charge');
       case 'subscription':
-        return 'اشتراك';
+        return tr('paytype_subscription');
       case 'sale':
-        return 'بيع';
+        return tr('paytype_sale');
       case 'clear':
-        return 'مسح دين';
+        return tr('paytype_clear');
       case 'adjustment':
-        return 'تسوية';
+        return tr('paytype_adjustment');
       default:
         return type;
     }
@@ -90,13 +91,13 @@ class DebtEntry {
   String get typeLabel {
     switch (type) {
       case 'charge':
-        return 'إضافة دين';
+        return tr('paytype_debt_charge');
       case 'payment':
-        return 'دفعة';
+        return tr('paytype_payment');
       case 'clear':
-        return 'مسح دين';
+        return tr('paytype_clear');
       case 'adjustment':
-        return 'تسوية';
+        return tr('paytype_adjustment');
       default:
         return type;
     }

@@ -29,9 +29,9 @@ class SupplierDocsRepository {
   }
 
   Future<SupplierQuote> saveQuote(SupplierQuote quote) async {
-    if (quote.supplierName.trim().isEmpty) throw const DataException('اسم المورد مطلوب');
-    if (quote.productName.trim().isEmpty) throw const DataException('اسم الصنف مطلوب');
-    if (quote.unitPrice <= 0) throw const DataException('سعر الوحدة يجب أن يكون أكبر من صفر');
+    if (quote.supplierName.trim().isEmpty) throw const DataException('err_supplier_name_required');
+    if (quote.productName.trim().isEmpty) throw const DataException('err_item_name_required');
+    if (quote.unitPrice <= 0) throw const DataException('err_unit_price_positive');
     final now = DateTime.now();
     final updated = quote.copyWith(updatedAt: now);
     if (updated.id == null) {
@@ -89,9 +89,9 @@ class SupplierDocsRepository {
   }
 
   Future<SupplierReturn> saveReturn(SupplierReturn item) async {
-    if (item.supplierName.trim().isEmpty) throw const DataException('اسم المورد مطلوب');
-    if (item.productName.trim().isEmpty) throw const DataException('اسم الصنف مطلوب');
-    if (item.quantity <= 0) throw const DataException('الكمية يجب أن تكون أكبر من صفر');
+    if (item.supplierName.trim().isEmpty) throw const DataException('err_supplier_name_required');
+    if (item.productName.trim().isEmpty) throw const DataException('err_item_name_required');
+    if (item.quantity <= 0) throw const DataException('err_qty_positive');
     final now = DateTime.now();
     final updated = item.copyWith(updatedAt: now);
     if (updated.id == null) {

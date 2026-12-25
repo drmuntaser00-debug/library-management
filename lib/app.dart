@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'l10n/current_locale.dart';
 import 'screens/licensing/license_gate.dart';
 
 import 'package:flutter/material.dart';
@@ -80,6 +81,7 @@ class _LibraryAppState extends State<LibraryApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<AppSettingsState>();
+    CurrentStrings.value = AppLocalizations.forLocale(settings.locale);
     return MaterialApp(
       title: 'Library Manager',
       navigatorKey: appNavigatorKey,

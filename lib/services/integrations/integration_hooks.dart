@@ -1,30 +1,31 @@
 import 'dart:convert';
 
 import '../../models/models.dart';
+import '../../l10n/ui_strings.dart';
 
 /// قنوات التكامل التي تحتاج إنترنت أو حساب تجاري — مجهزة كخطافات فقط
 /// (بناء الحمولة والتحقق) وتعمل بالتقسيط عند تفعيلها من الإعدادات.
 enum IntegrationChannel { whatsapp, eInvoice, instapay, meeza }
 
-const Map<String, String> integrationSettingKeys = <String, String>{
+Map<String, String> get integrationSettingKeys => <String, String>{
   'whatsapp': 'integration_whatsapp_enabled',
   'einvoice': 'integration_einvoice_enabled',
   'instapay': 'integration_instapay_enabled',
   'meeza': 'integration_meeza_enabled',
 };
 
-const Map<IntegrationChannel, String> integrationChannelKeys = <IntegrationChannel, String>{
+Map<IntegrationChannel, String> get integrationChannelKeys => <IntegrationChannel, String>{
   IntegrationChannel.whatsapp: 'whatsapp',
   IntegrationChannel.eInvoice: 'einvoice',
   IntegrationChannel.instapay: 'instapay',
   IntegrationChannel.meeza: 'meeza',
 };
 
-const Map<IntegrationChannel, String> integrationPlaceholderAr = <IntegrationChannel, String>{
-  IntegrationChannel.whatsapp: 'واتساب بزنس: يُحفظ رقم العميل والرسالة، والإرسال يتفعل بعد ربط الإنترنت وحساب WhatsApp Business.',
-  IntegrationChannel.eInvoice: 'الفاتورة الإلكترونية المصرية: تُبنى البيانات ويُرسل الـUUID/الختم عند تفعيل التكامل مع مصلحة الضرائب.',
-  IntegrationChannel.instapay: 'إنستا باي: يُنشأ رابط دفع مدفوعات عند تفعيل حساب التاجر.',
-  IntegrationChannel.meeza: 'ميزة: يُنشأ طلب دفع عند تفعيل حساب التاجر.',
+Map<IntegrationChannel, String> get integrationPlaceholderAr => <IntegrationChannel, String>{
+  IntegrationChannel.whatsapp: tr('int_whatsapp'),
+  IntegrationChannel.eInvoice: tr('int_einvoice'),
+  IntegrationChannel.instapay: tr('int_instapay'),
+  IntegrationChannel.meeza: tr('int_meeza'),
 };
 
 class IntegrationFlags {

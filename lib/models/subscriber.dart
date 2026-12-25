@@ -1,4 +1,5 @@
 import '../utils/type_parsers.dart';
+import '../l10n/ui_strings.dart';
 
 class Subscriber {
   const Subscriber({
@@ -40,11 +41,11 @@ class Subscriber {
   String get statusLabel {
     switch (status) {
       case 'active':
-        return 'نشط';
+        return tr('sub_active');
       case 'expired':
-        return 'منتهي';
+        return tr('sub_expired');
       case 'pending':
-        return 'في الانتظار';
+        return tr('sub_pending');
       default:
         return status;
     }

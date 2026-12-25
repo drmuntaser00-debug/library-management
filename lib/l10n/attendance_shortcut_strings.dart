@@ -4,12 +4,12 @@ import 'strings_en.dart';
 /// نصوص اختصار «تسجيل الحضور» للموظف (عربي/إنجليزي).
 const Map<String, String> _attendanceShortcutAr = <String, String>{
   'attendance_quick_title': 'تسجيل الحضور',
-  'attendance_quick_desc': 'امسح QR الحضور عند البوابة عشان يتسجل حضورك على طول',
+  'attendance_quick_desc': 'امسح رمز QR للحضور عند البوابة ليُسجَّل حضورك مباشرة',
   'attendance_quick_scan': 'مسح QR الحضور',
   'attendance_quick_hint': 'وجّه الكاميرا ناحية كود QR المطبوع عند البوابة أو الاستقبال.',
   'attendance_quick_status_in': 'تم تسجيل حضورك اليوم — {time}',
   'attendance_quick_status_out': 'آخر حركة اليوم انصراف — {time}',
-  'attendance_quick_status_none': 'لسه مسجلتش حضورك اليوم',
+  'attendance_quick_status_none': 'لم تسجّل حضورك اليوم بعد',
   'attendance_quick_hours': 'ساعات اليوم: {hours}',
   'attendance_quick_recent': 'حركاتك اليوم',
   'attendance_quick_in': 'حضور',

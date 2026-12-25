@@ -18,6 +18,7 @@ import 'accounting/accounting_screen.dart';
 import 'attendance_screen.dart';
 import 'kiosk_screen.dart';
 import 'waiter_mode_screen.dart';
+import '../l10n/ui_strings.dart';
 
 /// مركز الإضافات: كل التشغيل الحديث في مكان واحد.
 class ErpSettingsScreen extends StatefulWidget {
@@ -89,7 +90,7 @@ class _ErpSettingsScreenState extends State<ErpSettingsScreen> {
         bytes: csv.codeUnits,
       );
       if (!mounted) return;
-      showAppSnackBar(context, 'تم التصدير: $path', type: AppSnackType.success);
+      showAppSnackBar(context, tr('erp_exported', <String, Object>{'path': path}), type: AppSnackType.success);
     } catch (error) {
       if (mounted) showAppSnackBar(context, '$error', type: AppSnackType.error);
     } finally {
@@ -134,7 +135,7 @@ class _ErpSettingsScreenState extends State<ErpSettingsScreen> {
     final colors = AppColors.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('إضافات التشغيل'),
+        title: Text(tr('erp_title')),
         actions: <Widget>[
           IconButton(
             tooltip: strings.t('close'),
@@ -148,39 +149,39 @@ class _ErpSettingsScreenState extends State<ErpSettingsScreen> {
           : ListView(
               padding: AppSpacing.pagePadding,
               children: <Widget>[
-                SectionHeader(title: 'أوضاع تشغيل', icon: Icons.tune),
+                SectionHeader(title: tr('erp_modes'), icon: Icons.tune),
                 const SizedBox(height: AppSpacing.sm),
                 AppCard(
                   child: Column(
                     children: <Widget>[
                       _entry(
                         icon: Icons.account_balance_wallet_outlined,
-                        title: 'الحسابات',
-                        subtitle: 'مصروفات، مرتبات باعتماد المالية، رأس مال، قائمة الدخل، والكاش',
+                        title: tr('erp_accounting'),
+                        subtitle: tr('erp_accounting_sub'),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(builder: (_) => const AccountingScreen()),
                         ),
                       ),
                       _entry(
                         icon: Icons.storefront_outlined,
-                        title: 'وضع الكشك (خدمة ذاتية)',
-                        subtitle: 'شاشة يطلب منها الزبون بنفسه وتذهب للمطبخ/الكاشير',
+                        title: tr('erp_kiosk'),
+                        subtitle: tr('erp_kiosk_sub'),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(builder: (_) => const KioskScreen()),
                         ),
                       ),
                       _entry(
                         icon: Icons.room_service_outlined,
-                        title: 'وضع الويتر',
-                        subtitle: 'طاولات وطلبية سريعة من موبايل الويتر',
+                        title: tr('erp_waiter'),
+                        subtitle: tr('erp_waiter_sub'),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(builder: (_) => const WaiterModeScreen()),
                         ),
                       ),
                       _entry(
                         icon: Icons.fingerprint,
-                        title: 'الحضور والانصراف',
-                        subtitle: 'بصمة/وجه الموظفين وساعات العمل اليومية',
+                        title: tr('erp_attendance'),
+                        subtitle: tr('erp_attendance_sub'),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(builder: (_) => const AttendanceScreen()),
                         ),
@@ -189,52 +190,52 @@ class _ErpSettingsScreenState extends State<ErpSettingsScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xl),
-                SectionHeader(title: 'تصدير محاسبي', icon: Icons.table_view_outlined),
+                SectionHeader(title: tr('erp_export'), icon: Icons.table_view_outlined),
                 const SizedBox(height: AppSpacing.sm),
                 AppCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
                       Text(
-                        'تصدير المبيعات CSV لبرنامج المحاسبة، وقيود يومية جاهزة (مدين/دائن) وحمولة JSON لربط API.',
+                        tr('erp_export_sub'),
                         style: TextStyle(color: colors.muted, fontSize: 12),
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       ElevatedButton.icon(
                         onPressed: _busy ? null : _exportAccounting,
                         icon: const Icon(Icons.download_outlined),
-                        label: const Text('تصدير CSV'),
+                        label: Text(tr('erp_export_csv')),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xl),
-                SectionHeader(title: 'تكاملات تحتاج إنترنت', icon: Icons.cloud_outlined),
+                SectionHeader(title: tr('erp_online'), icon: Icons.cloud_outlined),
                 const SizedBox(height: AppSpacing.sm),
                 AppCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
                       _flagTile(
-                        title: 'واتساب بزنس (رسالة فاتورة)',
+                        title: tr('erp_whatsapp'),
                         subtitle: integrationPlaceholderAr[IntegrationChannel.whatsapp]!,
                         value: _whatsapp,
                         onChanged: (value) => setState(() => _whatsapp = value),
                       ),
                       _flagTile(
-                        title: 'الفاتورة الإلكترونية المصرية',
+                        title: tr('erp_einvoice'),
                         subtitle: integrationPlaceholderAr[IntegrationChannel.eInvoice]!,
                         value: _eInvoice,
                         onChanged: (value) => setState(() => _eInvoice = value),
                       ),
                       _flagTile(
-                        title: 'إنستا باي (رابط دفع)',
+                        title: tr('erp_instapay'),
                         subtitle: integrationPlaceholderAr[IntegrationChannel.instapay]!,
                         value: _instapay,
                         onChanged: (value) => setState(() => _instapay = value),
                       ),
                       _flagTile(
-                        title: 'ميزة (طلب دفع)',
+                        title: tr('erp_meeza'),
                         subtitle: integrationPlaceholderAr[IntegrationChannel.meeza]!,
                         value: _meeza,
                         onChanged: (value) => setState(() => _meeza = value),
