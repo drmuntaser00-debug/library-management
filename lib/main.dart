@@ -93,7 +93,8 @@ Future<void> main() async {
     settingsRepository: settingsRepository,
   );
   final lanState = LanServerState(server: lanServer, settingsRepository: settingsRepository);
-  await lanState.load();
+  // تطبيق SaaS ما بيشغلش أي سيرفر شبكة: ده شغل تطبيق «سيرفر الشبكة».
+  await lanState.load(autoStart: false);
 
   final lanSyncHub = LanSyncHub(appDatabase: database, settingsRepository: settingsRepository);
   final lanSyncState = LanSyncState(
@@ -101,7 +102,7 @@ Future<void> main() async {
     settingsRepository: settingsRepository,
     appDatabase: database,
   );
-  await lanSyncState.load();
+  await lanSyncState.load(autoStart: false);
 
   final prefs = await SharedPreferences.getInstance();
   final appSettings = AppSettingsState(prefs)..load();
@@ -128,7 +129,7 @@ Future<void> main() async {
     tableRepository: restaurantTableRepository,
     orderRepository: orderRepository,
   );
-  await relayState.load();
+  await relayState.load(autoStart: false);
 
   final authState = AuthState(authRepository, hubClientService: hubClientService);
   final branchState = BranchState(
@@ -171,7 +172,18 @@ Future<void> main() async {
         Provider<SyncRealtime>.value(value: syncRealtime),
         ChangeNotifierProvider<LicenseController>.value(value: licenseController),
         Provider<ExportFileService>.value(value: ExportFileService()),
-        Provider<PrinterService>.value(value: PrinterService(settingsRepository)),
+        Provider<PrinterService>.value(
+          value: PrinterService(
+            settingsRepository,
+            serverPrinter: ServerPrinterLink(
+              connection: () async {
+                final config = await hubClientService.loadConfig();
+                if (!config.isClient || !config.isConfigured) return null;
+                return (hubUrl: config.hubUrl, token: config.token);
+              },
+            ),
+          ),
+        ),
         ChangeNotifierProvider<OutboxSyncService>.value(value: syncService),
         Provider<SyncService>.value(value: syncService),
         Provider<LanOrderServer>.value(value: lanServer),

@@ -2,7 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
+import 'data/repositories/settings_repository.dart';
 import 'l10n/app_strings.dart';
+import 'services/desktop/desktop_shell.dart';
+import 'services/platform/desktop_platform.dart';
+import 'services/sync/hub_client_mode.dart';
+import 'state/lan_server_state.dart';
+import 'state/lan_sync_state.dart';
 import 'screens/server/server_home_screen.dart';
 import 'state/app_settings_state.dart';
 import 'theme/app_theme.dart';
@@ -18,6 +24,28 @@ class ServerApp extends StatefulWidget {
 }
 
 class _ServerAppState extends State<ServerApp> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _startDesktopShell());
+  }
+
+  /// نسخة الكمبيوتر: أيقونة شريط النظام، التشغيل مع ويندوز، والسيرفر شغال في الخلفية.
+  void _startDesktopShell() {
+    if (!isDesktopPlatform || DesktopShell.instance.started) return;
+    try {
+      DesktopShell.instance
+          .start(
+            settingsRepository: Provider.of<SettingsRepository>(context, listen: false),
+            lanSync: Provider.of<LanSyncState>(context, listen: false),
+            lanServer: Provider.of<LanServerState>(context, listen: false),
+            hubClientService: Provider.of<HubClientService>(context, listen: false),
+            appSettings: Provider.of<AppSettingsState>(context, listen: false),
+          )
+          .catchError((_) {});
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<AppSettingsState>();

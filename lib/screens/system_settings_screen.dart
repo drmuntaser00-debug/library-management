@@ -4,11 +4,6 @@ import 'package:provider/provider.dart';
 import '../data/repositories/settings_repository.dart';
 import '../domain/verticals/business_template.dart';
 import '../l10n/app_strings.dart';
-import '../l10n/extra_strings.dart';
-import '../l10n/lan_strings.dart';
-import '../l10n/relay_strings.dart';
-import '../services/printing/printer_service.dart';
-import '../services/platform/desktop_platform.dart';
 import '../state/app_settings_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
@@ -16,14 +11,10 @@ import '../theme/app_spacing.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/app_text_field.dart';
-import '../widgets/lan_settings_card.dart';
-import '../widgets/relay_settings_card.dart';
 import '../widgets/server_app_notice_card.dart';
 import '../widgets/loading_state.dart';
 import '../widgets/primary_button.dart';
-import '../widgets/secondary_button.dart';
 import '../widgets/section_header.dart';
-import '../widgets/sync_settings_card.dart';
 
 class SystemSettingsScreen extends StatefulWidget {
   const SystemSettingsScreen({super.key});
@@ -36,8 +27,6 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
   bool _loading = true;
   bool _saving = false;
   bool _discountsEnabled = true;
-  bool _printerEnabled = false;
-  int _paperWidth = 80;
   final TextEditingController _appName = TextEditingController();
   final TextEditingController _currency = TextEditingController();
   final TextEditingController _taxRate = TextEditingController();
@@ -48,8 +37,6 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
   final TextEditingController _salary = TextEditingController();
   final TextEditingController _minStock = TextEditingController();
   final TextEditingController _lateFee = TextEditingController();
-  final TextEditingController _printerHost = TextEditingController();
-  final TextEditingController _printerPort = TextEditingController();
 
   @override
   void initState() {
@@ -69,8 +56,6 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
     _salary.dispose();
     _minStock.dispose();
     _lateFee.dispose();
-    _printerHost.dispose();
-    _printerPort.dispose();
     super.dispose();
   }
 
@@ -79,9 +64,7 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
     setState(() => _loading = true);
     try {
       final repo = context.read<SettingsRepository>();
-      final printerService = context.read<PrinterService>();
       final values = await repo.getAll();
-      final printer = await printerService.loadConfig();
       if (!mounted) return;
       setState(() {
         _appName.text = values['app_name'] ?? '';
@@ -95,10 +78,6 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
         _salary.text = values['default_salary'] ?? '';
         _minStock.text = values['min_stock_alert'] ?? '';
         _lateFee.text = values['late_fee_percentage'] ?? '';
-        _printerEnabled = printer.enabled;
-        _printerHost.text = printer.host;
-        _printerPort.text = '${printer.port}';
-        _paperWidth = printer.paperWidthMm;
         _loading = false;
       });
     } catch (_) {
@@ -123,25 +102,6 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
         'min_stock_alert': _minStock.text.trim(),
         'late_fee_percentage': _lateFee.text.trim(),
       });
-      if (!mounted) return;
-      showAppSnackBar(context, strings.t('settings_saved'), type: AppSnackType.success);
-    } catch (error) {
-      if (mounted) showAppSnackBar(context, '$error', type: AppSnackType.error);
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  Future<void> _savePrinter() async {
-    final strings = context.s;
-    setState(() => _saving = true);
-    try {
-      await context.read<PrinterService>().saveConfig(
-            enabled: _printerEnabled,
-            host: _printerHost.text.trim(),
-            port: int.tryParse(_printerPort.text.trim()) ?? 9100,
-            paperWidthMm: _paperWidth,
-          );
       if (!mounted) return;
       showAppSnackBar(context, strings.t('settings_saved'), type: AppSnackType.success);
     } catch (error) {
@@ -305,86 +265,7 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
           ),
         ),
         const SizedBox(height: AppSpacing.xl),
-        SectionHeader(title: strings.t('print'), icon: Icons.print_outlined),
-        const SizedBox(height: AppSpacing.sm),
-        AppCard(
-          child: Column(
-            children: <Widget>[
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Thermal printer (ESC/POS / TCP 9100)'),
-                value: _printerEnabled,
-                onChanged: (value) => setState(() => _printerEnabled = value),
-              ),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    flex: 2,
-                    child: AppTextField(
-                      controller: _printerHost,
-                      label: 'Printer IP',
-                      icon: Icons.lan_outlined,
-                      enabled: _printerEnabled,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: AppTextField(
-                      controller: _printerPort,
-                      label: 'Port',
-                      icon: Icons.settings_ethernet,
-                      keyboardType: TextInputType.number,
-                      enabled: _printerEnabled,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Row(
-                children: <Widget>[
-                  ChoiceChip(
-                    label: const Text('58mm'),
-                    selected: _paperWidth == 58,
-                    onSelected: (_) => setState(() => _paperWidth = 58),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  ChoiceChip(
-                    label: const Text('80mm'),
-                    selected: _paperWidth == 80,
-                    onSelected: (_) => setState(() => _paperWidth = 80),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              AppSecondaryButton(
-                label: strings.t('save'),
-                icon: Icons.save_outlined,
-                onPressed: _saving ? null : _savePrinter,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xl),
-        SectionHeader(title: extraText(strings, 'sync_title'), icon: Icons.cloud_sync_outlined),
-        const SizedBox(height: AppSpacing.sm),
-        const SyncSettingsCard(),
-        const SizedBox(height: AppSpacing.xl),
-        SectionHeader(
-          title: relayText(strings, 'relay_title'),
-          icon: Icons.cell_tower_outlined,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        const RelaySettingsCard(),
-        const SizedBox(height: AppSpacing.xl),
-        if (isDesktopPlatform) ...<Widget>[
-          SectionHeader(title: lanText(strings, 'lan_title'), icon: Icons.wifi_tethering),
-          const SizedBox(height: AppSpacing.sm),
-          const LanSettingsCard(),
-        ] else ...<Widget>[
-          SectionHeader(title: lanText(strings, 'lan_title'), icon: Icons.wifi_tethering),
-          const SizedBox(height: AppSpacing.sm),
-          const ServerAppNoticeCard(),
-        ],
+        const ServerAppNoticeCard(),
         const SizedBox(height: AppSpacing.xxl),
       ],
     );

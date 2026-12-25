@@ -5,16 +5,17 @@ import '../../l10n/lan_strings.dart';
 import '../../l10n/manager_account_strings.dart';
 import '../../l10n/multi_network_strings.dart';
 import '../../l10n/relay_strings.dart';
+import '../../l10n/server_devices_strings.dart';
 import '../../services/update/app_update_service.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/lan_settings_card.dart';
-import '../../widgets/printer_settings_card.dart';
 import '../../widgets/relay_settings_card.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/sync_settings_card.dart';
 import '../backup_center_screen.dart';
 import 'manager_account_screen.dart';
+import 'server_devices_tab.dart';
 import 'multi_network_screen.dart';
 import '../desktop/server_console_screen.dart';
 import '../update_screen.dart';
@@ -22,8 +23,9 @@ import '../update_screen.dart';
 /// الصفحة الرئيسية لتطبيق «سيرفر الشبكة» الخفيف:
 /// 1) السيرفر: مركز المزامنة + منيو الشبكة + البوابة + الأجهزة + QR + حساب السيرفر.
 /// 2) التوزيع والشبكة: عقدة التوزيع (Relay) + إعدادات الشبكة والواي فاي.
-/// 3) الإعدادات: الطابعة والاتصال والمزامنة.
-/// 4) النسخ الاحتياطي.
+/// 3) الأجهزة: الطابعة والملصقات ودرج النقود وشاشة الزبون والكاميرات والميزان.
+/// 4) الإعدادات: المزامنة السحابية.
+/// 5) النسخ الاحتياطي.
 class ServerHomeScreen extends StatefulWidget {
   const ServerHomeScreen({super.key});
 
@@ -70,6 +72,7 @@ class _ServerHomeScreenState extends State<ServerHomeScreen> {
           children: const <Widget>[
             ServerConsoleScreen(embedded: true),
             _NetworkTab(),
+            ServerDevicesTab(),
             _SettingsTab(),
             BackupCenterScreen(),
           ],
@@ -88,6 +91,11 @@ class _ServerHomeScreenState extends State<ServerHomeScreen> {
             icon: const Icon(Icons.cell_tower_outlined),
             selectedIcon: const Icon(Icons.cell_tower),
             label: relayText(strings, 'relay_title'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.devices_other_outlined),
+            selectedIcon: const Icon(Icons.devices_other),
+            label: devicesText(strings, 'dev_tab'),
           ),
           NavigationDestination(
             icon: const Icon(Icons.settings_outlined),
@@ -181,13 +189,6 @@ class _SettingsTab extends StatelessWidget {
     return ListView(
       padding: AppSpacing.pagePadding,
       children: <Widget>[
-        SectionHeader(
-          title: Localizations.localeOf(context).languageCode == 'en' ? 'Printer' : 'الطابعة',
-          icon: Icons.print_outlined,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        const PrinterSettingsCard(),
-        const SizedBox(height: AppSpacing.xl),
         SectionHeader(
           title: Localizations.localeOf(context).languageCode == 'en' ? 'Cloud sync' : 'المزامنة السحابية',
           icon: Icons.cloud_sync_outlined,

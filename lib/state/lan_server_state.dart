@@ -31,7 +31,8 @@ class LanServerState extends ChangeNotifier {
   String? get token => server.token;
   int get activePort => server.port;
 
-  Future<void> load() async {
+  /// [autoStart] = false في تطبيق SaaS: المنيو والبوابة بيشتغلوا من تطبيق «سيرفر الشبكة» بس.
+  Future<void> load({bool autoStart = true}) async {
     enabled = await settingsRepository.getBool(kEnabled, fallback: false);
     final savedPort = await settingsRepository.getInt(kPort, fallback: 8080);
     port = savedPort <= 0 || savedPort > 65535 ? 8080 : savedPort;
@@ -39,7 +40,7 @@ class LanServerState extends ChangeNotifier {
     wifiSsid = await settingsRepository.getString(kWifiSsid, fallback: '');
     wifiPassword = await settingsRepository.getString(kWifiPassword, fallback: '');
     captivePortal = await settingsRepository.getBool(kCaptivePortal, fallback: false);
-    if (enabled) {
+    if (autoStart && enabled) {
       await server.start(
         port: port,
         requireToken: requireToken,

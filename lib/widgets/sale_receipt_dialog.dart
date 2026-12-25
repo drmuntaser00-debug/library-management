@@ -74,12 +74,12 @@ class _SaleReceiptDialogState extends State<SaleReceiptDialog> {
     setState(() => _printing = true);
     try {
       final printer = context.read<PrinterService>();
-      final config = await printer.loadConfig();
+      final paperWidth = await printer.paperWidthMm();
       final lines = buildSaleReceiptLines(
         sale: widget.sale,
         items: widget.items,
         storeName: widget.storeName,
-        paperWidthMm: config.paperWidthMm,
+        paperWidthMm: paperWidth,
       );
       final error = await printer.printLines(lines);
       if (!mounted) return;

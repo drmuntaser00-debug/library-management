@@ -75,7 +75,7 @@ class _UserScreensScreenState extends State<UserScreensScreen> {
           .updateAllowedScreens(id, _custom ? Set<String>.from(_selected) : null);
       if (!mounted) return;
       final auth = context.read<AuthState>();
-      if (auth.currentUser?.id == id) await auth.reloadLocalUser();
+      if (auth.currentUser?.id == id) await auth.refreshCurrentUser();
       if (!mounted) return;
       showAppSnackBar(
         context,

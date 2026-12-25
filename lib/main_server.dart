@@ -90,6 +90,19 @@ Future<void> main() async {
   );
   await lanSyncState.load();
 
+  // طابعة السيرفر: أجهزة الموظفين بتبعت الإيصالات هنا وهو يطبعها.
+  final printerService = PrinterService(settingsRepository);
+  lanSyncHub.printHandler = (lines) async {
+    final error = await printerService.printLines(lines);
+    return error == 'NO_PRINTER' ? 'NO_SERVER_PRINTER' : error;
+  };
+  lanSyncHub.rawPrintHandler = (bytes) async {
+    final config = await printerService.loadLocalConfig();
+    if (!config.isConfigured) return 'NO_SERVER_PRINTER';
+    return printerService.sendBytes(bytes, config);
+  };
+  lanSyncHub.printerPaperWidth = () async => (await printerService.loadLocalConfig()).paperWidthMm;
+
   final prefs = await SharedPreferences.getInstance();
   final appSettings = AppSettingsState(prefs)..load();
 
@@ -155,7 +168,7 @@ Future<void> main() async {
         Provider<SyncRealtime>.value(value: syncRealtime),
         ChangeNotifierProvider<LicenseController>.value(value: licenseController),
         Provider<ExportFileService>.value(value: ExportFileService()),
-        Provider<PrinterService>.value(value: PrinterService(settingsRepository)),
+        Provider<PrinterService>.value(value: printerService),
         ChangeNotifierProvider<OutboxSyncService>.value(value: syncService),
         Provider<SyncService>.value(value: syncService),
         Provider<LanOrderServer>.value(value: lanServer),

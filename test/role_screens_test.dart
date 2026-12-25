@@ -253,6 +253,7 @@ void main() {
         'about',
         'license_alerts',
         'hub_mode',
+        'server_connection',
         'plan_license',
         'app_lock',
         'erp_extras',
@@ -278,7 +279,8 @@ void main() {
       final adminIds = _navIds(_user(UserRole.admin), BusinessTemplate.restaurant).toSet();
       expect(adminIds.contains('settings'), isTrue);
       expect(adminIds.contains('update'), isTrue);
-      expect(adminIds.contains('hub_mode'), isTrue);
+      expect(adminIds.contains('server_connection'), isTrue);
+      expect(adminIds.contains('hub_mode'), isFalse, reason: 'network settings live in the server app');
     });
   });
 

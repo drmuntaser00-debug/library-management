@@ -11,6 +11,7 @@ import '../../data/repositories/settings_repository.dart';
 import '../../models/user.dart';
 import '../lan/lan_order_server.dart';
 import '../network/network_access_policy.dart';
+import '../printing/receipt_layout.dart';
 import '../security/password_hasher.dart';
 import 'manager_device_binding.dart';
 import 'hub_access_policy.dart';
@@ -35,6 +36,7 @@ import 'sync_validation.dart';
 ///   GET  /api/sync/pull     سحب صفوف بعد تاريخ
 ///   POST /api/auth/login    دخول مستخدم
 ///   POST /api/attendance/checkin  تسجيل حضور
+///   POST /api/print/receipt  طباعة إيصال على طابعة السيرفر
 class LanSyncHub {
   LanSyncHub({required AppDatabase appDatabase, required SettingsRepository settingsRepository})
       : _appDatabase = appDatabase,
@@ -45,6 +47,18 @@ class LanSyncHub {
 
   static const String kDeviceIdKey = 'lan_sync_device_id';
   static const String kDeviceNameKey = 'lan_sync_device_name';
+
+  /// طباعة إيصال على الطابعة المعرّفة في تطبيق السيرفر (بيضبطها تطبيق السيرفر).
+  /// بترجع null لو الطباعة نجحت أو كود الخطأ.
+  Future<String?> Function(List<ReceiptLine> lines)? printHandler;
+
+  /// إرسال أوامر ESC/POS خام لطابعة السيرفر (ملصقات، QR، فتح درج النقود).
+  Future<String?> Function(List<int> bytes)? rawPrintHandler;
+
+  /// عرض ورق طابعة السيرفر (58 أو 80) عشان الجهاز يرتّب الإيصال عليه.
+  Future<int> Function()? printerPaperWidth;
+
+  static const int maxPrintLines = 400;
 
   static const int discoveryPort = 8095;
   static const String discoveryRequest = 'LIBHUB_DISCOVER';
@@ -376,6 +390,77 @@ class LanSyncHub {
           'revision': _revision,
           'stream': true,
           if (auth.session != null) ...await _accessJson(auth),
+        });
+        return;
+      }
+      if (path == '/api/print/info' && request.method == 'GET') {
+        final width = await printerPaperWidth?.call();
+        await _writeJson(request, 200, <String, dynamic>{
+          'ok': true,
+          'available': printHandler != null,
+          'paperWidthMm': width ?? 80,
+        });
+        return;
+      }
+      if (path == '/api/print/raw' && request.method == 'POST') {
+        final handler = rawPrintHandler;
+        if (handler == null) {
+          await _writeJson(request, 503, <String, dynamic>{'error': 'NO_SERVER_PRINTER'});
+          return;
+        }
+        final body = await _readBody(request, maxBytes: 512 * 1024);
+        if (body == null) {
+          await _writeJson(request, 413, <String, dynamic>{'error': 'PAYLOAD_TOO_LARGE'});
+          return;
+        }
+        List<int> bytes;
+        try {
+          final decoded = jsonDecode(body);
+          final data = decoded is Map ? decoded['data'] : null;
+          if (data is! String || data.isEmpty) {
+            await _writeJson(request, 400, <String, dynamic>{'error': 'INVALID_DATA'});
+            return;
+          }
+          bytes = base64Decode(data);
+        } catch (_) {
+          await _writeJson(request, 400, <String, dynamic>{'error': 'INVALID_JSON'});
+          return;
+        }
+        final error = await handler(bytes);
+        await _writeJson(request, error == null ? 200 : 502, <String, dynamic>{
+          'ok': error == null,
+          if (error != null) 'error': error,
+        });
+        return;
+      }
+      if (path == '/api/print/receipt' && request.method == 'POST') {
+        final handler = printHandler;
+        if (handler == null) {
+          await _writeJson(request, 503, <String, dynamic>{'error': 'NO_SERVER_PRINTER'});
+          return;
+        }
+        final body = await _readBody(request, maxBytes: 256 * 1024);
+        if (body == null) {
+          await _writeJson(request, 413, <String, dynamic>{'error': 'PAYLOAD_TOO_LARGE'});
+          return;
+        }
+        List<ReceiptLine> lines;
+        try {
+          final decoded = jsonDecode(body);
+          final raw = decoded is Map ? decoded['lines'] : null;
+          if (raw is! List || raw.isEmpty || raw.length > maxPrintLines) {
+            await _writeJson(request, 400, <String, dynamic>{'error': 'INVALID_LINES'});
+            return;
+          }
+          lines = raw.map(ReceiptLine.fromJson).whereType<ReceiptLine>().toList();
+        } catch (_) {
+          await _writeJson(request, 400, <String, dynamic>{'error': 'INVALID_JSON'});
+          return;
+        }
+        final error = await handler(lines);
+        await _writeJson(request, error == null ? 200 : 502, <String, dynamic>{
+          'ok': error == null,
+          if (error != null) 'error': error,
         });
         return;
       }

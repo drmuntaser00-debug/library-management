@@ -50,7 +50,8 @@ class LanSyncState extends ChangeNotifier {
     return token.isEmpty ? address : '$address?k=$token';
   }
 
-  Future<void> load() async {
+  /// [autoStart] = false في تطبيق SaaS: المركز بيشتغل من تطبيق «سيرفر الشبكة» بس.
+  Future<void> load({bool autoStart = true}) async {
     enabled = await settingsRepository.getBool(kEnabled, fallback: false);
     hubEnabled = await settingsRepository.getBool(kHubEnabled, fallback: false);
     final savedPort = await settingsRepository.getInt(kPort, fallback: 8090);
@@ -76,7 +77,7 @@ class LanSyncState extends ChangeNotifier {
       devices = hub.devices;
       notifyListeners();
     });
-    if (enabled && hubEnabled) {
+    if (autoStart && enabled && hubEnabled) {
       await hub.start(port: port, token: token);
     }
     devices = hub.devices;

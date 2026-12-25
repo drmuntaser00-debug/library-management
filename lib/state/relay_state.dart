@@ -70,7 +70,8 @@ class RelayState extends ChangeNotifier {
 
   LanRelayServer get server => _server;
 
-  Future<void> load() async {
+  /// [autoStart] = false في تطبيق SaaS: عقدة التوزيع بتشتغل من تطبيق «سيرفر الشبكة» بس.
+  Future<void> load({bool autoStart = true}) async {
     enabled = await _settingsRepository.getBool(kEnabled, fallback: false);
     final savedPort = await _settingsRepository.getInt(kPort, fallback: LanRelayServer.defaultPort);
     port = savedPort <= 0 || savedPort > 65535 ? LanRelayServer.defaultPort : savedPort;
@@ -89,7 +90,7 @@ class RelayState extends ChangeNotifier {
     final config = await _hubClient.loadConfig();
     upstreamConfigured = config.isClient && config.isConfigured;
     upstreamUrl = config.hubUrl;
-    if (enabled) {
+    if (autoStart && enabled) {
       await _start();
     }
     _copyFromServer();

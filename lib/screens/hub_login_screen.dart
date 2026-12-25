@@ -4,6 +4,9 @@ import 'package:provider/provider.dart';
 import '../data/repositories/settings_repository.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/feature_strings.dart';
+import '../l10n/platform_strings.dart';
+import '../services/platform/desktop_platform.dart';
+import '../widgets/barcode_scanner_sheet.dart';
 import '../services/sync/hub_client_mode.dart';
 import '../services/sync/hub_join_link.dart';
 import '../services/sync/hub_login_flow.dart';
@@ -90,6 +93,30 @@ class _HubLoginScreenState extends State<HubLoginScreen> {
     _usernameController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  /// مسح كود QR اللي بيظهر في تطبيق سيرفر الشبكة (فيه العنوان والـ PIN).
+  Future<void> _scanQr() async {
+    if (_submitting) return;
+    final raw = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const FractionallySizedBox(
+        heightFactor: 0.8,
+        child: BarcodeScannerSheet(),
+      ),
+    );
+    if (!mounted || raw == null) return;
+    final target = parseHubJoinLink(raw);
+    if (target == null) {
+      setState(() => _inlineError = platformText(context.s, 'conn_qr_invalid'));
+      return;
+    }
+    setState(() {
+      _inlineError = null;
+      _urlController.text = target.hubUrl;
+      if (target.pin.isNotEmpty) _pinController.text = target.pin;
+    });
   }
 
   Future<void> _searchHubs() async {
@@ -272,6 +299,19 @@ class _HubLoginScreenState extends State<HubLoginScreen> {
                   icon: Icons.pin_outlined,
                   enabled: !_submitting,
                 ),
+                if (supportsCameraScanner) ...<Widget>[
+                  const SizedBox(height: AppSpacing.sm),
+                  FilledButton.icon(
+                    onPressed: _submitting ? null : _scanQr,
+                    icon: const Icon(Icons.qr_code_scanner),
+                    label: Text(platformText(strings, 'conn_connect')),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    platformText(strings, 'conn_connect_hint'),
+                    style: TextStyle(color: colors.muted, fontSize: 12),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.sm),
                 AppSecondaryButton(
                   label: _discovering

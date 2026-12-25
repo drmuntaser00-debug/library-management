@@ -12,8 +12,6 @@ import '../../widgets/app_page.dart';
 import '../../widgets/app_snackbar.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/primary_button.dart';
-import 'study_ai_settings_screen.dart';
-import 'study_cameras_screen.dart';
 import 'study_kiosk_screen.dart';
 import 'study_monitor_screen.dart';
 import 'study_reports_screen.dart';
@@ -162,8 +160,6 @@ class _StudyCafeHomeScreenState extends State<StudyCafeHomeScreen> {
               _entry(context, Icons.timer_outlined, 'sc_visits', const StudyVisitsScreen(), colors),
               _entry(context, Icons.point_of_sale_outlined, 'sc_monitor', const StudyMonitorScreen(), colors),
               _entry(context, Icons.qr_code_2_outlined, 'sc_kiosk', const StudyKioskScreen(), colors),
-              _entry(context, Icons.videocam_outlined, 'sc_cameras', const StudyCamerasScreen(), colors),
-              _entry(context, Icons.psychology_outlined, 'sc_ai', const StudyAiSettingsScreen(), colors),
               _entry(context, Icons.insert_chart_outlined, 'sc_reports', const StudyReportsScreen(), colors),
               const SizedBox(height: AppSpacing.md),
               AppPrimaryButton(

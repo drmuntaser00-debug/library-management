@@ -4,11 +4,11 @@ import 'package:provider/provider.dart';
 import '../../data/database/app_database.dart';
 import '../../domain/verticals/business_template.dart';
 import '../../l10n/app_strings.dart';
+import '../../l10n/platform_strings.dart';
 import '../../l10n/feature_strings.dart';
 import '../../l10n/settings_hub_strings.dart';
 import '../../l10n/update_strings.dart';
 import '../../services/backup/backup_service.dart';
-import '../../services/platform/desktop_platform.dart';
 import '../../state/app_events.dart';
 import '../../state/app_settings_state.dart';
 import '../../state/auth_state.dart';
@@ -37,7 +37,7 @@ import '../extras/shifts_screen.dart';
 import '../extras/stocktake_screen.dart';
 import '../extras/supplier_docs_screen.dart';
 import '../extras/tv_dashboard_screen.dart';
-import '../hub_mode_screen.dart';
+import '../server_connection_screen.dart';
 import '../licensing/plan_license_screen.dart';
 import '../login_screen.dart';
 import '../loyalty_screen.dart';
@@ -353,10 +353,10 @@ class SettingsHubScreen extends StatelessWidget {
         ),
         _tile(
           context,
-          icon: Icons.wifi_tethering,
-          title: hubText(strings, 'sh_lan'),
-          subtitle: hubText(strings, 'sh_lan_sub'),
-          onTap: () => _pushSection(context, strings.t('settings_general'), const SystemSettingsScreen()),
+          icon: Icons.cloud_sync_outlined,
+          title: platformText(strings, 'conn_title'),
+          subtitle: platformText(strings, 'conn_network_moved'),
+          onTap: () => _push(context, const ServerConnectionScreen()),
         ),
         _section(context, hubText(strings, 'sh_section_accounting'), Icons.account_balance_wallet_outlined),
         _tile(
@@ -417,25 +417,6 @@ class SettingsHubScreen extends StatelessWidget {
           subtitle: strings.t('nav_license_alerts'),
           onTap: () => _push(context, const LicenseAlertsScreen()),
         ),
-        if (isDesktopPlatform)
-          _tile(
-            context,
-            icon: Icons.dns_outlined,
-            title: featureText(strings, 'hub_mode_title'),
-            subtitle: featureText(strings, 'hub_mode_desc'),
-            onTap: () => _push(context, const HubModeScreen()),
-          )
-        else
-          _tile(
-            context,
-            icon: Icons.dns_outlined,
-            title: 'سيرفر الشبكة',
-            subtitle: 'إعدادات السيرفر والشبكة والأجهزة اتقلت لتطبيق «سيرفر الشبكة» المنفصل',
-            onTap: () => showAppSnackBar(
-              context,
-              'ثبّت تطبيق «سيرفر الشبكة» على جهاز السيرفر لإدارة الشبكة والأجهزة.',
-            ),
-          ),
         _tile(
           context,
           icon: Icons.workspace_premium_outlined,

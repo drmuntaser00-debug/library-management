@@ -5,6 +5,7 @@ import '../domain/verticals/business_template.dart';
 import '../domain/verticals/job_titles.dart';
 import '../domain/verticals/role_templates.dart';
 import '../l10n/app_strings.dart';
+import '../l10n/platform_strings.dart';
 import '../l10n/feature_strings.dart';
 import '../l10n/saas_strings.dart';
 import '../models/user.dart';
@@ -41,7 +42,6 @@ import 'global_search_screen.dart';
 import 'inventory_screen.dart';
 import 'kitchen_display_screen.dart';
 import 'licensing/plan_license_screen.dart';
-import 'hub_mode_screen.dart';
 import 'login_screen.dart';
 import 'loyalty_screen.dart';
 import 'pos_screen.dart';
@@ -325,7 +325,28 @@ class _HomeShellState extends State<HomeShell> {
             ),
           ],
         ),
-        body: const HubModeScreen(),
+        body: Center(
+          child: Padding(
+            padding: AppSpacing.pagePadding,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                const Icon(Icons.dns_outlined, size: 48),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  platformText(strings, 'server_account_saas_title'),
+                  style: Theme.of(context).textTheme.titleMedium,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  platformText(strings, 'server_account_saas_desc'),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        ),
       );
     }
     final settings = context.watch<AppSettingsState>();

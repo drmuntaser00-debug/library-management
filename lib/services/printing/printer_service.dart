@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -52,9 +53,23 @@ class PrinterConfig {
 /// - عبر حوار الطباعة الخاص بالنظام (USB/كمبيوتر/طابعة معرّفة في النظام)
 /// لا تفشل التطبيق عند عدم وجود طابعة — تعيد null عند النجاح أو كود خطأ مقروء.
 class PrinterService {
-  PrinterService(this._settingsRepository);
+  PrinterService(this._settingsRepository, {this.serverPrinter});
 
   final SettingsRepository _settingsRepository;
+
+  /// لما الجهاز متصل بتطبيق «سيرفر الشبكة»، الإيصالات بتتطبع على طابعة السيرفر.
+  /// الطابعة نفسها بتتظبط من تطبيق السيرفر بس.
+  final ServerPrinterLink? serverPrinter;
+
+  /// عرض الورق اللي الإيصال يترتب عليه (من طابعة السيرفر لو الجهاز متصل بيه).
+  Future<int> paperWidthMm() async {
+    final remote = serverPrinter;
+    if (remote != null) {
+      final width = await remote.paperWidthMm();
+      if (width != null) return width;
+    }
+    return (await loadConfig()).paperWidthMm;
+  }
 
   final BluetoothPrinterConnection bluetooth = BluetoothPrinterConnection();
 
@@ -66,7 +81,24 @@ class PrinterService {
   static const String kBluetoothAddress = 'printer_bluetooth_address';
   static const String kBluetoothName = 'printer_bluetooth_name';
 
+  /// إعدادات الطابعة الفعلية: لو الجهاز متصل بسيرفر الشبكة، الطابعة هي طابعة السيرفر.
   Future<PrinterConfig> loadConfig() async {
+    final remote = serverPrinter;
+    if (remote != null && await remote.isConnected()) {
+      final width = await remote.paperWidthMm() ?? 80;
+      return PrinterConfig(
+        enabled: true,
+        transport: PrinterTransport.network,
+        host: ServerPrinterLink.remoteHost,
+        port: 0,
+        paperWidthMm: width,
+      );
+    }
+    return loadLocalConfig();
+  }
+
+  /// إعدادات الطابعة المحفوظة على الجهاز ده (تطبيق السيرفر بيظبطها).
+  Future<PrinterConfig> loadLocalConfig() async {
     final enabled = await _settingsRepository.getBool(kEnabled, fallback: false);
     final transportRaw = await _settingsRepository.getString(kTransport, fallback: 'network');
     final host = await _settingsRepository.getString(kHost, fallback: '');
@@ -95,7 +127,7 @@ class PrinterService {
     String? bluetoothAddress,
     String? bluetoothName,
   }) async {
-    final existing = await loadConfig();
+    final existing = await loadLocalConfig();
     final resolvedTransport = transport ?? existing.transport;
     final resolvedBtAddress = bluetoothAddress ?? existing.bluetoothAddress;
     final resolvedBtName = bluetoothName ?? existing.bluetoothName;
@@ -134,6 +166,10 @@ class PrinterService {
 
   /// إرسال سطور إيصال جاهزة للطابعة. يعيد null عند النجاح أو كود خطأ.
   Future<String?> printLines(List<ReceiptLine> lines) async {
+    final remote = serverPrinter;
+    if (remote != null && await remote.isConnected()) {
+      return remote.printLines(lines);
+    }
     final config = await loadConfig();
     if (!config.isConfigured) return 'NO_PRINTER';
     if (config.transport == PrinterTransport.system) {
@@ -148,6 +184,10 @@ class PrinterService {
 
   /// إرسال بيانات خام (مثل ملصق باركود/QR).
   Future<String?> sendBytes(List<int> bytes, PrinterConfig config) async {
+    final remote = serverPrinter;
+    if (config.host == ServerPrinterLink.remoteHost && remote != null) {
+      return remote.sendRaw(bytes);
+    }
     switch (config.transport) {
       case PrinterTransport.network:
         return _sendTcp(bytes, config);
@@ -231,5 +271,95 @@ class PrinterService {
     builder.feed(3);
     builder.cut();
     return sendBytes(builder.bytes, config);
+  }
+}
+
+/// وصلة الطباعة عبر سيرفر الشبكة: الجهاز يبعت سطور الإيصال، والسيرفر يطبعها.
+class ServerPrinterLink {
+  ServerPrinterLink({required this.connection});
+
+  /// علامة داخلية في PrinterConfig.host معناها «اطبع على طابعة السيرفر».
+  static const String remoteHost = '@network-server';
+
+  /// بيرجع عنوان السيرفر والتوكن لو الجهاز متصل، وإلا null.
+  final Future<({String hubUrl, String token})?> Function() connection;
+
+  Future<bool> isConnected() async => (await connection()) != null;
+
+  Uri? _uri(String base, String path) {
+    final clean = base.trim().replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.tryParse('$clean$path');
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) return null;
+    return uri;
+  }
+
+  Future<int?> paperWidthMm({Duration timeout = const Duration(seconds: 4)}) async {
+    final link = await connection();
+    if (link == null) return null;
+    final uri = _uri(link.hubUrl, '/api/print/info');
+    if (uri == null) return null;
+    final client = HttpClient()..connectionTimeout = timeout;
+    try {
+      final request = await client.getUrl(uri).timeout(timeout);
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer ${link.token}');
+      final response = await request.close().timeout(timeout);
+      final body = await utf8.decoder.bind(response).join().timeout(timeout);
+      if (response.statusCode != 200) return null;
+      final decoded = jsonDecode(body);
+      final width = decoded is Map ? decoded['paperWidthMm'] : null;
+      if (width == 58 || width == 80) return width as int;
+      return null;
+    } catch (_) {
+      return null;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<String?> printLines(
+    List<ReceiptLine> lines, {
+    Duration timeout = const Duration(seconds: 15),
+  }) =>
+      _post('/api/print/receipt', <String, Object>{
+        'lines': lines.map((l) => l.toJson()).toList(),
+      }, timeout: timeout);
+
+  /// أوامر ESC/POS جاهزة (ملصقات، QR، فتح درج النقود) تتبعت لطابعة السيرفر.
+  Future<String?> sendRaw(
+    List<int> bytes, {
+    Duration timeout = const Duration(seconds: 15),
+  }) =>
+      _post('/api/print/raw', <String, Object>{'data': base64Encode(bytes)}, timeout: timeout);
+
+  Future<String?> _post(
+    String path,
+    Map<String, Object> payload, {
+    required Duration timeout,
+  }) async {
+    final link = await connection();
+    if (link == null) return 'NO_PRINTER';
+    final uri = _uri(link.hubUrl, path);
+    if (uri == null) return 'NO_PRINTER';
+    final client = HttpClient()..connectionTimeout = timeout;
+    try {
+      final request = await client.postUrl(uri).timeout(timeout);
+      request.headers.contentType = ContentType.json;
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer ${link.token}');
+      request.write(jsonEncode(payload));
+      final response = await request.close().timeout(timeout);
+      final body = await utf8.decoder.bind(response).join().timeout(timeout);
+      if (response.statusCode == 200) return null;
+      if (response.statusCode == 503) return 'NO_SERVER_PRINTER';
+      try {
+        final decoded = jsonDecode(body);
+        final code = decoded is Map ? '${decoded['error'] ?? ''}' : '';
+        if (code.isNotEmpty) return code;
+      } catch (_) {}
+      return 'SERVER_PRINT_FAILED';
+    } catch (_) {
+      return 'SERVER_UNREACHABLE';
+    } finally {
+      client.close(force: true);
+    }
   }
 }

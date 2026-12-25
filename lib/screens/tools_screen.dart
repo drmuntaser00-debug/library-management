@@ -7,8 +7,6 @@ import '../data/repositories/sales_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../data/repositories/subscriber_repository.dart';
 import '../l10n/app_strings.dart';
-import '../l10n/lan_strings.dart';
-import '../l10n/relay_strings.dart';
 import '../models/models.dart';
 import '../services/analytics/debt_risk.dart';
 import '../services/analytics/report_summary.dart';
@@ -21,7 +19,6 @@ import '../services/export/export_file_service.dart';
 import '../services/export/pdf_debts_report.dart';
 import '../services/export/pdf_financial_report.dart';
 import '../services/export/pdf_subscribers_report.dart';
-import '../services/platform/desktop_platform.dart';
 import '../services/printing/printer_messages.dart';
 import '../services/printing/printer_service.dart';
 import '../state/app_settings_state.dart';
@@ -33,11 +30,7 @@ import '../widgets/app_card.dart';
 import '../widgets/app_dropdown.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/confirm_dialog.dart';
-import '../widgets/lan_settings_card.dart';
-import '../widgets/relay_settings_card.dart';
-import '../widgets/server_app_notice_card.dart';
 import '../widgets/primary_button.dart';
-import '../widgets/printer_settings_card.dart';
 import '../widgets/qr_view.dart';
 import '../widgets/secondary_button.dart';
 import '../widgets/section_header.dart';
@@ -371,22 +364,6 @@ class _ToolsScreenState extends State<ToolsScreen> {
     return ListView(
       padding: AppSpacing.pagePadding,
       children: <Widget>[
-        SectionHeader(
-          title: relayText(strings, 'relay_title'),
-          icon: Icons.cell_tower_outlined,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        const RelaySettingsCard(),
-        const SizedBox(height: AppSpacing.xl),
-        if (isDesktopPlatform) ...<Widget>[
-          SectionHeader(title: lanText(strings, 'lan_title'), icon: Icons.wifi_tethering),
-          const SizedBox(height: AppSpacing.sm),
-          const LanSettingsCard(),
-          const SizedBox(height: AppSpacing.xl),
-        ] else ...<Widget>[
-          const ServerAppNoticeCard(),
-          const SizedBox(height: AppSpacing.xl),
-        ],
         SectionHeader(title: strings.t('tools_backup_title'), icon: Icons.backup_outlined),
         const SizedBox(height: AppSpacing.sm),
         AppCard(
@@ -472,10 +449,6 @@ class _ToolsScreenState extends State<ToolsScreen> {
             ],
           ),
         ),
-        const SizedBox(height: AppSpacing.xl),
-        SectionHeader(title: strings.t('printer_title'), icon: Icons.print_outlined),
-        const SizedBox(height: AppSpacing.sm),
-        const PrinterSettingsCard(),
         const SizedBox(height: AppSpacing.xl),
         SectionHeader(title: strings.t('tools_barcode_title'), icon: Icons.qr_code_2),
         const SizedBox(height: AppSpacing.sm),

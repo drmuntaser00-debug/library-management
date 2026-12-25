@@ -1,3 +1,4 @@
+import '../../l10n/platform_strings.dart';
 import '../../l10n/app_strings.dart';
 import '../../l10n/printer_ble_strings.dart';
 
@@ -23,6 +24,12 @@ String? printerMessage(AppStrings strings, String? code) {
       return printerBleText(strings, 'printer_bluetooth_busy');
     case 'BLUETOOTH_FAILED':
       return strings.t('printer_bluetooth_failed');
+    case 'SERVER_UNREACHABLE':
+      return platformText(strings, 'printer_server_unreachable');
+    case 'NO_SERVER_PRINTER':
+      return platformText(strings, 'printer_server_no_printer');
+    case 'SERVER_PRINT_FAILED':
+      return platformText(strings, 'printer_server_failed');
     case 'PRINT_FAILED':
     case 'SYSTEM_TRANSPORT_NEEDS_PDF':
       return strings.t('printer_system_failed');

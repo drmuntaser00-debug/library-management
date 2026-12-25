@@ -6,9 +6,6 @@ import '../l10n/saas_strings.dart';
 import '../models/user.dart';
 import '../screens/accounting/accounting_screen.dart';
 import '../screens/attendance_screen.dart';
-import '../screens/backup_center_screen.dart';
-import '../screens/customer_display_screen.dart';
-import '../screens/desktop/server_console_screen.dart';
 import '../screens/daily_summary_screen.dart';
 import '../screens/erp_settings_screen.dart';
 import '../screens/extras/app_lock_settings_screen.dart';
@@ -21,12 +18,12 @@ import '../screens/extras/shifts_screen.dart';
 import '../screens/extras/stocktake_screen.dart';
 import '../screens/extras/supplier_docs_screen.dart';
 import '../screens/extras/tv_dashboard_screen.dart';
-import '../screens/hub_mode_screen.dart';
 import '../screens/kiosk_screen.dart';
 import '../screens/licensing/plan_license_screen.dart';
 import '../screens/notifications_screen.dart';
 import '../screens/orders_screen.dart';
 import '../screens/public_backup_screen.dart';
+import '../screens/server_connection_screen.dart';
 import '../screens/settings/about_app_screen.dart';
 import '../screens/study_cafe/study_cafe_home_screen.dart';
 import '../screens/update_screen.dart';
@@ -310,14 +307,6 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       gatedBySection: HomeSection.pos,
       builder: (_) => const KioskScreen(),
     ),
-    AppNavEntry.page(
-      id: 'customer_display',
-      titleKey: 'nav_customer_display',
-      icon: Icons.monitor_outlined,
-      permission: AppPermission.manageSettings,
-      gatedBySection: HomeSection.pos,
-      builder: (_) => const CustomerDisplayScreen(),
-    ),
   ]),
   AppNavGroupData(AppNavGroup.people, <AppNavEntry>[
     AppNavEntry.section(
@@ -473,22 +462,12 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       section: HomeSection.data,
     ),
     AppNavEntry.page(
-      id: 'hub_mode',
-      titleKey: 'nav_hub_mode',
-      icon: Icons.router_outlined,
+      id: 'server_connection',
+      titleKey: 'nav_server_connection',
+      icon: Icons.cloud_sync_outlined,
       permission: AppPermission.manageSettings,
       gatedBySection: HomeSection.settings,
-      desktopOnly: true,
-      builder: (_) => const HubModeScreen(),
-    ),
-    AppNavEntry.page(
-      id: 'server_console',
-      titleKey: 'nav_server_console',
-      icon: Icons.desktop_windows_outlined,
-      permission: AppPermission.manageSettings,
-      gatedBySection: HomeSection.settings,
-      desktopOnly: true,
-      builder: (_) => const ServerConsoleScreen(),
+      builder: (_) => const ServerConnectionScreen(),
     ),
     AppNavEntry.page(
       id: 'plan_license',

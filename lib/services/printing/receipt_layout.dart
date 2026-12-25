@@ -16,6 +16,32 @@ class ReceiptLine {
 
   /// سطر باركود Code 39 يُطبع كباركود أصلي على الطابعة الحرارية (GS k).
   final bool barcode;
+
+  /// تحويل السطر لـ JSON عشان يتبعت لسيرفر الشبكة يطبعه على طابعته.
+  Map<String, Object> toJson() => <String, Object>{
+        't': text,
+        if (bold) 'b': true,
+        if (doubleHeight) 'h': true,
+        if (barcode) 'c': true,
+        if (align != ReceiptAlign.start) 'a': align.name,
+      };
+
+  static ReceiptLine? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final text = raw['t'];
+    if (text is! String) return null;
+    var align = ReceiptAlign.start;
+    for (final value in ReceiptAlign.values) {
+      if (value.name == raw['a']) align = value;
+    }
+    return ReceiptLine(
+      text.length > 400 ? text.substring(0, 400) : text,
+      bold: raw['b'] == true,
+      doubleHeight: raw['h'] == true,
+      barcode: raw['c'] == true,
+      align: align,
+    );
+  }
 }
 
 /// يقسّم نصاً طويلاً على عرض الأحرف المتاح للورق الحرارى (32 لـ 58mm، 42 لـ 80mm).

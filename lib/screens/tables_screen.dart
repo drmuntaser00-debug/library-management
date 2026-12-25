@@ -6,6 +6,7 @@ import '../data/repositories/restaurant_table_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/lan_strings.dart';
+import '../l10n/platform_strings.dart';
 import '../models/models.dart';
 import '../services/export/pdf_table_qr_sheet.dart';
 import '../state/branch_state.dart';
@@ -101,7 +102,8 @@ class _TablesScreenState extends State<TablesScreen> {
     final strings = context.s;
     final state = context.read<LanServerState>();
     if (!state.isRunning) {
-      showAppSnackBar(context, lanText(strings, 'lan_stopped'), type: AppSnackType.warning);
+      // منيو الطاولات بيشتغل من تطبيق «سيرفر الشبكة»، فالأكواد بتتطبع من هناك.
+      showAppSnackBar(context, platformText(strings, 'tables_qr_in_server'), type: AppSnackType.info);
       return;
     }
     if (_tables.isEmpty) {

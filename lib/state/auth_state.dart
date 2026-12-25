@@ -139,18 +139,6 @@ class AuthState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// إعادة قراءة المستخدم الحالي من القاعدة المحلية (بعد ما المدير يعدّل صلاحياته).
-  Future<void> reloadLocalUser() async {
-    final user = currentUser;
-    final id = user?.id;
-    if (user == null || isHubSession || id == null) return;
-    final fresh = await _repository.getById(id);
-    if (fresh == null) return;
-    currentUser = fresh;
-    _notifyUserChanged();
-    notifyListeners();
-  }
-
   Future<void> signInWithHubSession(HubClientSession session) async {
     final user = userFromHubSession(session);
     currentUser = user;
