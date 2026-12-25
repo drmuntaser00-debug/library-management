@@ -12,7 +12,7 @@ String buildHubJoinHtml({
   String storeName = '',
   bool pinValid = true,
 }) {
-  const esc = HtmlEscape();
+  const esc = HtmlEscape(HtmlEscapeMode.attribute);
   final base = hubUrl.trim().replaceAll(RegExp(r'/+$'), '');
   final safePinText = pin.trim();
   final displayName = deviceName.trim().isNotEmpty ? deviceName.trim() : storeName.trim();
