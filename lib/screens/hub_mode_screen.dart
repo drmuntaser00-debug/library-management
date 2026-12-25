@@ -9,6 +9,7 @@ import '../l10n/feature_strings.dart';
 import '../navigation/home_section.dart';
 import '../services/licensing/license_plans.dart';
 import '../services/sync/hub_client_mode.dart';
+import '../services/sync/hub_join_link.dart';
 import '../services/sync/hub_server_account.dart';
 import '../services/sync/sync_realtime.dart';
 import '../state/auth_state.dart';
@@ -40,6 +41,7 @@ class HubModeScreen extends StatefulWidget {
 class _HubModeScreenState extends State<HubModeScreen> {
   late final HubModeState _state;
   final TextEditingController _urlController = TextEditingController();
+  final TextEditingController _pinController = TextEditingController();
   final TextEditingController _usernameController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   bool _obscure = true;
@@ -54,9 +56,9 @@ class _HubModeScreenState extends State<HubModeScreen> {
     );
     _state.addListener(_onState);
     _state.load().then((_) {
-      if (mounted && _state.config.hubUrl.isNotEmpty) {
-        _urlController.text = _state.config.hubUrl;
-      }
+      if (!mounted) return;
+      if (_state.config.hubUrl.isNotEmpty) _urlController.text = _state.config.hubUrl;
+      if (_state.config.pin.isNotEmpty) _pinController.text = _state.config.pin;
     });
   }
 
@@ -68,6 +70,7 @@ class _HubModeScreenState extends State<HubModeScreen> {
   void dispose() {
     _state.removeListener(_onState);
     _urlController.dispose();
+    _pinController.dispose();
     _usernameController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -109,7 +112,16 @@ class _HubModeScreenState extends State<HubModeScreen> {
 
   Future<void> _login() async {
     final strings = context.s;
-    final url = _urlController.text.trim();
+    final rawInput = _urlController.text.trim();
+    final joinTarget = parseHubJoinLink(rawInput);
+    final url = joinTarget?.hubUrl ?? rawInput;
+    final pin = (joinTarget != null && joinTarget.pin.isNotEmpty)
+        ? joinTarget.pin
+        : _pinController.text.trim();
+    if (joinTarget != null) {
+      if (joinTarget.pin.isNotEmpty) _pinController.text = joinTarget.pin;
+      setState(() => _urlController.text = joinTarget.hubUrl);
+    }
     if (url.isEmpty) {
       showAppSnackBar(context, featureText(strings, 'hub_mode_need_url'), type: AppSnackType.warning);
       return;
@@ -122,6 +134,7 @@ class _HubModeScreenState extends State<HubModeScreen> {
       deviceId: lanSync.deviceId,
       deviceName: lanSync.deviceName,
       deviceModel: lanSync.deviceModel,
+      pin: pin,
     );
     if (!mounted) return;
     if (!ok) {
@@ -341,6 +354,8 @@ class _HubModeScreenState extends State<HubModeScreen> {
     }
     final address = _state.hostAddress;
     final pin = _state.pin;
+    final joinUrl = (address != null && address.isNotEmpty) ? buildHubJoinUrl(address, pin) : null;
+    final appDeepLink = (address != null && address.isNotEmpty) ? buildHubAppDeepLink(address, pin) : null;
     final clientConfig = _state.config;
     final lastSync = _state.lastSyncAt;
     final syncRealtime = context.read<SyncRealtime>();
@@ -421,19 +436,51 @@ class _HubModeScreenState extends State<HubModeScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Center(
-                    child: QrCodeView(
-                      data: '{"hub":"$address","pin":"$pin"}',
-                      size: 170,
+                  if (joinUrl != null && joinUrl.isNotEmpty) ...<Widget>[
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: SelectableText(
+                            '${featureText(strings, 'hub_mode_join_url')}: $joinUrl',
+                            style: const TextStyle(fontSize: 12.5),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: featureText(strings, 'hub_mode_copy'),
+                          icon: const Icon(Icons.copy, size: 18),
+                          onPressed: () => _copy(joinUrl),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    featureText(strings, 'hub_mode_qr_hint'),
-                    style: TextStyle(color: colors.muted, fontSize: 12),
-                    textAlign: TextAlign.center,
-                  ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Center(
+                      child: QrCodeView(
+                        data: joinUrl,
+                        size: 180,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      featureText(strings, 'hub_mode_qr_scan_hint'),
+                      style: TextStyle(color: colors.muted, fontSize: 12),
+                      textAlign: TextAlign.center,
+                    ),
+                    if (appDeepLink != null && appDeepLink.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: AppSpacing.md),
+                      Center(
+                        child: QrCodeView(
+                          data: appDeepLink,
+                          size: 140,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        featureText(strings, 'hub_mode_qr_app_label'),
+                        style: TextStyle(color: colors.muted, fontSize: 12),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ],
                   const SizedBox(height: AppSpacing.md),
                   Container(
                     padding: const EdgeInsets.all(AppSpacing.sm),
@@ -653,6 +700,13 @@ class _HubModeScreenState extends State<HubModeScreen> {
                       label: 'http://192.168.1.20:8090',
                       icon: Icons.link,
                       keyboardType: TextInputType.url,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    AppTextField(
+                      controller: _pinController,
+                      label: featureText(strings, 'hub_mode_pin'),
+                      hint: featureText(strings, 'hub_mode_pin_hint'),
+                      icon: Icons.pin_outlined,
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     AppSecondaryButton(

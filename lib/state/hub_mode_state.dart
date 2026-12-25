@@ -134,6 +134,7 @@ class HubModeState extends ChangeNotifier {
     String deviceId = '',
     String deviceName = '',
     String deviceModel = '',
+    String pin = '',
   }) async {
     busy = true;
     error = null;
@@ -152,6 +153,7 @@ class HubModeState extends ChangeNotifier {
         deviceId: deviceId,
         deviceName: deviceName,
         deviceModel: deviceModel,
+        pin: pin,
       );
       lastSession = session;
       config = await _service.loadConfig();

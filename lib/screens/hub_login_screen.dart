@@ -5,6 +5,7 @@ import '../data/repositories/settings_repository.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/feature_strings.dart';
 import '../services/sync/hub_client_mode.dart';
+import '../services/sync/hub_join_link.dart';
 import '../services/sync/hub_login_flow.dart';
 import '../services/sync/sync_realtime.dart';
 import '../state/auth_state.dart';
@@ -24,7 +25,13 @@ import 'home_shell.dart';
 
 /// دخول الموظف على سيرفر المدير مع بحث تلقائي على الشبكة.
 class HubLoginScreen extends StatefulWidget {
-  const HubLoginScreen({super.key});
+  const HubLoginScreen({super.key, this.initialUrl = '', this.initialPin = ''});
+
+  /// عنوان السيرفر الجاهز (من رابط ربط أو QR).
+  final String initialUrl;
+
+  /// رمز PIN الجاهز (من رابط ربط أو QR).
+  final String initialPin;
 
   @override
   State<HubLoginScreen> createState() => _HubLoginScreenState();
@@ -33,6 +40,7 @@ class HubLoginScreen extends StatefulWidget {
 class _HubLoginScreenState extends State<HubLoginScreen> {
   late final HubModeState _state;
   final TextEditingController _urlController = TextEditingController();
+  final TextEditingController _pinController = TextEditingController();
   final TextEditingController _usernameController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   List<String> _foundHubs = <String>[];
@@ -58,7 +66,13 @@ class _HubLoginScreenState extends State<HubLoginScreen> {
       final config = await context.read<HubClientService>().loadConfig();
       if (!mounted) return;
       setState(() {
-        if (config.hubUrl.isNotEmpty) _urlController.text = config.hubUrl;
+        final url = widget.initialUrl.trim().isNotEmpty ? widget.initialUrl.trim() : config.hubUrl;
+        if (url.isNotEmpty) {
+          final normalized = normalizeHubUrl(url);
+          _urlController.text = normalized.isNotEmpty ? normalized : url;
+        }
+        final pin = widget.initialPin.trim().isNotEmpty ? widget.initialPin.trim() : config.pin;
+        if (pin.isNotEmpty) _pinController.text = pin;
         if (config.username.isNotEmpty) _usernameController.text = config.username;
       });
     } catch (_) {}
@@ -72,6 +86,7 @@ class _HubLoginScreenState extends State<HubLoginScreen> {
   void dispose() {
     _state.removeListener(_onState);
     _urlController.dispose();
+    _pinController.dispose();
     _usernameController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -106,9 +121,18 @@ class _HubLoginScreenState extends State<HubLoginScreen> {
   Future<void> _submit() async {
     if (_submitting) return;
     final strings = context.s;
-    final url = _urlController.text.trim();
+    final rawInput = _urlController.text.trim();
+    final joinTarget = parseHubJoinLink(rawInput);
+    final url = joinTarget?.hubUrl ?? rawInput;
+    final pin = (joinTarget != null && joinTarget.pin.isNotEmpty)
+        ? joinTarget.pin
+        : _pinController.text.trim();
     final username = _usernameController.text.trim();
     final password = _passwordController.text;
+    if (joinTarget != null) {
+      if (joinTarget.pin.isNotEmpty) _pinController.text = joinTarget.pin;
+      setState(() => _urlController.text = joinTarget.hubUrl);
+    }
     if (normalizeHubUrl(url).isEmpty) {
       _showError(featureText(strings, 'hub_login_err_invalid_url'));
       return;
@@ -135,6 +159,7 @@ class _HubLoginScreenState extends State<HubLoginScreen> {
       deviceId: lanSync.deviceId,
       deviceName: lanSync.deviceName,
       deviceModel: lanSync.deviceModel,
+      pin: pin,
     );
     if (!mounted) return;
     final session = _state.lastSession;
@@ -237,6 +262,14 @@ class _HubLoginScreenState extends State<HubLoginScreen> {
                   hint: 'http://192.168.1.20:8090',
                   icon: Icons.link,
                   keyboardType: TextInputType.url,
+                  enabled: !_submitting,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                AppTextField(
+                  controller: _pinController,
+                  label: featureText(strings, 'hub_mode_pin'),
+                  hint: featureText(strings, 'hub_mode_pin_hint'),
+                  icon: Icons.pin_outlined,
                   enabled: !_submitting,
                 ),
                 const SizedBox(height: AppSpacing.sm),

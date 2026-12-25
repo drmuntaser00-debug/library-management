@@ -28,6 +28,7 @@ import 'services/customer_display/customer_display_server.dart';
 import 'services/export/export_file_service.dart';
 import 'services/lan/lan_order_server.dart';
 import 'services/sync/hub_client_mode.dart';
+import 'services/sync/hub_deep_link_service.dart';
 import 'services/sync/lan_sync_hub.dart';
 import 'services/notifications/local_notification_service.dart';
 import 'services/notifications/notification_navigation.dart';
@@ -48,6 +49,9 @@ import 'widgets/app_error_fallback.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   installFriendlyErrorWidget();
+  try {
+    await HubDeepLinkService.instance.init();
+  } catch (_) {}
   try {
     await LocalNotificationService.instance.init();
     LocalNotificationService.instance.onNotificationTap = (payload) {

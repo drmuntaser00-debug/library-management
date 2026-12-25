@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -17,6 +15,7 @@ import '../../services/desktop/desktop_tray_service.dart';
 import '../../services/lan/lan_addresses.dart';
 import '../../services/platform/desktop_platform.dart';
 import '../../services/sync/hub_client_mode.dart';
+import '../../services/sync/hub_join_link.dart';
 import '../../services/sync/hub_server_account.dart';
 import '../../state/lan_server_state.dart';
 import '../../state/lan_sync_state.dart';
@@ -314,6 +313,8 @@ class _ServerConsoleScreenState extends State<ServerConsoleScreen> {
     final running = controller.running;
     final hubAddress = lanSync.hubAddress;
     final pin = lanSync.token;
+    final joinUrl = (hubAddress != null && hubAddress.isNotEmpty) ? buildHubJoinUrl(hubAddress, pin) : null;
+    final appDeepLink = (hubAddress != null && hubAddress.isNotEmpty) ? buildHubAppDeepLink(hubAddress, pin) : null;
     final menuUrl = lanServer.menuUrl();
     final portalUrl = lanServer.portalUrl();
     final firstAddress = _addresses.isNotEmpty
@@ -464,20 +465,43 @@ class _ServerConsoleScreenState extends State<ServerConsoleScreen> {
                 value: pin,
                 onCopy: pin.isEmpty ? null : () => _copy(pin),
               ),
-              if (hubAddress != null && hubAddress.isNotEmpty) ...<Widget>[
+              if (joinUrl != null && joinUrl.isNotEmpty)
+                _infoRow(
+                  context,
+                  strings,
+                  label: featureText(strings, 'hub_mode_join_url'),
+                  value: joinUrl,
+                  onCopy: () => _copy(joinUrl),
+                ),
+              if (joinUrl != null && joinUrl.isNotEmpty) ...<Widget>[
                 const SizedBox(height: AppSpacing.sm),
                 Center(
                   child: QrCodeView(
-                    data: jsonEncode(<String, String>{'hub': hubAddress, 'pin': pin}),
-                    size: 150,
+                    data: joinUrl,
+                    size: 170,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  featureText(strings, 'hub_mode_qr_hint'),
+                  featureText(strings, 'hub_mode_qr_scan_hint'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: colors.muted, fontSize: 12),
                 ),
+                if (appDeepLink != null && appDeepLink.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: AppSpacing.md),
+                  Center(
+                    child: QrCodeView(
+                      data: appDeepLink,
+                      size: 130,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    featureText(strings, 'hub_mode_qr_app_label'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: colors.muted, fontSize: 12),
+                  ),
+                ],
               ],
               const SizedBox(height: AppSpacing.sm),
               Container(

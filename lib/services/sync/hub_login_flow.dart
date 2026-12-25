@@ -8,7 +8,19 @@ String normalizeHubUrl(String? raw) {
   final uri = Uri.tryParse(text);
   if (uri == null || uri.host.isEmpty) return '';
   if (uri.scheme != 'http' && uri.scheme != 'https') return '';
-  final base = uri.replace(path: uri.path.replaceAll(RegExp(r'/+$'), ''));
+  var path = uri.path.replaceAll(RegExp(r'/+$'), '');
+  // لو المستخدم لصق رابط صفحة الربط /join?pin=... ناخد عنوان السيرفر بس.
+  if (path.endsWith('/join')) {
+    path = path.substring(0, path.length - '/join'.length);
+    if (path == '/') path = '';
+  }
+  final base = Uri(
+    scheme: uri.scheme,
+    userInfo: uri.userInfo.isEmpty ? null : uri.userInfo,
+    host: uri.host,
+    port: uri.hasPort ? uri.port : null,
+    path: path,
+  );
   return base.toString().replaceAll(RegExp(r'/+$'), '');
 }
 

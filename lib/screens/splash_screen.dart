@@ -8,12 +8,15 @@ import '../l10n/feature_strings.dart';
 import '../l10n/saas_strings.dart';
 import '../services/backup/backup_service.dart';
 import '../services/backup/public_backup_service.dart';
+import '../services/notifications/notification_navigation.dart';
 import '../services/security/app_lock_service.dart';
+import '../services/sync/hub_deep_link_service.dart';
 import '../state/auth_state.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_snackbar.dart';
 import 'extras/app_lock_screen.dart';
 import 'home_shell.dart';
+import 'hub_join_router.dart';
 
 /// شاشة البداية: تستعيد الجلسة ثم تنتقل إلى الهيكل الرئيسي أو شاشة القفل.
 class SplashScreen extends StatefulWidget {
@@ -52,6 +55,13 @@ class _SplashScreenState extends State<SplashScreen>
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(builder: (_) => locked ? const AppLockScreen() : const HomeShell()),
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      HubDeepLinkService.instance.markUiReady();
+      final pending = HubDeepLinkService.instance.takePending();
+      if (pending == null) return;
+      final navContext = appNavigatorKey.currentContext;
+      if (navContext != null) openHubJoinTarget(navContext, pending);
+    });
   }
 
   /// أول تشغيل بعد إعادة التثبيت: لو مفيش مستخدمين وفي نسخة احتياطية

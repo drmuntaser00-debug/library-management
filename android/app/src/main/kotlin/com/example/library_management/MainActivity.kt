@@ -32,10 +32,13 @@ class MainActivity : FlutterFragmentActivity() {
     private val backupChannelName = "pally/library_management/public_backup"
     private val updateChannelName = "pally/library_management/app_update"
     private val quickActionsChannelName = "pally/library_management/quick_actions"
+    private val deepLinkChannelName = "pally/library_management/deep_link"
     private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     private var socket: BluetoothSocket? = null
     private var quickActionsChannel: MethodChannel? = null
     private var pendingShortcutAction: String? = null
+    private var deepLinkChannel: MethodChannel? = null
+    private var pendingDeepLink: String? = null
 
     companion object {
         const val EXTRA_SHORTCUT_ACTION = "pally_shortcut"
@@ -62,6 +65,24 @@ class MainActivity : FlutterFragmentActivity() {
                     val action = pendingShortcutAction
                     pendingShortcutAction = null
                     result.success(action)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        // رابط pallylm://hub?url=...&pin=... (تشغيل بارد: من intent الافتتاح)
+        pendingDeepLink = extractHubDeepLink(intent) ?: pendingDeepLink
+        val dlChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, deepLinkChannelName)
+        deepLinkChannel = dlChannel
+        dlChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getInitialLink" -> {
+                    val link = pendingDeepLink
+                    pendingDeepLink = null
+                    result.success(link)
+                }
+                "clearPending" -> {
+                    pendingDeepLink = null
+                    result.success(null)
                 }
                 else -> result.notImplemented()
             }
@@ -158,13 +179,31 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val action = readShortcutAction(intent) ?: return
-        consumeShortcutIntent(intent)
-        pendingShortcutAction = action
-        val channel = quickActionsChannel
-        if (channel != null) {
-            channel.invokeMethod("onShortcut", action)
+        val action = readShortcutAction(intent)
+        if (action != null) {
+            consumeShortcutIntent(intent)
+            pendingShortcutAction = action
+            val channel = quickActionsChannel
+            if (channel != null) {
+                channel.invokeMethod("onShortcut", action)
+            }
         }
+        val link = extractHubDeepLink(intent)
+        if (link != null) {
+            val channel = deepLinkChannel
+            if (channel != null) {
+                channel.invokeMethod("onDeepLink", link)
+            } else {
+                pendingDeepLink = link
+            }
+        }
+    }
+
+    private fun extractHubDeepLink(intent: Intent?): String? {
+        val data = intent?.data ?: return null
+        if (data.scheme?.lowercase() != "pallylm") return null
+        if (data.host?.lowercase() != "hub") return null
+        return data.toString()
     }
 
     private fun canInstallPackages(): Boolean {

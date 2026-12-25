@@ -44,6 +44,13 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- رابط ربط السيرفر: pallylm://hub?url=...&pin=... -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="pallylm" android:host="hub"/>
+            </intent-filter>
         </activity>
         <meta-data
             android:name="flutterEmbedding"

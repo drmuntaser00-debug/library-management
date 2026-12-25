@@ -24,6 +24,7 @@ class HubClientConfig {
     this.branchId,
     this.displayName = '',
     this.jobTitle = '',
+    this.pin = '',
   });
 
   final HubDeviceMode mode;
@@ -34,6 +35,7 @@ class HubClientConfig {
   final int? branchId;
   final String displayName;
   final String jobTitle;
+  final String pin;
 
   bool get isClient => mode == HubDeviceMode.client;
   bool get isConfigured => hubUrl.trim().isNotEmpty && token.trim().isNotEmpty;
@@ -48,6 +50,7 @@ class HubClientConfig {
     bool clearBranch = false,
     String? displayName,
     String? jobTitle,
+    String? pin,
   }) {
     return HubClientConfig(
       mode: mode ?? this.mode,
@@ -58,6 +61,7 @@ class HubClientConfig {
       branchId: clearBranch ? null : (branchId ?? this.branchId),
       displayName: displayName ?? this.displayName,
       jobTitle: jobTitle ?? this.jobTitle,
+      pin: pin ?? this.pin,
     );
   }
 
@@ -80,6 +84,7 @@ class HubClientConfig {
         'branch_id': branchId,
         'display_name': displayName,
         'job_title': jobTitle,
+        'pin': pin,
       };
 
   String encode() => jsonEncode(toJson());
@@ -111,6 +116,7 @@ class HubClientConfig {
         branchId: integer('branch_id'),
         displayName: text('display_name'),
         jobTitle: text('job_title'),
+        pin: text('pin'),
       );
     } catch (_) {
       return const HubClientConfig();
@@ -396,7 +402,9 @@ class HubClientService {
     String deviceId = '',
     String deviceName = '',
     String deviceModel = '',
+    String pin = '',
   }) async {
+    final previous = await loadConfig();
     final session = await HubClientAuth.login(
       hubUrl: hubUrl,
       username: username,
@@ -415,6 +423,7 @@ class HubClientService {
         branchId: session.branchId,
         displayName: session.displayName,
         jobTitle: session.jobTitle,
+        pin: pin.trim().isNotEmpty ? pin.trim() : previous.pin,
       ),
     );
     return session;

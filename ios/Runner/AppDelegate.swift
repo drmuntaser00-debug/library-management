@@ -10,11 +10,26 @@ import UIKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    if let url = launchOptions?[.url] as? URL {
+      DeepLinkBridge.shared.handle(url: url)
+    }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
+  override func application(
+    _ app: UIApplication,
+    open url: URL,
+    options: [UIApplication.OpenURLOptionsKey: Any] = [:]
+  ) -> Bool {
+    if DeepLinkBridge.shared.handle(url: url) {
+      return true
+    }
+    return super.application(app, open: url, options: options)
+  }
+
   /// مع UIScene بقى الـ FlutterViewController والـ engine الضمني بيتعملوا بعد
-  /// didFinishLaunching، فقناة طابعة البلوتوث بتتسجّل هنا بدل window?.rootViewController.
+  /// didFinishLaunching، فقناة طابعة البلوتوث وقناة رابط الربط pallylm
+  /// بتتسجّلوا هنا.
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     let channel = FlutterMethodChannel(
@@ -24,6 +39,49 @@ import UIKit
     let ble = BlePrinterChannel(channel: channel)
     blePrinterChannel = ble
     ble.register()
+    let deepLinkChannel = FlutterMethodChannel(
+      name: "pally/library_management/deep_link",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+    DeepLinkBridge.shared.attach(channel: deepLinkChannel)
+  }
+}
+
+/// جسر رابط الربط pallylm://hub?url=...&pin=... بين SceneDelegate و Flutter.
+final class DeepLinkBridge {
+  static let shared = DeepLinkBridge()
+
+  private var channel: FlutterMethodChannel?
+  private var pendingLink: String?
+
+  func attach(channel: FlutterMethodChannel) {
+    self.channel = channel
+    channel.setMethodCallHandler { [weak self] call, result in
+      switch call.method {
+      case "getInitialLink":
+        let link = self?.pendingLink
+        self?.pendingLink = nil
+        result(link)
+      case "clearPending":
+        self?.pendingLink = nil
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  @discardableResult
+  func handle(url: URL?) -> Bool {
+    guard let url = url else { return false }
+    guard url.scheme?.lowercased() == "pallylm" else { return false }
+    guard url.host?.lowercased() == "hub" else { return true }
+    let text = url.absoluteString
+    pendingLink = text
+    if let channel = channel {
+      channel.invokeMethod("onDeepLink", arguments: text)
+    }
+    return true
   }
 }
 

@@ -12,6 +12,7 @@ import '../../models/user.dart';
 import '../lan/lan_order_server.dart';
 import '../security/password_hasher.dart';
 import 'hub_access_policy.dart';
+import 'hub_join_html.dart';
 import 'hub_permissions.dart';
 import 'hub_server_account.dart';
 import 'hub_session.dart';
@@ -311,6 +312,10 @@ class LanSyncHub {
   Future<void> _handle(HttpRequest request) async {
     try {
       final path = request.uri.path;
+      if ((path == '/join' || path == '/join/') && request.method == 'GET') {
+        await _serveJoin(request);
+        return;
+      }
       if (path == '/api/auth/login' && request.method == 'POST') {
         await _handleLogin(request);
         return;
@@ -528,6 +533,30 @@ class LanSyncHub {
         await _writeJson(request, 500, <String, dynamic>{'error': 'SERVER_ERROR'});
       } catch (_) {}
     }
+  }
+
+  /// صفحة الربط اللي بيفتحها كود QR من كاميرا الموبايل:
+  /// GET /join?pin=<pin> — عنوان السيرفر والـ PIN وزرار «افتح التطبيق».
+  Future<void> _serveJoin(HttpRequest request) async {
+    final pin = (request.uri.queryParameters['pin'] ?? '').trim();
+    final address = 'http://${_ip ?? '127.0.0.1'}:$_port';
+    var storeName = '';
+    try {
+      storeName = await _settingsRepository.getString('app_name', fallback: '');
+    } catch (_) {}
+    final pinValid = pin.isNotEmpty && (_token.isEmpty || pin == _token);
+    final html = buildHubJoinHtml(
+      hubUrl: address,
+      pin: pin,
+      deviceName: _deviceName,
+      storeName: storeName,
+      pinValid: pinValid,
+    );
+    request.response.statusCode = 200;
+    request.response.headers.contentType = ContentType('text', 'html', charset: 'utf-8');
+    request.response.headers.set('Cache-Control', 'no-store');
+    request.response.write(html);
+    await request.response.close();
   }
 
   Future<String?> _readBody(HttpRequest request, {int? maxBytes}) async {
