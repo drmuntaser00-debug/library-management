@@ -186,7 +186,7 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       id: 'daily_summary',
       titleKey: 'nav_daily_summary',
       icon: Icons.summarize_outlined,
-      permission: AppPermission.manageSales,
+      permission: AppPermission.manageSettings,
       gatedBySection: HomeSection.pos,
       builder: (_) => const DailySummaryScreen(),
     ),
@@ -295,7 +295,7 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
     AppNavEntry.page(
       id: 'kiosk',
       titleKey: 'nav_kiosk',
-      icon: Icons.kiosk_outlined,
+      icon: Icons.tablet_android_outlined,
       permission: AppPermission.manageSettings,
       gatedBySection: HomeSection.pos,
       builder: (_) => const KioskScreen(),
