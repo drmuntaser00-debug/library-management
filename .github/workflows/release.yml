@@ -56,17 +56,30 @@ jobs:
       - name: flutter pub get
         run: flutter pub get
 
-      - name: Build release APK
+      - name: Build release APK (official app)
         run: flutter build apk --release --android-skip-build-dependency-validation
 
-      - name: Upload APK as library-management.apk
+      - name: Keep official APK as library-management.apk
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk library-management.apk
+          ls -lh library-management.apk
+
+      - name: Build release APK (network server app)
+        env:
+          SERVER_APP: '1'
+        run: |
+          flutter clean
+          flutter pub get
+          flutter build apk --release -t lib/main_server.dart --android-skip-build-dependency-validation
+          cp build/app/outputs/flutter-apk/app-release.apk library-management-server.apk
+          ls -lh library-management-server.apk
+
+      - name: Publish both APKs to the GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.event.inputs.tag }}
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk library-management.apk
-          ls -lh library-management.apk
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --title "$TAG" --notes "تحديث التطبيق — $TAG"
           fi
-          gh release upload "$TAG" library-management.apk --clobber
+          gh release upload "$TAG" library-management.apk library-management-server.apk --clobber
