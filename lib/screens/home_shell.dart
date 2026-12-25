@@ -9,7 +9,9 @@ import '../l10n/feature_strings.dart';
 import '../l10n/saas_strings.dart';
 import '../models/user.dart';
 import '../navigation/app_nav.dart';
+import '../navigation/attendance_shortcut_nav.dart';
 import '../navigation/home_section.dart';
+import '../services/attendance/attendance_shortcut_channel.dart';
 import '../services/security/permissions.dart';
 import '../services/sync/hub_server_account.dart';
 import '../state/app_settings_state.dart';
@@ -25,6 +27,7 @@ import '../widgets/no_access_view.dart';
 import '../widgets/notifications_button.dart';
 import '../widgets/staff_identity_header.dart';
 import 'admin_dashboard.dart';
+import 'attendance_checkin_screen.dart';
 import 'audit_log_screen.dart';
 import 'backup_center_screen.dart';
 import 'branches_screen.dart';
@@ -62,6 +65,39 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   HomeSection? _current;
+
+  @override
+  void initState() {
+    super.initState();
+    AttendanceShortcut.pendingAction.addListener(_maybeOpenCheckinShortcut);
+    AttendanceShortcut.init();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeOpenCheckinShortcut());
+  }
+
+  @override
+  void dispose() {
+    AttendanceShortcut.pendingAction.removeListener(_maybeOpenCheckinShortcut);
+    super.dispose();
+  }
+
+  /// اختصار «تسجيل الحضور» من الشاشة الرئيسية للأندرويد: يفتح شاشة مسح QR
+  /// بعد تسجيل الدخول، وبس للمستخدم النشط اللي يقدر يسجّل حضوره.
+  void _maybeOpenCheckinShortcut() {
+    if (!mounted) return;
+    if (AttendanceShortcut.pendingAction.value != AttendanceShortcut.actionAttendance) return;
+    final user = context.read<AuthState>().currentUser;
+    if (user == null) return;
+    AttendanceShortcut.takePending();
+    if (!canUseSelfAttendance(user)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => const AttendanceCheckinScreen(),
+        ),
+      );
+    });
+  }
 
   static const Map<HomeSection, String> _titleKey = <HomeSection, String>{
     HomeSection.dashboard: 'nav_dashboard',
@@ -343,7 +379,10 @@ class _HomeShellState extends State<HomeShell> {
     final serverAccount = isServerAccount(user);
     final branchName = branchState.currentBranch?.name ??
         (branchState.currentBranchId == null ? strings.t('all_branches') : '');
-    final groups = visibleAppNavGroups(user, sections, settings.business);
+    final groups = withSelfAttendanceGroup(
+      visibleAppNavGroups(user, sections, settings.business),
+      user,
+    );
 
     if (wide) {
       final navWidth = MediaQuery.of(context).size.width >= AppSpacing.railExtendedBreakpoint

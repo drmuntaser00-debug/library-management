@@ -31,8 +31,16 @@ class MainActivity : FlutterFragmentActivity() {
     private val channelName = "pally/library_management/bluetooth_printer"
     private val backupChannelName = "pally/library_management/public_backup"
     private val updateChannelName = "pally/library_management/app_update"
+    private val quickActionsChannelName = "pally/library_management/quick_actions"
     private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     private var socket: BluetoothSocket? = null
+    private var quickActionsChannel: MethodChannel? = null
+    private var pendingShortcutAction: String? = null
+
+    companion object {
+        const val EXTRA_SHORTCUT_ACTION = "pally_shortcut"
+        const val ACTION_OPEN_ATTENDANCE = "com.example.library_management.action.OPEN_ATTENDANCE"
+    }
 
     private val backupFolder = "LibraryManagerBackups"
     private val backupPrefix = "library_backup_"
@@ -43,6 +51,21 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // اختصار «تسجيل الحضور» من الشاشة الرئيسية: نقرأ الأمر من الـ intent ونسلّمه لـ Flutter.
+        pendingShortcutAction = readShortcutAction(intent) ?: pendingShortcutAction
+        consumeShortcutIntent(intent)
+        val quickActions = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, quickActionsChannelName)
+        quickActionsChannel = quickActions
+        quickActions.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "takeInitialAction" -> {
+                    val action = pendingShortcutAction
+                    pendingShortcutAction = null
+                    result.success(action)
+                }
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -116,6 +139,32 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun readShortcutAction(intent: Intent?): String? {
+        if (intent == null) return null
+        if (intent.action == ACTION_OPEN_ATTENDANCE) return "attendance"
+        val extra = intent.getStringExtra(EXTRA_SHORTCUT_ACTION)
+        if (extra == "attendance") return "attendance"
+        return null
+    }
+
+    private fun consumeShortcutIntent(intent: Intent?) {
+        if (intent == null) return
+        if (intent.hasExtra(EXTRA_SHORTCUT_ACTION)) intent.removeExtra(EXTRA_SHORTCUT_ACTION)
+        if (intent.action == ACTION_OPEN_ATTENDANCE) intent.action = Intent.ACTION_MAIN
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val action = readShortcutAction(intent) ?: return
+        consumeShortcutIntent(intent)
+        pendingShortcutAction = action
+        val channel = quickActionsChannel
+        if (channel != null) {
+            channel.invokeMethod("onShortcut", action)
+        }
     }
 
     private fun canInstallPackages(): Boolean {

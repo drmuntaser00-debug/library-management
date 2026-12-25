@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_attendance_short">Check in</string>
+    <string name="shortcut_attendance_long">Attendance check-in</string>
+</resources>

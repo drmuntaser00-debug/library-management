@@ -26,6 +26,7 @@ enum AppPermission {
   manageLoyalty,
   viewKitchen,
   viewPrices,
+  selfAttendance,
 }
 
 /// صلاحيات كل دور حسب الوظيفة.
@@ -55,16 +56,22 @@ Set<AppPermission> permissionsForRole(UserRole role) {
         AppPermission.manageLoyalty,
         AppPermission.viewKitchen,
         AppPermission.viewPrices,
+        AppPermission.selfAttendance,
       };
     case UserRole.cashier:
-      return <AppPermission>{AppPermission.manageSales, AppPermission.viewPrices};
+      return <AppPermission>{
+        AppPermission.manageSales,
+        AppPermission.viewPrices,
+        AppPermission.selfAttendance,
+      };
     case UserRole.kitchen:
-      return <AppPermission>{AppPermission.viewKitchen};
+      return <AppPermission>{AppPermission.viewKitchen, AppPermission.selfAttendance};
     case UserRole.waiter:
       return <AppPermission>{
         AppPermission.manageSales,
         AppPermission.viewKitchen,
         AppPermission.viewPrices,
+        AppPermission.selfAttendance,
       };
     case UserRole.pharmacist:
       return <AppPermission>{
@@ -72,6 +79,7 @@ Set<AppPermission> permissionsForRole(UserRole role) {
         AppPermission.manageProducts,
         AppPermission.manageInventory,
         AppPermission.viewPrices,
+        AppPermission.selfAttendance,
       };
     case UserRole.stockkeeper:
       return <AppPermission>{
@@ -79,6 +87,7 @@ Set<AppPermission> permissionsForRole(UserRole role) {
         AppPermission.manageInventory,
         AppPermission.managePurchases,
         AppPermission.viewPrices,
+        AppPermission.selfAttendance,
       };
     case UserRole.receptionist:
       return <AppPermission>{
@@ -87,15 +96,21 @@ Set<AppPermission> permissionsForRole(UserRole role) {
         AppPermission.manageSales,
         AppPermission.manageDebts,
         AppPermission.viewPrices,
+        AppPermission.selfAttendance,
       };
     case UserRole.coach:
-      return <AppPermission>{AppPermission.viewDashboard, AppPermission.viewPrices};
+      return <AppPermission>{
+        AppPermission.viewDashboard,
+        AppPermission.viewPrices,
+        AppPermission.selfAttendance,
+      };
     case UserRole.accountant:
       return <AppPermission>{
         AppPermission.viewDashboard,
         AppPermission.viewReports,
         AppPermission.manageDebts,
         AppPermission.viewPrices,
+        AppPermission.selfAttendance,
       };
   }
 }
@@ -223,6 +238,15 @@ const Set<HomeSection> kServerOnlySections = <HomeSection>{
 bool isServerAccount(User? user) {
   if (user == null || !user.isActive) return false;
   return user.role == UserRole.admin || user.role == UserRole.superAdmin;
+}
+
+/// هل يقدر المستخدم يسجّل حضوره بنفسه بمسح QR البوابة؟
+/// كل موظف نشط يملك صلاحية selfAttendance، ما عدا حساب السيرفر (المدير العام/المسؤول العام)
+/// اللي شغله على جهاز المركز وليس تسجيل حضور بمسح QR.
+bool canUseSelfAttendance(User? user) {
+  if (user == null || !user.isActive) return false;
+  if (isServerAccount(user)) return false;
+  return can(user, AppPermission.selfAttendance);
 }
 
 /// الشاشات المسموحة لكل دور (شاشة العمل الخاصة به فقط).

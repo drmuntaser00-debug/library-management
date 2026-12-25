@@ -8,8 +8,10 @@ import '../data/repositories/sales_repository.dart';
 import '../data/repositories/subscriber_repository.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/erp_strings.dart';
+import '../l10n/attendance_shortcut_strings.dart';
 import '../models/models.dart';
 import '../navigation/home_section.dart';
+import '../screens/attendance_checkin_screen.dart';
 import '../services/analytics/due_subscribers.dart';
 import '../services/analytics/insights.dart';
 import '../services/analytics/stock_alerts.dart';
@@ -230,6 +232,10 @@ class _DashboardContentState extends State<DashboardContent>
                 ],
               ),
             ),
+          if (user != null && canUseSelfAttendance(user)) ...<Widget>[
+            _attendanceShortcutCard(context, strings, colors),
+            const SizedBox(height: AppSpacing.xl),
+          ],
           _kpiGrid(strings, financial, colors, activeCount, outCount, lowCount, settings, sections),
           if (_expiring.isNotEmpty) ...<Widget>[
             const SizedBox(height: AppSpacing.xl),
@@ -387,6 +393,59 @@ class _DashboardContentState extends State<DashboardContent>
           ],
           const SizedBox(height: AppSpacing.xxl),
         ],
+      ),
+    );
+  }
+
+  /// اختصار بارز لتسجيل حضور الموظف بمسح QR البوابة من غير ما يدوّر في القائمة.
+  Widget _attendanceShortcutCard(
+    BuildContext context,
+    AppStrings strings,
+    AppColors colors,
+  ) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return AppCard(
+      key: const ValueKey<String>('dashboard_attendance_shortcut'),
+      onTap: () => _openAttendanceCheckin(context),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: primary.withValues(alpha: 0.14),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.qr_code_scanner, color: primary, size: 28),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  strings.t('nav_attendance_checkin'),
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  attendanceShortcutText(strings, 'attendance_quick_desc'),
+                  style: TextStyle(color: colors.muted, fontSize: 12.5),
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_left, color: colors.muted),
+        ],
+      ),
+    );
+  }
+
+  void _openAttendanceCheckin(BuildContext context) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const AttendanceCheckinScreen(),
       ),
     );
   }
