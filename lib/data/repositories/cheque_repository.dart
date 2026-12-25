@@ -4,6 +4,7 @@ import '../../models/cheque_installment.dart';
 import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
+import '../../services/security/current_actor.dart';
 
 /// الشيكات الآجلة وأقساط العملاء.
 class ChequeRepository {
@@ -63,6 +64,8 @@ class ChequeRepository {
     final updated = cheque.copyWith(updatedAt: now);
     if (updated.id == null) {
       final data = updated.toMap()..remove('id');
+      data['user_id'] = CurrentActor.userId;
+      data['user_name'] = CurrentActor.userName;
       final id = await _db.insert('postdated_cheques', data);
       return (await getCheque(id)) ?? updated;
     }
@@ -170,6 +173,8 @@ class ChequeRepository {
     final updated = item.copyWith(status: status, updatedAt: now);
     if (updated.id == null) {
       final data = updated.toMap()..remove('id');
+      data['user_id'] = CurrentActor.userId;
+      data['user_name'] = CurrentActor.userName;
       final id = await _db.insert('customer_installments', data);
       return (await getInstallment(id)) ?? updated;
     }

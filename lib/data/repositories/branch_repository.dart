@@ -4,6 +4,7 @@ import '../../models/models.dart';
 import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
+import '../../services/security/current_actor.dart';
 
 /// إدارة الفروع (إنشاء، تعديل، حذف ناعم).
 class BranchRepository {
@@ -65,6 +66,7 @@ class BranchRepository {
       }
     }
     final id = await _db.insert('branches', <String, Object?>{
+      ...CurrentActor.columns,
       'name': trimmed,
       'code': cleanCode,
       'address': address?.trim(),

@@ -4,6 +4,7 @@ import '../../models/supplier.dart';
 import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
+import '../../services/security/current_actor.dart';
 
 class SupplierRepository {
   SupplierRepository(this._appDatabase);
@@ -42,6 +43,7 @@ class SupplierRepository {
     final now = DateTime.now();
     final iso = now.toIso8601String();
     final id = await _db.insert('suppliers', <String, Object?>{
+      ...CurrentActor.columns,
       'name': trimmed,
       'phone': phone?.trim(),
       'email': email?.trim(),

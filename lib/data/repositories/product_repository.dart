@@ -7,6 +7,7 @@ import '../../services/security/branch_scope.dart';
 import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
+import '../../services/security/current_actor.dart';
 
 class ProductRepository {
   ProductRepository(this._appDatabase);
@@ -26,6 +27,7 @@ class ProductRepository {
     if (rows.isNotEmpty) return parseInteger(rows.first['id']);
     final now = isoNow();
     return db.insert('branches', <String, Object?>{
+      ...CurrentActor.columns,
       'name': 'الفرع الرئيسي',
       'code': 'MAIN',
       'is_active': 1,
@@ -162,6 +164,7 @@ class ProductRepository {
       final now = nowDate.toIso8601String();
       final targetBranch = scopedBranchId ?? await defaultBranchId(txn);
       final id = await txn.insert('products', <String, Object?>{
+        ...CurrentActor.columns,
         'name': trimmedName,
         'barcode': barcode?.trim(),
         'category': category?.trim(),
@@ -189,6 +192,7 @@ class ProductRepository {
       );
       if (stock > 0) {
         await txn.insert('inventory_movements', <String, Object?>{
+          ...CurrentActor.columns,
           'product_id': id,
           'type': 'purchase',
           'quantity': stock,
@@ -276,6 +280,7 @@ class ProductRepository {
       );
       final totalStock = await _recomputeTotalStock(txn, productId, now);
       await txn.insert('inventory_movements', <String, Object?>{
+        ...CurrentActor.columns,
         'product_id': productId,
         'type': type,
         'quantity': quantity,
@@ -360,6 +365,7 @@ class ProductRepository {
           whereArgs: <Object?>[productId, targetBranch],
         );
         await txn.insert('inventory_movements', <String, Object?>{
+          ...CurrentActor.columns,
           'product_id': productId,
           'type': movementType,
           'quantity': delta,

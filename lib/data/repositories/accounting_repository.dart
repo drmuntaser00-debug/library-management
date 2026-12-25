@@ -3,6 +3,8 @@ import 'package:sqflite/sqflite.dart';
 import '../../services/accounting/ledger.dart';
 import '../../services/security/branch_scope.dart';
 import '../database/app_database.dart';
+import '../../services/security/current_actor.dart';
+import '../database/audit_triggers.dart';
 
 /// مفاتيح تخزين بنود المصروفات في قاعدة البيانات.
 const Map<ExpenseCategory, String> expenseCategoryKeys = <ExpenseCategory, String>{
@@ -60,6 +62,8 @@ class CapitalMovement {
     required this.amount,
     required this.date,
     this.note,
+    this.userId,
+    this.userName,
   });
 
   final int? id;
@@ -67,6 +71,10 @@ class CapitalMovement {
   final double amount;
   final DateTime date;
   final String? note;
+
+  /// المستخدم اللي سجّل حركة رأس المال.
+  final int? userId;
+  final String? userName;
 
   bool get isOpening => type == 'opening';
   bool get isWithdrawal => type == 'withdrawal';
@@ -78,6 +86,8 @@ class CapitalMovement {
         amount: ((map['amount'] as num?) ?? 0).toDouble(),
         date: DateTime.tryParse((map['date'] as String?) ?? '') ?? DateTime.now(),
         note: map['note'] as String?,
+        userId: (map['user_id'] as num?)?.toInt(),
+        userName: map['user_name'] as String?,
       );
 }
 
@@ -103,6 +113,8 @@ class AccountingRepository {
         branch_id INTEGER,
         note TEXT,
         status TEXT NOT NULL DEFAULT 'paid',
+        user_id INTEGER,
+        user_name TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
       )
@@ -117,6 +129,8 @@ class AccountingRepository {
         status TEXT NOT NULL DEFAULT 'unpaid',
         branch_id INTEGER,
         note TEXT,
+        user_id INTEGER,
+        user_name TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         UNIQUE(employee_id, month)
@@ -129,9 +143,23 @@ class AccountingRepository {
         amount REAL NOT NULL,
         date TEXT NOT NULL,
         note TEXT,
+        user_id INTEGER,
+        user_name TEXT,
         created_at TEXT NOT NULL
       )
     ''');
+    // قواعد قديمة: نضيف أعمدة الفاعل لو ناقصة.
+    for (final table in <String>['expenses', 'monthly_salaries', 'capital_movements']) {
+      for (final column in <String>['user_id INTEGER', 'user_name TEXT']) {
+        final name = column.split(' ').first;
+        final info = await _db.rawQuery('PRAGMA table_info($table)');
+        if (!info.any((row) => row['name'] == name)) {
+          await _db.execute('ALTER TABLE $table ADD COLUMN $column');
+        }
+      }
+    }
+    // مشغلات التدقيق لجداول المحاسبة (تُنشأ الآن بعد وجود الجداول).
+    await AuditTriggers.ensure(_db);
     _ready = true;
   }
 
@@ -171,6 +199,8 @@ class AccountingRepository {
         branchId: (map['branch_id'] as num?)?.toInt(),
         note: map['note'] as String?,
         status: expenseStatusFromKey(map['status'] as String?),
+        userId: (map['user_id'] as num?)?.toInt(),
+        userName: map['user_name'] as String?,
       );
 
   Future<int> addExpense(Expense expense) async {
@@ -178,6 +208,7 @@ class AccountingRepository {
     final scopedBranch = BranchScope.resolveWritableBranch(expense.branchId);
     final now = DateTime.now().toIso8601String();
     return _db.insert('expenses', <String, Object?>{
+      ...CurrentActor.columns,
       'category': expenseCategoryKeys[expense.category] ?? 'other',
       'amount': expense.amount,
       'date': expense.date.toIso8601String(),
@@ -251,6 +282,8 @@ class AccountingRepository {
         status: salaryStatusFromKey(map['status'] as String?),
         branchId: (map['branch_id'] as num?)?.toInt(),
         note: map['note'] as String?,
+        userId: (map['user_id'] as num?)?.toInt(),
+        userName: map['user_name'] as String?,
       );
 
   Future<void> _upsertSalaryRow(MonthlySalary salary) async {
@@ -258,6 +291,7 @@ class AccountingRepository {
     await _db.insert(
       'monthly_salaries',
       <String, Object?>{
+        ...CurrentActor.columns,
         'employee_id': salary.employeeId,
         'employee_name': salary.employeeName,
         'month': _monthKey(salary.month),
@@ -372,6 +406,7 @@ class AccountingRepository {
     await ensureTables();
     final when = date ?? DateTime.now();
     return _db.insert('capital_movements', <String, Object?>{
+      ...CurrentActor.columns,
       'type': type,
       'amount': amount,
       'date': when.toIso8601String(),

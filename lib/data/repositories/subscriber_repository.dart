@@ -7,6 +7,7 @@ import '../../services/security/branch_scope.dart';
 import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
+import '../../services/security/current_actor.dart';
 
 class SubscriberRepository {
   SubscriberRepository(this._appDatabase);
@@ -94,6 +95,7 @@ class SubscriberRepository {
 
     return _db.transaction<Subscriber>((txn) async {
       final id = await txn.insert('subscribers', <String, Object?>{
+        ...CurrentActor.columns,
         'name': trimmedName,
         'phone': phone?.trim(),
         'notes': notes?.trim(),
@@ -110,6 +112,7 @@ class SubscriberRepository {
       });
 
       await txn.insert('subscriptions', <String, Object?>{
+        ...CurrentActor.columns,
         'subscriber_id': id,
         'plan_id': planId,
         'type': subscriptionType,
@@ -123,6 +126,7 @@ class SubscriberRepository {
       });
 
       await txn.insert('payments', <String, Object?>{
+        ...CurrentActor.columns,
         'subscriber_id': id,
         'type': 'subscription',
         'amount': subscriptionAmount,
@@ -215,6 +219,7 @@ class SubscriberRepository {
         final applied = math.min(paidDebt, currentDebt);
         newDebt = currentDebt - applied;
         await txn.insert('payments', <String, Object?>{
+          ...CurrentActor.columns,
           'subscriber_id': subscriberId,
           'type': 'debt_payment',
           'amount': applied,
@@ -226,6 +231,7 @@ class SubscriberRepository {
           'created_at': now,
         });
         await txn.insert('debts', <String, Object?>{
+          ...CurrentActor.columns,
           'subscriber_id': subscriberId,
           'type': 'payment',
           'amount': applied,
@@ -253,6 +259,7 @@ class SubscriberRepository {
       );
 
       await txn.insert('subscriptions', <String, Object?>{
+        ...CurrentActor.columns,
         'subscriber_id': subscriberId,
         'plan_id': planId ?? subscriber.planId,
         'type': type ?? subscriber.subscriptionType,
@@ -266,6 +273,7 @@ class SubscriberRepository {
       });
 
       await txn.insert('payments', <String, Object?>{
+        ...CurrentActor.columns,
         'subscriber_id': subscriberId,
         'type': 'subscription',
         'amount': amount,
@@ -317,6 +325,7 @@ class SubscriberRepository {
         whereArgs: <Object?>[subscriberId],
       );
       await txn.insert('payments', <String, Object?>{
+        ...CurrentActor.columns,
         'subscriber_id': subscriberId,
         'type': 'debt_payment',
         'amount': applied,
@@ -328,6 +337,7 @@ class SubscriberRepository {
         'created_at': now,
       });
       await txn.insert('debts', <String, Object?>{
+        ...CurrentActor.columns,
         'subscriber_id': subscriberId,
         'type': 'payment',
         'amount': applied,
@@ -373,6 +383,7 @@ class SubscriberRepository {
         whereArgs: <Object?>[subscriberId],
       );
       await txn.insert('payments', <String, Object?>{
+        ...CurrentActor.columns,
         'subscriber_id': subscriberId,
         'sale_id': saleId,
         'type': 'debt_charge',
@@ -384,6 +395,7 @@ class SubscriberRepository {
         'created_at': now,
       });
       await txn.insert('debts', <String, Object?>{
+        ...CurrentActor.columns,
         'subscriber_id': subscriberId,
         'sale_id': saleId,
         'type': type,
@@ -422,6 +434,7 @@ class SubscriberRepository {
         whereArgs: <Object?>[subscriberId],
       );
       await txn.insert('payments', <String, Object?>{
+        ...CurrentActor.columns,
         'subscriber_id': subscriberId,
         'type': 'clear',
         'amount': subscriber.debts,
@@ -432,6 +445,7 @@ class SubscriberRepository {
         'created_at': now,
       });
       await txn.insert('debts', <String, Object?>{
+        ...CurrentActor.columns,
         'subscriber_id': subscriberId,
         'type': 'clear',
         'amount': subscriber.debts,

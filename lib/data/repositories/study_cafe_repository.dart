@@ -6,6 +6,7 @@ import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
 import 'product_repository.dart';
+import '../../services/security/current_actor.dart';
 
 /// يرمى عند محاولة تسجيل خروج وعليه تاب مفتوح غير مسدد.
 class StudyOpenTabException implements Exception {
@@ -384,6 +385,7 @@ class StudyCafeRepository {
       whereArgs: <Object?>[memberId],
     );
     await _db.insert('payments', <String, Object?>{
+      ...CurrentActor.columns,
       'subscriber_id': memberId,
       'type': 'debt_charge',
       'amount': amount,
@@ -394,6 +396,7 @@ class StudyCafeRepository {
       'created_at': nowIso,
     });
     await _db.insert('debts', <String, Object?>{
+      ...CurrentActor.columns,
       'subscriber_id': memberId,
       'type': 'charge',
       'amount': amount,
@@ -544,6 +547,7 @@ class StudyCafeRepository {
     } else if (tab.total > 0) {
       final invoice = 'ST-${tab.id}-${now.millisecondsSinceEpoch}';
       final saleId = await _db.insert('sales', <String, Object?>{
+        ...CurrentActor.columns,
         'invoice_number': invoice,
         'subscriber_id': tab.memberId,
         'customer_name': tab.memberName,

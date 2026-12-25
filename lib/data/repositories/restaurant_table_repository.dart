@@ -5,6 +5,7 @@ import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
 import 'product_repository.dart';
+import '../../services/security/current_actor.dart';
 
 /// إدارة طاولات المطعم/الكافيه.
 class RestaurantTableRepository {
@@ -44,6 +45,7 @@ class RestaurantTableRepository {
     final now = nowDate.toIso8601String();
     final targetBranch = branchId ?? await ProductRepository.defaultBranchId(_db);
     final id = await _db.insert('restaurant_tables', <String, Object?>{
+      ...CurrentActor.columns,
       'branch_id': targetBranch,
       'number': trimmed,
       'name': (name == null || name.trim().isEmpty) ? null : name.trim(),

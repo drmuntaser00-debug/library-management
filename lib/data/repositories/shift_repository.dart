@@ -4,6 +4,7 @@ import '../../models/staff_shift.dart';
 import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
+import '../../services/security/current_actor.dart';
 
 /// جدولة ورديات الموظفين.
 class ShiftRepository {
@@ -67,6 +68,8 @@ class ShiftRepository {
     final updated = shift.copyWith(updatedAt: now);
     if (updated.id == null) {
       final data = updated.toMap()..remove('id');
+      data['user_id'] = CurrentActor.userId;
+      data['user_name'] = CurrentActor.userName;
       final id = await _db.insert('staff_shifts', data);
       return StaffShift.fromMap(<String, dynamic>{
         ...updated.toMap(),

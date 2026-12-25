@@ -5,6 +5,7 @@ import '../../services/security/password_hasher.dart';
 import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
+import '../../services/security/current_actor.dart';
 
 class EmployeeRepository {
   EmployeeRepository(this._appDatabase);
@@ -81,6 +82,7 @@ class EmployeeRepository {
         final salt = PasswordHasher.generateSalt();
         final hash = PasswordHasher.hash(password, salt);
         userId = await txn.insert('users', <String, Object?>{
+          ...CurrentActor.columns,
           'username': loginName,
           'email': email?.trim(),
           'full_name': trimmedName,
@@ -96,6 +98,7 @@ class EmployeeRepository {
       }
 
       final id = await txn.insert('employees', <String, Object?>{
+        ...CurrentActor.columns,
         'user_id': userId,
         'name': trimmedName,
         'email': email?.trim(),

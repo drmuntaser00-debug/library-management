@@ -6,6 +6,7 @@ import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
 import 'product_repository.dart';
+import '../../services/security/current_actor.dart';
 
 /// فواتير المشتريات من الموردين؛ عند الحفظ تضاف الكميات لمخزون الفرع.
 class PurchaseRepository {
@@ -41,6 +42,7 @@ class PurchaseRepository {
 
     final purchaseId = await _db.transaction<int>((txn) async {
       final id = await txn.insert('purchase_orders', <String, Object?>{
+        ...CurrentActor.columns,
         'supplier_id': supplierId,
         'invoice_no': number,
         'purchase_date': now,
@@ -54,6 +56,7 @@ class PurchaseRepository {
       });
       for (final item in items) {
         await txn.insert('purchase_items', <String, Object?>{
+          ...CurrentActor.columns,
           'purchase_id': id,
           'product_id': item.productId,
           'product_name': item.productName,

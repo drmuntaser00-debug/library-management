@@ -5,6 +5,7 @@ import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
 import 'product_repository.dart';
+import '../../services/security/current_actor.dart';
 
 /// الجرد بالباركود: لقطة مخزون، عد بالمسح، ثم ترحيل الفروقات للمخزون.
 class StocktakeRepository {
@@ -47,6 +48,7 @@ class StocktakeRepository {
     final iso = now.toIso8601String();
     return _db.transaction<Stocktake>((txn) async {
       final id = await txn.insert('stocktakes', <String, Object?>{
+        ...CurrentActor.columns,
         'name': name.trim(),
         'branch_id': branchId,
         'status': 'open',

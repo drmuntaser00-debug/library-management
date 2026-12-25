@@ -244,6 +244,8 @@ class SyncValidator {
     tables.add(SyncTableSpec(
       name: 'branches',
       columns: {
+        'user_id': _int(min: 1),
+        'user_name': _text(max: 200),
         'id': _int(nullable: false, min: 1),
         'name': _text(nullable: false, max: 300),
         'code': _text(max: 60),
@@ -278,6 +280,8 @@ class SyncValidator {
     tables.add(SyncTableSpec(
       name: 'users',
       columns: {
+        'user_id': _int(min: 1),
+        'user_name': _text(max: 200),
         'id': _int(nullable: false, min: 1),
         'username': _text(nullable: false, max: 100),
         'email': _text(max: 320),
@@ -299,6 +303,8 @@ class SyncValidator {
     tables.add(SyncTableSpec(
       name: 'employees',
       columns: {
+        'user_id': _int(min: 1),
+        'user_name': _text(max: 200),
         'id': _int(nullable: false, min: 1),
         'user_id': _int(min: 1),
         'name': _text(nullable: false, max: 300),
@@ -320,6 +326,8 @@ class SyncValidator {
     tables.add(SyncTableSpec(
       name: 'subscribers',
       columns: {
+        'user_id': _int(min: 1),
+        'user_name': _text(max: 200),
         'id': _int(nullable: false, min: 1),
         'name': _text(nullable: false, max: 300),
         'phone': _text(max: 60),
@@ -345,6 +353,8 @@ class SyncValidator {
     tables.add(SyncTableSpec(
       name: 'subscriptions',
       columns: {
+        'user_id': _int(min: 1),
+        'user_name': _text(max: 200),
         'id': _int(nullable: false, min: 1),
         'subscriber_id': _int(nullable: false, min: 1),
         'plan_id': _int(min: 1),
@@ -363,6 +373,8 @@ class SyncValidator {
     tables.add(SyncTableSpec(
       name: 'products',
       columns: {
+        'user_id': _int(min: 1),
+        'user_name': _text(max: 200),
         'id': _int(nullable: false, min: 1),
         'name': _text(nullable: false, max: 300),
         'barcode': _text(max: 120),
@@ -416,6 +428,8 @@ class SyncValidator {
     tables.add(SyncTableSpec(
       name: 'restaurant_tables',
       columns: {
+        'user_id': _int(min: 1),
+        'user_name': _text(max: 200),
         'id': _int(nullable: false, min: 1),
         'branch_id': _int(min: 1),
         'number': _text(nullable: false, max: 40),
@@ -432,6 +446,8 @@ class SyncValidator {
     tables.add(SyncTableSpec(
       name: 'inventory_movements',
       columns: {
+        'user_id': _int(min: 1),
+        'user_name': _text(max: 200),
         'id': _int(nullable: false, min: 1),
         'product_id': _int(nullable: false, min: 1),
         'type': _text(nullable: false, max: 60),
@@ -451,6 +467,8 @@ class SyncValidator {
     tables.add(SyncTableSpec(
       name: 'sales',
       columns: {
+        'user_id': _int(min: 1),
+        'user_name': _text(max: 200),
         'id': _int(nullable: false, min: 1),
         'invoice_number': _text(nullable: false, max: 100),
         'subscriber_id': _int(min: 1),
@@ -500,6 +518,8 @@ class SyncValidator {
     tables.add(SyncTableSpec(
       name: 'payments',
       columns: {
+        'user_id': _int(min: 1),
+        'user_name': _text(max: 200),
         'id': _int(nullable: false, min: 1),
         'subscriber_id': _int(min: 1),
         'sale_id': _int(min: 1),
@@ -519,6 +539,8 @@ class SyncValidator {
     tables.add(SyncTableSpec(
       name: 'debts',
       columns: {
+        'user_id': _int(min: 1),
+        'user_name': _text(max: 200),
         'id': _int(nullable: false, min: 1),
         'subscriber_id': _int(nullable: false, min: 1),
         'sale_id': _int(min: 1),

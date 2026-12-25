@@ -5,6 +5,7 @@ import '../../services/security/password_hasher.dart';
 import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
+import '../../services/security/current_actor.dart';
 
 /// كل عمليات المستخدمين والمصادقة محلياً في SQLite.
 class AuthRepository {
@@ -79,6 +80,7 @@ class AuthRepository {
     final now = nowDate.toIso8601String();
 
     final id = await _db.insert('users', <String, Object?>{
+      ...CurrentActor.columns,
       'username': trimmed,
       'email': email?.trim(),
       'full_name': fullName?.trim(),

@@ -12,6 +12,7 @@ import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
 import 'product_repository.dart';
+import '../../services/security/current_actor.dart';
 
 class SalesRepository {
   SalesRepository(this._appDatabase);
@@ -144,6 +145,7 @@ class SalesRepository {
           (branchByProduct.values.isNotEmpty ? branchByProduct.values.first : null);
 
       final saleId = await txn.insert('sales', <String, Object?>{
+        ...CurrentActor.columns,
         'invoice_number': invoiceNumber,
         'subscriber_id': subscriberId,
         'customer_name': resolvedCustomer,
@@ -193,6 +195,7 @@ class SalesRepository {
         await _recomputeTotalStock(txn, item.productId, now);
         await _consumeBatches(txn, item.productId, itemBranch, item.quantity);
         await txn.insert('inventory_movements', <String, Object?>{
+          ...CurrentActor.columns,
           'product_id': item.productId,
           'type': 'sale',
           'quantity': -item.quantity,
@@ -217,6 +220,7 @@ class SalesRepository {
             whereArgs: <Object?>[subscriberId],
           );
           await txn.insert('debts', <String, Object?>{
+            ...CurrentActor.columns,
             'subscriber_id': subscriberId,
             'sale_id': saleId,
             'type': 'charge',
@@ -227,6 +231,7 @@ class SalesRepository {
             'updated_at': now,
           });
           await txn.insert('payments', <String, Object?>{
+            ...CurrentActor.columns,
             'subscriber_id': subscriberId,
             'sale_id': saleId,
             'type': 'debt_charge',
@@ -241,6 +246,7 @@ class SalesRepository {
         }
         if (safePaid > 0) {
           await txn.insert('payments', <String, Object?>{
+            ...CurrentActor.columns,
             'subscriber_id': subscriberId,
             'sale_id': saleId,
             'type': 'sale',
@@ -255,6 +261,7 @@ class SalesRepository {
         }
       } else if (safePaid > 0) {
         await txn.insert('payments', <String, Object?>{
+          ...CurrentActor.columns,
           'sale_id': saleId,
           'type': 'sale',
           'amount': safePaid,
@@ -287,6 +294,8 @@ class SalesRepository {
         notes: notes,
         saleDate: nowDate,
         branchId: resolvedBranchId,
+        userId: CurrentActor.userId,
+        userName: CurrentActor.userName,
         createdAt: nowDate,
         updatedAt: nowDate,
       );

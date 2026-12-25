@@ -11,6 +11,7 @@ import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
 import 'product_repository.dart';
+import '../../services/security/current_actor.dart';
 
 class OrderItemInput {
   const OrderItemInput({required this.productId, required this.quantity});
@@ -74,6 +75,7 @@ class OrderRepository {
       final cleanName = (customerName ?? '').trim();
       final cleanNotes = (notes ?? '').trim();
       final saleId = await txn.insert('sales', <String, Object?>{
+        ...CurrentActor.columns,
         'invoice_number': invoiceNumber,
         'subscriber_id': null,
         'customer_name': cleanName.isEmpty ? 'عميل' : cleanName,
@@ -235,6 +237,7 @@ class OrderRepository {
             remaining -= take;
           }
           await txn.insert('inventory_movements', <String, Object?>{
+            ...CurrentActor.columns,
             'product_id': productId,
             'type': 'sale',
             'quantity': -qty,

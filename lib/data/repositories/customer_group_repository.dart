@@ -4,6 +4,7 @@ import '../../models/customer_group.dart';
 import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
+import '../../services/security/current_actor.dart';
 
 /// مجموعات العملاء والوسوم والحملات التسويقية.
 class CustomerGroupRepository {
@@ -28,6 +29,8 @@ class CustomerGroupRepository {
     final updated = group.copyWith(updatedAt: now);
     if (updated.id == null) {
       final data = updated.toMap()..remove('id');
+      data['user_id'] = CurrentActor.userId;
+      data['user_name'] = CurrentActor.userName;
       final id = await _db.insert('customer_groups', data);
       return CustomerGroup.fromMap(<String, dynamic>{
         'id': id,
