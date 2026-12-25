@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../utils/type_parsers.dart';
 
 /// الأدوار الوظيفية: عامة (مسؤول/مدير/موظف) + أدوار حسب النشاط
@@ -78,6 +80,7 @@ class User {
     required this.role,
     this.jobTitle,
     this.branchId,
+    this.allowedScreens,
     required this.isActive,
     required this.createdAt,
     required this.updatedAt,
@@ -98,6 +101,14 @@ class User {
 
   /// الفرع المربوط به المستخدم. null للمدير العام (يرى كل الفروع).
   final int? branchId;
+
+  /// الشاشات اللي المدير سمح بيها للمستخدم ده (معرّفات عناصر القائمة).
+  /// null = حسب الدور الوظيفي. المدير العام بيشوف كل حاجة مهما كانت القائمة.
+  final Set<String>? allowedScreens;
+
+  /// هل المدير حدد للمستخدم شاشات خاصة بيه بدل شاشات الدور؟
+  bool get hasCustomScreens => allowedScreens != null;
+
   final bool isActive;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -121,6 +132,7 @@ class User {
       role: UserRole.fromString(map['role'] as String?),
       jobTitle: map['job_title'] as String?,
       branchId: parseIntOrNull(map['branch_id']),
+      allowedScreens: decodeAllowedScreens(map['allowed_screens']),
       isActive: parseBool(map['is_active']),
       createdAt: createdAt,
       updatedAt: parseDate(map['updated_at']) ?? createdAt,
@@ -139,6 +151,7 @@ class User {
         'role': role.value,
         'job_title': jobTitle,
         'branch_id': branchId,
+        'allowed_screens': encodeAllowedScreens(allowedScreens),
         'is_active': boolToInt(isActive),
         'created_at': createdAt.toIso8601String(),
         'updated_at': updatedAt.toIso8601String(),
@@ -153,6 +166,8 @@ class User {
     String? jobTitle,
     int? branchId,
     bool clearBranch = false,
+    Set<String>? allowedScreens,
+    bool clearAllowedScreens = false,
     bool? isActive,
     DateTime? updatedAt,
   }) {
@@ -167,10 +182,37 @@ class User {
       role: role ?? this.role,
       jobTitle: jobTitle ?? this.jobTitle,
       branchId: clearBranch ? null : (branchId ?? this.branchId),
+      allowedScreens:
+          clearAllowedScreens ? null : (allowedScreens ?? this.allowedScreens),
       isActive: isActive ?? this.isActive,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt,
     );
   }
+}
+
+/// قراءة قائمة الشاشات المسموحة من عمود users.allowed_screens (JSON).
+Set<String>? decodeAllowedScreens(Object? raw) {
+  if (raw == null) return null;
+  if (raw is Iterable) return raw.map((e) => e.toString()).toSet();
+  final text = raw.toString().trim();
+  if (text.isEmpty) return null;
+  try {
+    final decoded = jsonDecode(text);
+    if (decoded is List) {
+      return decoded
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toSet();
+    }
+  } catch (_) {}
+  return null;
+}
+
+/// كتابة قائمة الشاشات المسموحة كـ JSON مرتب (null = حسب الدور).
+String? encodeAllowedScreens(Set<String>? screens) {
+  if (screens == null) return null;
+  final list = screens.toList()..sort();
+  return jsonEncode(list);
 }

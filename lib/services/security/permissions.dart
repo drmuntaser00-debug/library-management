@@ -115,10 +115,120 @@ Set<AppPermission> permissionsForRole(UserRole role) {
   }
 }
 
+/// صلاحيات الشاشات اللي بتتفتح فوق الواجهة (مش أقسام). المعرّف = معرّف عنصر القائمة.
+const Map<String, AppPermission> kPageScreenPermissions = <String, AppPermission>{
+  'orders': AppPermission.manageSales,
+  'daily_summary': AppPermission.manageSales,
+  'product_images': AppPermission.manageProducts,
+  'stocktake': AppPermission.manageInventory,
+  'supplier_docs': AppPermission.managePurchases,
+  'customer_groups': AppPermission.manageSubscribers,
+  'cheques': AppPermission.manageDebts,
+  'waiter': AppPermission.manageSales,
+  'kiosk': AppPermission.manageSales,
+  'customer_display': AppPermission.manageSales,
+  'attendance': AppPermission.manageEmployees,
+  'shifts': AppPermission.manageEmployees,
+  'accounting': AppPermission.viewReports,
+  'report_builder': AppPermission.viewReports,
+  'user_activity': AppPermission.viewAudit,
+  'notifications': AppPermission.viewDashboard,
+  'reminders': AppPermission.viewDashboard,
+  'tv': AppPermission.viewReports,
+  'study_cafe': AppPermission.manageSales,
+};
+
+/// الصلاحيات اللي الموظف بيحتفظ بيها من دوره حتى لو المدير حدد له شاشات خاصة
+/// (تسجيل حضوره بنفسه ورؤية الأسعار جوه الشاشات المسموحة).
+const Set<AppPermission> kAlwaysKeptRolePermissions = <AppPermission>{
+  AppPermission.selfAttendance,
+  AppPermission.viewPrices,
+};
+
+/// الشاشات اللي ما ينفعش تتدي لغير المدير العام (إعدادات النظام والحسابات والاشتراك).
+const Set<String> kManagerOnlyScreens = <String>{
+  'settings',
+  'data',
+  'backup',
+  'public_backup',
+  'tools',
+  'erp_extras',
+  'users',
+  'branches',
+  'subscription',
+  'audit',
+  'hub_mode',
+  'server_console',
+  'plan_license',
+  'license_alerts',
+  'app_lock',
+  'about',
+  'update',
+};
+
+HomeSection? _sectionById(String id) {
+  for (final section in HomeSection.values) {
+    if (section.name == id) return section;
+  }
+  return null;
+}
+
+/// الصلاحية اللي بتحتاجها شاشة معيّنة (قسم أو صفحة). null لو المعرّف مش معروف.
+AppPermission? permissionForScreen(String id) {
+  final section = _sectionById(id);
+  if (section != null) return permissionForSection(section);
+  return kPageScreenPermissions[id];
+}
+
+/// الصلاحيات الفعلية لمستخدم: حسب دوره، أو حسب الشاشات اللي المدير حددها له.
+/// المدير العام (admin/superAdmin) دايماً بصلاحيات دوره كاملة.
+Set<AppPermission> effectivePermissions(UserRole role, Set<String>? allowedScreens) {
+  final rolePerms = permissionsForRole(role);
+  if (allowedScreens == null || role.isGeneralManager) return rolePerms;
+  final result = <AppPermission>{
+    for (final p in rolePerms)
+      if (kAlwaysKeptRolePermissions.contains(p)) p,
+  };
+  for (final id in allowedScreens) {
+    if (kManagerOnlyScreens.contains(id)) continue;
+    final permission = permissionForScreen(id);
+    if (permission != null) result.add(permission);
+  }
+  return result;
+}
+
+/// هل المستخدم ده محكوم بقائمة شاشات حددها المدير؟
+bool usesCustomScreens(User? user) =>
+    user != null && user.hasCustomScreens && !user.role.isGeneralManager;
+
 /// هل يملك المستخدم هذه الصلاحية؟ المستخدم الموقوف أو غير المسجل لا يملك شيئاً.
 bool can(User? user, AppPermission? permission) {
   if (user == null || !user.isActive || permission == null) return false;
-  return permissionsForRole(user.role).contains(permission);
+  return effectivePermissions(user.role, user.allowedScreens).contains(permission);
+}
+
+/// هل المدير سمح للمستخدم بفتح الشاشة دي؟ (لما يكون محدد له شاشات خاصة).
+bool screenGranted(User? user, String id) {
+  if (!usesCustomScreens(user)) return false;
+  if (kManagerOnlyScreens.contains(id)) return false;
+  return user!.allowedScreens!.contains(id);
+}
+
+/// الشاشات الافتراضية لدور معيّن (نقطة بداية لما المدير يخصص شاشات موظف).
+Set<String> defaultScreensForRole(UserRole role) {
+  final focused = focusedSectionsForRole(role);
+  final perms = permissionsForRole(role);
+  final result = <String>{};
+  for (final section in HomeSection.values) {
+    if (kManagerOnlyScreens.contains(section.name)) continue;
+    if (focused != null && !focused.contains(section)) continue;
+    if (!perms.contains(permissionForSection(section))) continue;
+    result.add(section.name);
+  }
+  kPageScreenPermissions.forEach((id, permission) {
+    if (focused == null && perms.contains(permission)) result.add(id);
+  });
+  return result;
 }
 
 /// الصلاحية المطلوبة لفتح كل قسم في الواجهة الرئيسية.
@@ -318,8 +428,13 @@ Set<HomeSection>? focusedSectionsForRole(UserRole role) {
 bool canAccessSection(User? user, HomeSection section, BusinessTemplate template) {
   if (user == null || !user.isActive) return false;
   if (kServerOnlySections.contains(section) && !isServerAccount(user)) return false;
-  final focused = focusedSectionsForRole(user.role);
-  if (focused != null && !focused.contains(section)) return false;
+  if (usesCustomScreens(user)) {
+    // المدير حدد للموظف ده شاشاته بنفسه: القائمة هي اللي بتحكم.
+    if (!screenGranted(user, section.name)) return false;
+  } else {
+    final focused = focusedSectionsForRole(user.role);
+    if (focused != null && !focused.contains(section)) return false;
+  }
   final modules = modulesForTemplate(template);
   if (modules[moduleForSection(section)] != true) return false;
   return can(user, permissionForSection(section));

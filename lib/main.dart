@@ -209,6 +209,7 @@ Future<void> main() async {
         authState.logout();
       }
     });
+    hubClientService.onAccessChanged = authState.applyHubAccess;
     hubClientService.startHeartbeat(
       deviceId: lanSyncState.deviceId,
       deviceName: lanSyncState.deviceName,

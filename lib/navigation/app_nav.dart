@@ -129,6 +129,16 @@ class AppNavEntry {
   bool isVisible(User? user, List<HomeSection> sections, BusinessTemplate template) {
     if (section != null) return sections.contains(section);
     if (desktopOnly && !isDesktopPlatform) return false;
+    if (usesCustomScreens(user)) {
+      // شاشات الموظف اللي حددها المدير: الصفحة تظهر لو متاحة للنشاط ومسموحة له.
+      if (!screenGranted(user, id)) return false;
+      final gate = gatedBySection;
+      if (gate != null && modulesForTemplate(template)[moduleForSection(gate)] != true) {
+        return false;
+      }
+      if (when != null && !when!(template)) return false;
+      return true;
+    }
     if (gatedBySection != null && !sections.contains(gatedBySection)) return false;
     final requiredPermission = permission;
     if (requiredPermission != null && !can(user, requiredPermission)) return false;

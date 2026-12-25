@@ -7,7 +7,9 @@ import '../domain/verticals/job_titles.dart';
 import '../domain/verticals/role_templates.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/feature_strings.dart';
+import '../l10n/permission_strings.dart';
 import '../models/models.dart';
+import '../services/security/permissions.dart';
 import '../services/sync/hub_client_mode.dart';
 import '../state/app_settings_state.dart';
 import '../state/auth_state.dart';
@@ -22,6 +24,7 @@ import '../widgets/empty_state.dart';
 import '../widgets/loading_state.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/status_badge.dart';
+import 'user_screens_screen.dart';
 
 class UserManagementScreen extends StatefulWidget {
   const UserManagementScreen({super.key});
@@ -445,6 +448,13 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                                           label: strings.t(user.isActive ? 'user_active' : 'user_inactive'),
                                           color: user.isActive ? colors.success : colors.muted,
                                         ),
+                                        if (usesCustomScreens(user)) ...<Widget>[
+                                          const SizedBox(width: 6),
+                                          StatusBadge(
+                                            label: permText(strings, 'perm_badge_custom'),
+                                            color: colors.warning,
+                                          ),
+                                        ],
                                         if (user.branchId != null) ...<Widget>[
                                           const SizedBox(width: 6),
                                           StatusBadge(
@@ -469,6 +479,14 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                                     await _load();
                                   } else if (action == 'branch') {
                                     _setBranch(user);
+                                  } else if (action == 'screens') {
+                                    if (!context.mounted) return;
+                                    final saved = await Navigator.of(context).push<bool>(
+                                      MaterialPageRoute<bool>(
+                                        builder: (_) => UserScreensScreen(user: user),
+                                      ),
+                                    );
+                                    if (saved == true) await _load();
                                   } else if (action.startsWith('role:')) {
                                     await repo.updateRole(user.id!, UserRole.fromString(action.substring(5)));
                                     if (mounted) {
@@ -484,6 +502,11 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                                   ),
                                   for (final r in roles)
                                     PopupMenuItem<String>(value: 'role:${r.value}', child: Text(_roleLabel(r))),
+                                  if (!user.role.isGeneralManager)
+                                    PopupMenuItem<String>(
+                                      value: 'screens',
+                                      child: Text(permText(strings, 'perm_menu_screens')),
+                                    ),
                                   PopupMenuItem<String>(value: 'branch', child: Text(strings.t('branch'))),
                                   PopupMenuItem<String>(value: 'password', child: Text(strings.t('reset_password'))),
                                   if (currentUser?.id != user.id)

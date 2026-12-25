@@ -157,6 +157,19 @@ class AuthRepository {
     );
   }
 
+  /// حفظ الشاشات اللي المدير سمح بيها للمستخدم (null = حسب الدور).
+  Future<void> updateAllowedScreens(int userId, Set<String>? screens) async {
+    await _db.update(
+      'users',
+      <String, Object?>{
+        'allowed_screens': encodeAllowedScreens(screens),
+        'updated_at': isoNow(),
+      },
+      where: 'id = ?',
+      whereArgs: <Object?>[userId],
+    );
+  }
+
   Future<void> setActive(int userId, bool isActive) async {
     await _db.update(
       'users',

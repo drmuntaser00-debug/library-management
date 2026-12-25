@@ -375,6 +375,7 @@ class LanSyncHub {
           'devices': _devices.length,
           'revision': _revision,
           'stream': true,
+          if (auth.session != null) ...await _accessJson(auth),
         });
         return;
       }
@@ -495,6 +496,7 @@ class LanSyncHub {
           deviceName: deviceName,
           role: auth.role,
           branchId: auth.session?.branchId,
+          allowedScreens: await _allowedScreensFor(auth),
         );
         if (stats.rejected > 0) {
           await _audit(
@@ -538,7 +540,11 @@ class LanSyncHub {
         final since = (parsed == null || parsed.isAfter(now))
             ? DateTime.fromMillisecondsSinceEpoch(0)
             : parsed;
-        final changes = await collectChangesSince(since, role: auth.role);
+        final changes = await collectChangesSince(
+          since,
+          role: auth.role,
+          allowedScreens: await _allowedScreensFor(auth),
+        );
         if (device.isNotEmpty) {
           final d = _touchDevice(auth, device, name, model, remoteIp);
           d['lastPullAt'] = now.toIso8601String();
@@ -996,6 +1002,7 @@ class LanSyncHub {
         'deviceId': session.deviceId,
         'isServerAccount': HubServerAccount.isReservedUsername(session.username),
         'expiresAt': session.expiresAt.toIso8601String(),
+        ...await _accessJson(_HubAuth.session(session)),
       });
     } on HubLoginRejected catch (e) {
       await _audit(
@@ -1102,6 +1109,7 @@ class LanSyncHub {
     String deviceName = '',
     UserRole? role,
     int? branchId,
+    Set<String>? allowedScreens,
   }) async {
     final stats = LanSyncPushStats();
     final db = _appDatabase.db;
@@ -1117,7 +1125,8 @@ class LanSyncHub {
       }
       final table = (raw as Map)['table'].toString();
       final row = validation.row!;
-      if (role != null && !HubPermissions.canWriteTable(role, table)) {
+      if (role != null &&
+          !HubPermissions.canWriteTable(role, table, allowedScreens: allowedScreens)) {
         stats.rejected++;
         stats.rejectedReasons['FORBIDDEN_TABLE'] =
             (stats.rejectedReasons['FORBIDDEN_TABLE'] ?? 0) + 1;
@@ -1178,14 +1187,47 @@ class LanSyncHub {
     return stats;
   }
 
+  /// الشاشات اللي المدير حددها لصاحب الجلسة (من جدول المستخدمين مباشرة،
+  /// عشان أي تعديل من المدير يتطبق فوراً من غير ما الموظف يسجّل دخول تاني).
+  Future<Set<String>?> _allowedScreensFor(_HubAuth auth) async {
+    final userId = auth.session?.userId;
+    if (userId == null) return null;
+    try {
+      final rows = await _appDatabase.db.query(
+        'users',
+        columns: <String>['allowed_screens'],
+        where: 'id = ?',
+        whereArgs: <Object?>[userId],
+        limit: 1,
+      );
+      if (rows.isEmpty) return null;
+      return decodeAllowedScreens(rows.first['allowed_screens']);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// بيانات صلاحيات صاحب الجلسة اللي بترجع للجهاز مع الدخول والنبضة.
+  Future<Map<String, dynamic>> _accessJson(_HubAuth auth) async {
+    final screens = await _allowedScreensFor(auth);
+    final list = screens == null ? null : (screens.toList()..sort());
+    return <String, dynamic>{
+      'customScreens': list != null,
+      'allowedScreens': list,
+    };
+  }
+
   Future<List<Map<String, dynamic>>> collectChangesSince(
     DateTime since, {
     UserRole? role,
+    Set<String>? allowedScreens,
   }) async {
     final db = _appDatabase.db;
     final iso = since.toIso8601String();
     final changes = <Map<String, dynamic>>[];
-    final tables = role == null ? SyncTables.entities : HubPermissions.readableTables(role);
+    final tables = role == null
+        ? SyncTables.entities
+        : HubPermissions.readableTables(role, allowedScreens: allowedScreens);
     for (final table in tables) {
       try {
         final spec = SyncValidator.specFor(table);

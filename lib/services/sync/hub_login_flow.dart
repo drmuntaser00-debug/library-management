@@ -109,6 +109,7 @@ User userFromHubSession(HubClientSession session) {
     role: UserRole.fromString(session.role),
     jobTitle: jobTitle.isEmpty ? null : jobTitle,
     branchId: session.branchId,
+    allowedScreens: session.allowedScreens?.toSet(),
     isActive: true,
     createdAt: now,
     updatedAt: now,

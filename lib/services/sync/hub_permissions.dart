@@ -92,25 +92,29 @@ class HubPermissions {
     'payments': <AppPermission>{AppPermission.manageSales},
   };
 
-  static bool canReadTable(UserRole role, String table) {
+  static bool canReadTable(UserRole role, String table, {Set<String>? allowedScreens}) {
     if (!SyncTables.entities.contains(table)) return false;
     final allowed = _read[table];
     if (allowed == null) return false;
-    final perms = permissionsForRole(role);
+    final perms = effectivePermissions(role, allowedScreens);
     return allowed.any(perms.contains);
   }
 
-  static bool canWriteTable(UserRole role, String table) {
+  static bool canWriteTable(UserRole role, String table, {Set<String>? allowedScreens}) {
     if (!SyncTables.entities.contains(table)) return false;
     final allowed = _write[table];
     if (allowed == null) return false;
-    final perms = permissionsForRole(role);
+    final perms = effectivePermissions(role, allowedScreens);
     return allowed.any(perms.contains);
   }
 
-  static List<String> readableTables(UserRole role) =>
-      SyncTables.entities.where((table) => canReadTable(role, table)).toList();
+  static List<String> readableTables(UserRole role, {Set<String>? allowedScreens}) =>
+      SyncTables.entities
+          .where((table) => canReadTable(role, table, allowedScreens: allowedScreens))
+          .toList();
 
-  static List<String> writableTables(UserRole role) =>
-      SyncTables.entities.where((table) => canWriteTable(role, table)).toList();
+  static List<String> writableTables(UserRole role, {Set<String>? allowedScreens}) =>
+      SyncTables.entities
+          .where((table) => canWriteTable(role, table, allowedScreens: allowedScreens))
+          .toList();
 }

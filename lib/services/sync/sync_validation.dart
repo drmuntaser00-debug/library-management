@@ -292,6 +292,7 @@ class SyncValidator {
         'role': _text(nullable: false, max: 40),
         'job_title': _text(max: 120),
         'branch_id': _int(min: 1),
+        'allowed_screens': _text(max: 4000),
         'is_active': _bool(),
         'created_at': _date(nullable: false),
         'updated_at': _date(nullable: false),

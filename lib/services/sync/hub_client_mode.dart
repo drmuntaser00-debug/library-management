@@ -25,6 +25,7 @@ class HubClientConfig {
     this.displayName = '',
     this.jobTitle = '',
     this.pin = '',
+    this.allowedScreens,
   });
 
   final HubDeviceMode mode;
@@ -36,6 +37,9 @@ class HubClientConfig {
   final String displayName;
   final String jobTitle;
   final String pin;
+
+  /// الشاشات اللي المدير حددها لصاحب الحساب على السيرفر (null = حسب الدور).
+  final List<String>? allowedScreens;
 
   bool get isClient => mode == HubDeviceMode.client;
   bool get isConfigured => hubUrl.trim().isNotEmpty && token.trim().isNotEmpty;
@@ -51,6 +55,8 @@ class HubClientConfig {
     String? displayName,
     String? jobTitle,
     String? pin,
+    List<String>? allowedScreens,
+    bool clearAllowedScreens = false,
   }) {
     return HubClientConfig(
       mode: mode ?? this.mode,
@@ -62,6 +68,8 @@ class HubClientConfig {
       displayName: displayName ?? this.displayName,
       jobTitle: jobTitle ?? this.jobTitle,
       pin: pin ?? this.pin,
+      allowedScreens:
+          clearAllowedScreens ? null : (allowedScreens ?? this.allowedScreens),
     );
   }
 
@@ -73,6 +81,7 @@ class HubClientConfig {
         displayName: displayName.isEmpty ? username : displayName,
         jobTitle: jobTitle,
         branchId: branchId,
+        allowedScreens: allowedScreens,
       );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -85,6 +94,7 @@ class HubClientConfig {
         'display_name': displayName,
         'job_title': jobTitle,
         'pin': pin,
+        'allowed_screens': allowedScreens,
       };
 
   String encode() => jsonEncode(toJson());
@@ -117,6 +127,7 @@ class HubClientConfig {
         displayName: text('display_name'),
         jobTitle: text('job_title'),
         pin: text('pin'),
+        allowedScreens: parseAllowedScreensJson(map['allowed_screens']),
       );
     } catch (_) {
       return const HubClientConfig();
@@ -134,6 +145,7 @@ class HubClientSession {
     this.jobTitle = '',
     this.branchId,
     this.userId,
+    this.allowedScreens,
   });
 
   final String hubUrl;
@@ -144,6 +156,15 @@ class HubClientSession {
   final String jobTitle;
   final int? branchId;
   final int? userId;
+
+  /// الشاشات اللي المدير حددها (null = حسب الدور).
+  final List<String>? allowedScreens;
+}
+
+/// قراءة قائمة الشاشات من رد السيرفر أو من الإعدادات المحفوظة.
+List<String>? parseAllowedScreensJson(Object? raw) {
+  if (raw is! List) return null;
+  return raw.map((e) => '$e'.trim()).where((e) => e.isNotEmpty).toList();
 }
 
 class HubAuthException implements Exception {
@@ -217,6 +238,9 @@ class HubClientAuth {
         jobTitle: '${decoded['jobTitle'] ?? decoded['job_title'] ?? ''}',
         branchId: integer(decoded['branchId'] ?? decoded['branch_id']),
         userId: integer(decoded['userId'] ?? decoded['user_id']),
+        allowedScreens: decoded['customScreens'] == true
+            ? (parseAllowedScreensJson(decoded['allowedScreens']) ?? const <String>[])
+            : null,
       );
     } on HubAuthException {
       rethrow;
@@ -424,6 +448,7 @@ class HubClientService {
         displayName: session.displayName,
         jobTitle: session.jobTitle,
         pin: pin.trim().isNotEmpty ? pin.trim() : previous.pin,
+        allowedScreens: session.allowedScreens,
       ),
     );
     return session;
@@ -466,6 +491,30 @@ class HubClientService {
     });
   }
 
+  /// إشعار بتغيير الشاشات المسموحة (المدير عدّلها من السيرفر).
+  void Function(List<String>? allowedScreens)? onAccessChanged;
+
+  Future<void> _applyAccessUpdate(HubClientConfig config, String body) async {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is! Map || !decoded.containsKey('customScreens')) return;
+      final next = decoded['customScreens'] == true
+          ? (parseAllowedScreensJson(decoded['allowedScreens']) ?? const <String>[])
+          : null;
+      final current = config.allowedScreens;
+      final same = (current == null && next == null) ||
+          (current != null &&
+              next != null &&
+              current.length == next.length &&
+              current.toSet().containsAll(next));
+      if (same) return;
+      await saveConfig(next == null
+          ? config.copyWith(clearAllowedScreens: true)
+          : config.copyWith(allowedScreens: next));
+      onAccessChanged?.call(next);
+    } catch (_) {}
+  }
+
   void stopHeartbeat() {
     _heartbeatTimer?.cancel();
     _heartbeatTimer = null;
@@ -491,11 +540,12 @@ class HubClientService {
       final request = await client.getUrl(uri).timeout(timeout);
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer ${config.token}');
       final response = await request.close().timeout(timeout);
-      await response.drain<void>().timeout(timeout);
+      final body = await utf8.decoder.bind(response).join().timeout(timeout);
       if (response.statusCode == 401 || response.statusCode == 403) {
         return response.statusCode == 403 ? 'HUB_DEVICE_MISMATCH' : 'HUB_AUTH_REQUIRED';
       }
       if (response.statusCode != 200) return 'PING_${response.statusCode}';
+      await _applyAccessUpdate(config, body);
       return null;
     } catch (_) {
       return 'HUB_UNREACHABLE';
