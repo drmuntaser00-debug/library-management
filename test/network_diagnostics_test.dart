@@ -39,8 +39,9 @@ void main() {
         const RawInterfaceAddresses('eth0', <String>['10.0.0.5']),
       ]);
       expect(infos.length, 2);
-      expect(infos.first.kind, NetworkInterfaceKind.wifi);
+      expect(infos.first.kind, NetworkInterfaceKind.hotspot);
       expect(infos.first.addresses, <String>['192.168.43.1']);
+      expect(infos.first.suggestedGateway, '192.168.43.1');
       expect(infos.last.kind, NetworkInterfaceKind.ethernet);
     });
   });
