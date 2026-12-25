@@ -30,6 +30,7 @@ import '../screens/public_backup_screen.dart';
 import '../screens/settings/about_app_screen.dart';
 import '../screens/study_cafe/study_cafe_home_screen.dart';
 import '../screens/update_screen.dart';
+import '../screens/user_activity_report_screen.dart';
 import '../screens/waiter_mode_screen.dart';
 import '../services/platform/desktop_platform.dart';
 import '../services/security/permissions.dart';
@@ -366,6 +367,14 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       permission: AppPermission.viewReports,
       gatedBySection: HomeSection.reports,
       builder: (_) => const ReportBuilderScreen(),
+    ),
+    AppNavEntry.page(
+      id: 'user_activity',
+      titleKey: 'nav_user_activity',
+      icon: Icons.history_edu_outlined,
+      permission: AppPermission.viewAudit,
+      gatedBySection: HomeSection.reports,
+      builder: (_) => const UserActivityReportScreen(),
     ),
     AppNavEntry.section(
       id: 'audit',

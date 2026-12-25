@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../data/repositories/accounting_repository.dart';
 import '../../l10n/accounting_strings.dart';
+import '../../l10n/app_strings.dart';
+import '../../l10n/user_activity_strings.dart';
 import '../../services/accounting/ledger.dart';
 import '../../utils/formatters.dart';
 
@@ -143,7 +145,7 @@ class _CapitalTabState extends State<CapitalTab> {
                   '${capitalTypeLabel(context, movement.type)} - ${Formatters.money(movement.amount)}',
                 ),
                 subtitle: Text(
-                  '${movement.date.year}-${movement.date.month.toString().padLeft(2, '0')}-${movement.date.day.toString().padLeft(2, '0')}${movement.note == null || movement.note!.isEmpty ? '' : ' • ${movement.note}'}',
+                  '${movement.date.year}-${movement.date.month.toString().padLeft(2, '0')}-${movement.date.day.toString().padLeft(2, '0')}${movement.note == null || movement.note!.isEmpty ? '' : ' • ${movement.note}'}${(movement.userName ?? '').trim().isEmpty ? '' : ' • ${userActivityText(context.s, 'by_label')}: ${movement.userName!.trim()}'}',
                 ),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline),

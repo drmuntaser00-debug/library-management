@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/pos_v2_strings.dart';
 import '../l10n/saas_strings.dart';
+import '../l10n/user_activity_strings.dart';
 import '../models/models.dart';
 import '../services/printing/printer_messages.dart';
 import '../services/printing/printer_service.dart';
@@ -162,6 +163,11 @@ class _SaleReceiptDialogState extends State<SaleReceiptDialog> {
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               Text(Formatters.dateTime(sale.saleDate)),
+              if ((sale.userName ?? '').trim().isNotEmpty)
+                Text(
+                  '${userActivityText(strings, 'by_label')}: ${sale.userName!.trim()}',
+                  style: theme.textTheme.bodySmall,
+                ),
               const Divider(height: 24),
               for (final item in widget.items) ...<Widget>[
                 Padding(

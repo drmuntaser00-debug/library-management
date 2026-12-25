@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../../data/repositories/accounting_repository.dart';
 import '../../data/repositories/employee_repository.dart';
 import '../../l10n/accounting_strings.dart';
+import '../../l10n/app_strings.dart';
+import '../../l10n/user_activity_strings.dart';
 import '../../models/employee.dart';
 import '../../services/accounting/ledger.dart';
 import '../../services/security/permissions.dart';
@@ -177,7 +179,7 @@ class _SalariesTabState extends State<SalariesTab> {
               child: ListTile(
                 title: Text(employee.name),
                 subtitle: Text(
-                  '${Formatters.money(employee.salary)} • ${salaryStatusLabel(context, _salaryOf(employee)?.status ?? SalaryStatus.unpaid)}',
+                  '${Formatters.money(employee.salary)} • ${salaryStatusLabel(context, _salaryOf(employee)?.status ?? SalaryStatus.unpaid)}${(_salaryOf(employee)?.userName ?? '').trim().isEmpty ? '' : ' • ${userActivityText(context.s, 'by_label')}: ${_salaryOf(employee)!.userName!.trim()}'}',
                 ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,

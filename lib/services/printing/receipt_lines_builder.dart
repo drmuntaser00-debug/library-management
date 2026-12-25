@@ -30,6 +30,8 @@ List<ReceiptLine> buildSaleReceiptLines({
     ReceiptLine(storeName, bold: true, align: ReceiptAlign.center, doubleHeight: true),
     ReceiptLine(sale.invoiceNumber, align: ReceiptAlign.center),
     ReceiptLine(Formatters.dateTime(sale.saleDate), align: ReceiptAlign.center),
+    if ((sale.userName ?? '').trim().isNotEmpty)
+      ReceiptLine('By: ${sale.userName!.trim()}', align: ReceiptAlign.center),
     ReceiptLine(sep),
   ];
   if ((sale.customerName ?? '').isNotEmpty) {

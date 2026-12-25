@@ -9,6 +9,8 @@ import '../data/repositories/settings_repository.dart';
 import '../data/repositories/subscriber_repository.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/extra_strings.dart';
+import '../l10n/user_activity_strings.dart';
+import 'user_activity_report_screen.dart';
 import '../models/models.dart';
 import '../services/analytics/report_summary.dart';
 import '../services/analytics/top_products.dart';
@@ -496,6 +498,13 @@ class _FinancialReportsScreenState extends State<FinancialReportsScreen> {
               AppSecondaryAction(label: e('report_export_excel_profit'), icon: Icons.grid_on_outlined, onPressed: _busy ? null : _exportProfitExcel),
               AppSecondaryAction(label: e('report_export_excel_debtors'), icon: Icons.grid_on_outlined, onPressed: _busy ? null : _exportDebtorsExcel),
               AppSecondaryAction(label: e('report_export_excel_expiry'), icon: Icons.grid_on_outlined, onPressed: _busy ? null : _exportExpiryExcel),
+              AppSecondaryAction(
+                label: userActivityText(strings, 'nav_user_activity'),
+                icon: Icons.history_edu_outlined,
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const UserActivityReportScreen()),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),

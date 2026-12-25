@@ -5,6 +5,7 @@ import '../data/repositories/product_batch_repository.dart';
 import '../data/repositories/product_repository.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/pos_v2_strings.dart';
+import '../l10n/user_activity_strings.dart';
 import '../models/models.dart';
 import '../services/analytics/stock_alerts.dart';
 import '../state/app_settings_state.dart';
@@ -196,6 +197,14 @@ class _InventoryScreenState extends State<InventoryScreen> {
                     child: Text(
                       move.notes!,
                       style: TextStyle(fontSize: 12, color: colors.muted),
+                    ),
+                  ),
+                if ((move.userName ?? '').trim().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      '${userActivityText(strings, 'by_label')}: ${move.userName!.trim()}',
+                      style: TextStyle(fontSize: 11, color: colors.muted),
                     ),
                   ),
               ],

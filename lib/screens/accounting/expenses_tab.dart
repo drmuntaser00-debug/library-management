@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../../data/repositories/accounting_repository.dart';
 import '../../l10n/accounting_strings.dart';
+import '../../l10n/app_strings.dart';
+import '../../l10n/user_activity_strings.dart';
 import '../../services/accounting/ledger.dart';
 import '../../state/branch_state.dart';
 import '../../utils/formatters.dart';
@@ -184,7 +186,7 @@ class _ExpensesTabState extends State<ExpensesTab> {
                   '${expenseCategoryLabel(context, expense.category)} - ${Formatters.money(expense.amount)}',
                 ),
                 subtitle: Text(
-                  '${_dateText(expense.date)} • ${expenseStatusLabel(context, expense.status)}${expense.note == null || expense.note!.isEmpty ? '' : ' • ${expense.note}'}',
+                  '${_dateText(expense.date)} • ${expenseStatusLabel(context, expense.status)}${expense.note == null || expense.note!.isEmpty ? '' : ' • ${expense.note}'}${(expense.userName ?? '').trim().isEmpty ? '' : ' • ${userActivityText(context.s, 'by_label')}: ${expense.userName!.trim()}'}',
                 ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,

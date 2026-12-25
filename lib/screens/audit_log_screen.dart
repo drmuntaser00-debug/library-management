@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../data/repositories/audit_log_repository.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/saas_strings.dart';
+import '../l10n/user_activity_strings.dart';
 import '../models/audit_log_entry.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -224,6 +225,14 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                                           child: Text(
                                             entry.summary!,
                                             style: TextStyle(color: colors.muted, fontSize: 12),
+                                          ),
+                                        ),
+                                      if ((entry.userName ?? '').trim().isNotEmpty)
+                                        Padding(
+                                          padding: const EdgeInsets.only(top: 2),
+                                          child: Text(
+                                            '${userActivityText(strings, 'by_label')}: ${entry.userName!.trim()}',
+                                            style: TextStyle(color: colors.muted, fontSize: 11.5),
                                           ),
                                         ),
                                     ],

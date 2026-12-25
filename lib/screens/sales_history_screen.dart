@@ -6,6 +6,7 @@ import '../data/repositories/sales_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/erp_strings.dart';
+import '../l10n/user_activity_strings.dart';
 import '../models/models.dart';
 import '../services/analytics/fuzzy_search.dart';
 import '../services/export/pdf_receipt.dart';
@@ -132,6 +133,11 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen>
                 const SizedBox(height: AppSpacing.sm),
                 Text('${strings.t('invoice_number')}: ${sale.invoiceNumber}', textAlign: TextAlign.center),
                 Text(Formatters.dateTime(sale.saleDate), textAlign: TextAlign.center),
+                if ((sale.userName ?? '').trim().isNotEmpty)
+                  Text(
+                    '${userActivityText(strings, 'by_label')}: ${sale.userName!.trim()}',
+                    textAlign: TextAlign.center,
+                  ),
                 const Divider(height: 24),
                 for (final item in items)
                   Padding(
@@ -218,6 +224,8 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen>
                                       <String>[
                                         if ((sale.customerName ?? '').isNotEmpty) sale.customerName!,
                                         Formatters.dateTime(sale.saleDate),
+                                        if ((sale.userName ?? '').trim().isNotEmpty)
+                                          '${userActivityText(strings, 'by_label')}: ${sale.userName!.trim()}',
                                       ].join(' • '),
                                       style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.muted),
                                     ),
