@@ -7,10 +7,12 @@ import '../l10n/feature_strings.dart';
 import '../l10n/platform_strings.dart';
 import '../services/platform/desktop_platform.dart';
 import '../widgets/barcode_scanner_sheet.dart';
+import '../models/user.dart';
 import '../services/sync/hub_client_mode.dart';
 import '../services/sync/hub_join_link.dart';
 import '../services/sync/hub_login_flow.dart';
 import '../services/sync/sync_realtime.dart';
+import '../state/app_settings_state.dart';
 import '../state/auth_state.dart';
 import '../state/branch_state.dart';
 import '../state/hub_mode_state.dart';
@@ -148,6 +150,7 @@ class _HubLoginScreenState extends State<HubLoginScreen> {
   Future<void> _submit() async {
     if (_submitting) return;
     final strings = context.s;
+    final appSettings = context.read<AppSettingsState>();
     final rawInput = _urlController.text.trim();
     final joinTarget = parseHubJoinLink(rawInput);
     final url = joinTarget?.hubUrl ?? rawInput;
@@ -200,6 +203,12 @@ class _HubLoginScreenState extends State<HubLoginScreen> {
       return;
     }
     try {
+      if (session.business.isNotEmpty) {
+        await appSettings.setBusiness(session.business);
+      } else if (UserRole.fromString(session.role).isGeneralManager) {
+        // سيرفر جديد لسه ما اتحددش نشاطه: المدير بيبعت نشاطه للسيرفر.
+        await hubService.pushBusiness(appSettings.business.id);
+      }
       await authState.signInWithHubSession(session);
       // تشغيل المزامنة اللحظية فور الدخول.
       try {

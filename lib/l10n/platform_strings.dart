@@ -26,6 +26,9 @@ const Map<String, String> _ar = <String, String>{
   'conn_synced': 'تمت المزامنة',
   'conn_network_moved': 'كل إعدادات الشبكة والطابعات والكاميرات وباقي الأجهزة بقت في تطبيق «سيرفر الشبكة».',
   'tables_qr_in_server': 'منيو الطاولات بيشتغل من تطبيق سيرفر الشبكة. اطبع أكواد الطاولات من هناك: الشبكة > منيو الشبكة.',
+  'signup_business_title': 'نوع النشاط',
+  'signup_business_desc': 'الشاشات والمصطلحات والوظائف الجاهزة بتتظبط على نوع نشاطك، وتقدر تغيّره بعدين من الإعدادات.',
+  'signup_pick_business': 'اختار نوع النشاط الأول',
   'server_account_saas_title': 'الحساب ده خاص بتطبيق السيرفر',
   'server_account_saas_desc':
       'حساب السيرفر بيدير الشبكة والأجهزة من تطبيق «سيرفر الشبكة». سجّل الدخول هنا بحساب المدير أو الموظف.',
@@ -56,6 +59,9 @@ const Map<String, String> _en = <String, String>{
   'conn_synced': 'Synced',
   'conn_network_moved': 'All network, printer, camera and device settings are now in the network server app.',
   'tables_qr_in_server': 'The table menu runs from the network server app. Print table codes there: Network > LAN menu.',
+  'signup_business_title': 'Business type',
+  'signup_business_desc': 'Screens, wording and ready-made job titles follow your business type. You can change it later in settings.',
+  'signup_pick_business': 'Pick a business type first',
   'server_account_saas_title': 'This account belongs to the server app',
   'server_account_saas_desc':
       'The server account manages the network and devices from the network server app. Sign in here with a manager or staff account.',

@@ -148,6 +148,7 @@ class HubClientSession {
     this.userId,
     this.allowedScreens,
     this.idSlot,
+    this.business = '',
   });
 
   final String hubUrl;
@@ -164,6 +165,9 @@ class HubClientSession {
 
   /// خانة أرقام الصفوف اللي السيرفر ادّاها للجهاز ده (انظر IdRanges).
   final int? idSlot;
+
+  /// نوع نشاط المحل المحفوظ على السيرفر (فاضي لو لسه ما اتحددش).
+  final String business;
 }
 
 /// قراءة قائمة الشاشات من رد السيرفر أو من الإعدادات المحفوظة.
@@ -247,6 +251,7 @@ class HubClientAuth {
             ? (parseAllowedScreensJson(decoded['allowedScreens']) ?? const <String>[])
             : null,
         idSlot: integer(decoded['idSlot']),
+        business: '${decoded['business'] ?? ''}'.trim(),
       );
     } on HubAuthException {
       rethrow;
@@ -504,10 +509,38 @@ class HubClientService {
   /// إشعار بتغيير الشاشات المسموحة (المدير عدّلها من السيرفر).
   void Function(List<String>? allowedScreens)? onAccessChanged;
 
+  /// إشعار بنوع النشاط المحفوظ على السيرفر.
+  void Function(String business)? onBusinessChanged;
+
+  /// المدير غيّر نوع النشاط من الإعدادات: يتحفظ على السيرفر لكل الأجهزة.
+  Future<bool> pushBusiness(String business, {Duration timeout = const Duration(seconds: 8)}) async {
+    final config = await loadConfig();
+    if (!config.isClient || !config.isConfigured) return false;
+    final base = Uri.tryParse(config.hubUrl.trim().replaceAll(RegExp(r'/+$'), ''));
+    if (base == null || !base.hasScheme) return false;
+    final client = HttpClient()..connectionTimeout = timeout;
+    try {
+      final request = await client.postUrl(_uri(base, '/api/business')).timeout(timeout);
+      request.headers.contentType = ContentType.json;
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer ${config.token}');
+      request.write(jsonEncode(<String, String>{'business': business}));
+      final response = await request.close().timeout(timeout);
+      await response.drain<void>().timeout(timeout);
+      return response.statusCode == 200;
+    } catch (_) {
+      return false;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
   Future<void> _applyAccessUpdate(HubClientConfig config, String body) async {
     try {
       final decoded = jsonDecode(body);
-      if (decoded is! Map || !decoded.containsKey('customScreens')) return;
+      if (decoded is! Map) return;
+      final business = '${decoded['business'] ?? ''}'.trim();
+      if (business.isNotEmpty) onBusinessChanged?.call(business);
+      if (!decoded.containsKey('customScreens')) return;
       final next = decoded['customScreens'] == true
           ? (parseAllowedScreensJson(decoded['allowedScreens']) ?? const <String>[])
           : null;

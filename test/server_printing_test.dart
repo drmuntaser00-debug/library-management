@@ -124,4 +124,25 @@ void main() {
     );
     expect(second.allowedScreens, isNull);
   });
+
+  test('business type lives on the server and reaches every device', () async {
+    final auth = AuthRepository(db);
+    await auth.createUser(username: 'owner', password: 'secret123', role: UserRole.superAdmin);
+    await auth.createUser(username: 'cashier9', password: 'secret123', role: UserRole.cashier);
+    final service = HubClientService(appDatabase: db, settingsRepository: SettingsRepository(db));
+    final owner = await service.login(
+      hubUrl: 'http://127.0.0.1:$port',
+      username: 'owner',
+      password: 'secret123',
+    );
+    expect(owner.business, isEmpty);
+    expect(await service.pushBusiness('salon'), isTrue);
+    final staff = await HubClientAuth.login(
+      hubUrl: 'http://127.0.0.1:$port',
+      username: 'cashier9',
+      password: 'secret123',
+      deviceId: 'dev-9',
+    );
+    expect(staff.business, 'salon');
+  });
 }

@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/repositories/auth_repository.dart';
+import '../data/repositories/settings_repository.dart';
+import '../domain/verticals/business_template.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/feature_strings.dart';
+import '../l10n/platform_strings.dart';
 import '../services/sync/hub_client_mode.dart';
 import '../services/sync/hub_login_flow.dart';
+import '../state/app_settings_state.dart';
 import '../state/auth_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -31,6 +35,7 @@ class _SignupScreenState extends State<SignupScreen> {
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmPasswordController = TextEditingController();
   bool _isLoading = false;
+  BusinessTemplate? _business;
   bool _checking = true;
   bool _allowed = false;
 
@@ -71,9 +76,16 @@ class _SignupScreenState extends State<SignupScreen> {
   }
 
   Future<void> _signup() async {
-    if (!_formKey.currentState!.validate()) return;
     final strings = context.s;
+    final business = _business;
+    if (business == null) {
+      showAppSnackBar(context, platformText(strings, 'signup_pick_business'), type: AppSnackType.warning);
+      return;
+    }
+    if (!_formKey.currentState!.validate()) return;
     final authState = context.read<AuthState>();
+    final appSettings = context.read<AppSettingsState>();
+    final settingsRepository = context.read<SettingsRepository>();
     setState(() => _isLoading = true);
     try {
       await authState.register(
@@ -82,6 +94,9 @@ class _SignupScreenState extends State<SignupScreen> {
         email: _emailController.text.trim().isEmpty ? null : _emailController.text.trim(),
         fullName: _fullNameController.text.trim().isEmpty ? null : _fullNameController.text.trim(),
       );
+      // نوع النشاط بيتحدد مع الحساب: الشاشات والمصطلحات والوظائف بتتظبط عليه.
+      await appSettings.setBusiness(business.id);
+      await settingsRepository.setValue(kBusinessTypeSetting, business.id);
       if (!mounted) return;
       showAppSnackBar(context, strings.t('signup_done'), type: AppSnackType.success);
       Navigator.of(context).pushAndRemoveUntil(
@@ -155,6 +170,22 @@ class _SignupScreenState extends State<SignupScreen> {
                         Expanded(child: Text(strings.t('first_account_note'))),
                       ],
                     ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    platformText(strings, 'signup_business_title'),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    platformText(strings, 'signup_business_desc'),
+                    style: TextStyle(color: colors.muted, fontSize: 12.5),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  _BusinessPicker(
+                    selected: _business,
+                    enabled: !_isLoading,
+                    onSelected: (template) => setState(() => _business = template),
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   AppTextField(
@@ -233,6 +264,79 @@ class _SignupScreenState extends State<SignupScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// اختيار نوع النشاط وقت إنشاء الحساب: كارت لكل نشاط بأيقونته ووصفه.
+class _BusinessPicker extends StatelessWidget {
+  const _BusinessPicker({
+    required this.selected,
+    required this.onSelected,
+    required this.enabled,
+  });
+
+  final BusinessTemplate? selected;
+  final ValueChanged<BusinessTemplate> onSelected;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final lang = Localizations.localeOf(context).languageCode;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 420 ? 2 : 1;
+        final width = (constraints.maxWidth - (columns - 1) * AppSpacing.sm) / columns;
+        return Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: <Widget>[
+            for (final template in BusinessTemplate.all)
+              SizedBox(
+                width: width,
+                child: Material(
+                  color: template == selected
+                      ? scheme.primaryContainer
+                      : scheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                    onTap: enabled ? () => onSelected(template) : null,
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Row(
+                        children: <Widget>[
+                          Icon(template.icon, color: template == selected ? scheme.primary : colors.muted),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  template.label(lang),
+                                  style: const TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                                Text(
+                                  template.description(lang),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(color: colors.muted, fontSize: 11.5),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (template == selected) Icon(Icons.check_circle, color: scheme.primary),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

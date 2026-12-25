@@ -63,7 +63,72 @@ const List<JobTitlePreset> _cashier = <JobTitlePreset>[
   ),
 ];
 
+const List<JobTitlePreset> _generalStaff = <JobTitlePreset>[
+  ..._manager,
+  ..._cashier,
+  JobTitlePreset(
+    id: 'staff',
+    titleAr: 'موظف مبيعات',
+    titleEn: 'Sales staff',
+    role: UserRole.employee,
+    landing: HomeSection.pos,
+    permissionsAr: 'البيع، العملاء، الأصناف، والديون',
+    permissionsEn: 'Sales, customers, products and debts',
+  ),
+  JobTitlePreset(
+    id: 'stockkeeper',
+    titleAr: 'أمين مخزن',
+    titleEn: 'Stock keeper',
+    role: UserRole.stockkeeper,
+    landing: HomeSection.inventory,
+    permissionsAr: 'المخزون، الأصناف، والمشتريات',
+    permissionsEn: 'Inventory, products and purchases',
+  ),
+  ..._finance,
+];
+
 const Map<String, List<JobTitlePreset>> _presets = <String, List<JobTitlePreset>>{
+  'fashion': _generalStaff,
+  'electronics': _generalStaff,
+  'bakery': _generalStaff,
+  'wholesale': _generalStaff,
+  'services': _generalStaff,
+  'salon': <JobTitlePreset>[
+    ..._manager,
+    JobTitlePreset(
+      id: 'reception',
+      titleAr: 'استقبال',
+      titleEn: 'Reception',
+      role: UserRole.receptionist,
+      landing: HomeSection.clients,
+      permissionsAr: 'العملاء، الباقات، والتحصيل',
+      permissionsEn: 'Clients, packages and payments',
+    ),
+    ..._cashier,
+    ..._finance,
+  ],
+  'training': <JobTitlePreset>[
+    ..._manager,
+    JobTitlePreset(
+      id: 'secretary',
+      titleAr: 'سكرتارية',
+      titleEn: 'Front desk',
+      role: UserRole.receptionist,
+      landing: HomeSection.clients,
+      permissionsAr: 'الطلاب، الكورسات، والتحصيل',
+      permissionsEn: 'Students, courses and payments',
+    ),
+    JobTitlePreset(
+      id: 'teacher',
+      titleAr: 'مدرس',
+      titleEn: 'Teacher',
+      role: UserRole.coach,
+      landing: HomeSection.dashboard,
+      permissionsAr: 'لوحة المتابعة وحضوره',
+      permissionsEn: 'Dashboard and own attendance',
+    ),
+    ..._finance,
+  ],
   'restaurant': <JobTitlePreset>[
     ..._manager,
     JobTitlePreset(

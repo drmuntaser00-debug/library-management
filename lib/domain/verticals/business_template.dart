@@ -195,6 +195,152 @@ class BusinessTemplate {
     defaultUnit: 'قطعة',
   );
 
+
+  static const BusinessTemplate fashion = BusinessTemplate(
+    id: 'fashion',
+    labelAr: 'ملابس وأحذية',
+    labelEn: 'Fashion & shoes',
+    descriptionAr: 'ملابس وأحذية وإكسسوارات، كاشير، مخزون الفروع، عروض وولاء.',
+    descriptionEn: 'Clothes, shoes and accessories, cashier, branch stock, offers and loyalty.',
+    icon: Icons.checkroom_outlined,
+    termOverrides: <String, String>{
+      'nav_clients': 'العملاء',
+      'nav_products': 'الموديلات والأصناف',
+      'nav_pos': 'الكاشير',
+      'nav_debts': 'الحسابات الآجلة',
+      'add_product': 'إضافة موديل',
+      'product_name': 'اسم الموديل / الصنف',
+      'pos_cart': 'سلة المشتريات',
+    },
+    sampleCategories: <String>['رجالي', 'حريمي', 'أطفال', 'أحذية', 'إكسسوارات'],
+    defaultUnit: 'قطعة',
+  );
+
+  static const BusinessTemplate electronics = BusinessTemplate(
+    id: 'electronics',
+    labelAr: 'موبايلات وإلكترونيات',
+    labelEn: 'Mobiles & electronics',
+    descriptionAr: 'أجهزة وإكسسوارات وقطع غيار، أقساط وشيكات، مشتريات من الموردين.',
+    descriptionEn: 'Devices, accessories and spare parts, instalments, supplier purchases.',
+    icon: Icons.smartphone_outlined,
+    termOverrides: <String, String>{
+      'nav_clients': 'العملاء',
+      'nav_products': 'الأجهزة والأصناف',
+      'nav_pos': 'الكاشير',
+      'nav_debts': 'الأقساط والآجل',
+      'add_product': 'إضافة جهاز / صنف',
+      'product_name': 'اسم الجهاز / الصنف',
+      'pos_cart': 'الفاتورة',
+    },
+    sampleCategories: <String>['موبايلات', 'إكسسوارات', 'قطع غيار', 'كمبيوتر', 'صيانة'],
+    defaultUnit: 'قطعة',
+  );
+
+  static const BusinessTemplate bakery = BusinessTemplate(
+    id: 'bakery',
+    labelAr: 'مخبز وحلويات',
+    labelEn: 'Bakery & sweets',
+    descriptionAr: 'مخبوزات وحلويات بالقطعة والوزن، طلبات للمطبخ، صلاحية يومية.',
+    descriptionEn: 'Baked goods and sweets by piece or weight, kitchen orders, daily expiry.',
+    icon: Icons.bakery_dining_outlined,
+    termOverrides: <String, String>{
+      'nav_clients': 'العملاء',
+      'nav_products': 'المخبوزات والحلويات',
+      'nav_pos': 'الكاشير',
+      'nav_debts': 'الحسابات الآجلة',
+      'add_product': 'إضافة صنف',
+      'product_name': 'اسم الصنف',
+      'pos_cart': 'الطلب',
+      'pos_new_sale': 'طلب جديد',
+    },
+    sampleCategories: <String>['خبز', 'معجنات', 'تورت', 'حلويات شرقية', 'مشروبات'],
+    defaultUnit: 'قطعة',
+    tracksExpiry: true,
+  );
+
+  static const BusinessTemplate salon = BusinessTemplate(
+    id: 'salon',
+    labelAr: 'صالون وتجميل',
+    labelEn: 'Salon & beauty',
+    descriptionAr: 'خدمات وباقات، عميلات وعضويات، منتجات تجميل، عمولة الموظفين.',
+    descriptionEn: 'Services and packages, client memberships, beauty products, staff.',
+    icon: Icons.content_cut_outlined,
+    termOverrides: <String, String>{
+      'nav_clients': 'العملاء',
+      'nav_products': 'الخدمات والمنتجات',
+      'nav_pos': 'تسجيل خدمة / بيع',
+      'nav_debts': 'حسابات العملاء',
+      'nav_plans': 'الباقات',
+      'add_product': 'إضافة خدمة / منتج',
+      'product_name': 'اسم الخدمة / المنتج',
+      'pos_cart': 'الفاتورة',
+    },
+    sampleCategories: <String>['شعر', 'بشرة', 'أظافر', 'مكياج', 'منتجات'],
+    defaultUnit: 'خدمة',
+  );
+
+  static const BusinessTemplate training = BusinessTemplate(
+    id: 'training',
+    labelAr: 'مركز تدريب ودروس',
+    labelEn: 'Training centre',
+    descriptionAr: 'طلاب واشتراكات كورسات، مدرسين، حضور، ومذكرات وأدوات.',
+    descriptionEn: 'Students and course subscriptions, teachers, attendance, notes and supplies.',
+    icon: Icons.school_outlined,
+    termOverrides: <String, String>{
+      'nav_clients': 'الطلاب',
+      'nav_products': 'الكورسات والمذكرات',
+      'nav_pos': 'تحصيل / بيع',
+      'nav_debts': 'حسابات الطلاب',
+      'nav_plans': 'الكورسات',
+      'kpi_subscribers': 'الطلاب',
+      'add_product': 'إضافة كورس / مذكرة',
+      'product_name': 'اسم الكورس / المذكرة',
+      'pos_cart': 'الإيصال',
+    },
+    sampleCategories: <String>['كورسات', 'مذكرات', 'امتحانات', 'أدوات'],
+    defaultUnit: 'اشتراك',
+  );
+
+  static const BusinessTemplate services = BusinessTemplate(
+    id: 'services',
+    labelAr: 'خدمات وصيانة',
+    labelEn: 'Services & repair',
+    descriptionAr: 'مغاسل، صيانة، ورش: أوامر شغل للعميل، قطع غيار، آجل وتحصيل.',
+    descriptionEn: 'Laundries, repair shops, workshops: customer jobs, parts, credit and collection.',
+    icon: Icons.build_circle_outlined,
+    termOverrides: <String, String>{
+      'nav_clients': 'العملاء',
+      'nav_products': 'الخدمات وقطع الغيار',
+      'nav_pos': 'أمر شغل / فاتورة',
+      'nav_debts': 'حسابات العملاء',
+      'add_product': 'إضافة خدمة / قطعة',
+      'product_name': 'اسم الخدمة / القطعة',
+      'pos_cart': 'أمر الشغل',
+    },
+    sampleCategories: <String>['خدمات', 'قطع غيار', 'مستلزمات'],
+    defaultUnit: 'خدمة',
+  );
+
+  static const BusinessTemplate wholesale = BusinessTemplate(
+    id: 'wholesale',
+    labelAr: 'جملة وتوزيع',
+    labelEn: 'Wholesale & distribution',
+    descriptionAr: 'بيع بالجملة، موردين ومشتريات، حسابات آجلة وشيكات، فروع ومخازن.',
+    descriptionEn: 'Wholesale selling, suppliers and purchases, credit and cheques, branches and stores.',
+    icon: Icons.local_shipping_outlined,
+    termOverrides: <String, String>{
+      'nav_clients': 'التجار والعملاء',
+      'nav_products': 'الأصناف',
+      'nav_pos': 'فاتورة بيع',
+      'nav_debts': 'الحسابات الآجلة',
+      'add_product': 'إضافة صنف',
+      'product_name': 'اسم الصنف',
+      'pos_cart': 'الفاتورة',
+    },
+    sampleCategories: <String>['مواد غذائية', 'منظفات', 'أدوات منزلية', 'كرتونة'],
+    defaultUnit: 'كرتونة',
+  );
+
   static const List<BusinessTemplate> all = <BusinessTemplate>[
     library,
     pharmacy,
@@ -203,6 +349,13 @@ class BusinessTemplate {
     retail,
     gym,
     studyCafe,
+    fashion,
+    electronics,
+    bakery,
+    salon,
+    training,
+    services,
+    wholesale,
   ];
 
   static BusinessTemplate byId(String? id) {
@@ -212,6 +365,10 @@ class BusinessTemplate {
     return library;
   }
 }
+
+/// مفتاح نوع النشاط اللي صاحب الحساب اختاره (المصدر الواحد على السيرفر).
+/// مفتاح منفصل عن business_type القديم لأنه بيتحط «library» افتراضياً.
+const String kBusinessTypeSetting = 'tenant_business';
 
 /// أقسام متاحة لكل نشاط.
 Map<AppModule, bool> modulesForTemplate(BusinessTemplate template) {
@@ -240,13 +397,22 @@ Map<AppModule, bool> modulesForTemplate(BusinessTemplate template) {
     AppModule.backup: true,
   };
   final map = Map<AppModule, bool>.from(allOn);
+  // الطاولات للنشاط اللي بيقدّم على طاولات بس (المطعم والكافيه).
+  map[AppModule.tables] = template.tracksTables;
   if (template.id == BusinessTemplate.restaurant.id) {
     map[AppModule.plans] = false;
     map[AppModule.tables] = true;
     map[AppModule.kitchen] = true;
   }
-  if (template.id == BusinessTemplate.supermarket.id) {
+  if (template.id == BusinessTemplate.supermarket.id ||
+      template.id == BusinessTemplate.fashion.id ||
+      template.id == BusinessTemplate.electronics.id ||
+      template.id == BusinessTemplate.wholesale.id) {
     map[AppModule.plans] = false;
+  }
+  if (template.id == BusinessTemplate.bakery.id) {
+    map[AppModule.plans] = false;
+    map[AppModule.kitchen] = true;
   }
   if (template.id == BusinessTemplate.gym.id) {
     map[AppModule.tables] = false;

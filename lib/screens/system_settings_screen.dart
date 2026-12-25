@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../data/repositories/settings_repository.dart';
 import '../domain/verticals/business_template.dart';
 import '../l10n/app_strings.dart';
+import '../services/sync/hub_client_mode.dart';
 import '../state/app_settings_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
@@ -83,6 +84,17 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
     } catch (_) {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  /// نوع النشاط بيتحفظ على الجهاز وفي القاعدة، ولو الجهاز متصل بالسيرفر
+  /// بيتبعت له عشان كل الأجهزة تتظبط على نفس النشاط.
+  Future<void> _changeBusiness(String businessId) async {
+    final settings = context.read<AppSettingsState>();
+    final repo = context.read<SettingsRepository>();
+    final hub = context.read<HubClientService>();
+    await settings.setBusiness(businessId);
+    await repo.setValue(kBusinessTypeSetting, businessId);
+    await hub.pushBusiness(businessId);
   }
 
   Future<void> _saveGeneral() async {
@@ -194,7 +206,7 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                       avatar: Icon(template.icon, size: 18),
                       label: Text(template.label(settings.languageCode)),
                       selected: settings.business.id == template.id,
-                      onSelected: (_) => settings.setBusiness(template.id),
+                      onSelected: (_) => _changeBusiness(template.id),
                     ),
                 ],
               ),

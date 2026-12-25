@@ -222,6 +222,9 @@ Future<void> main() async {
       }
     });
     hubClientService.onAccessChanged = authState.applyHubAccess;
+    hubClientService.onBusinessChanged = (business) {
+      if (appSettings.business.id != business) appSettings.setBusiness(business);
+    };
     hubClientService.startHeartbeat(
       deviceId: lanSyncState.deviceId,
       deviceName: lanSyncState.deviceName,

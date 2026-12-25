@@ -7,6 +7,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../data/database/app_database.dart';
 import '../../data/database/id_ranges.dart';
+import '../../domain/verticals/business_template.dart';
 import '../../data/repositories/attendance_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../models/user.dart';
@@ -391,7 +392,29 @@ class LanSyncHub {
           'revision': _revision,
           'stream': true,
           if (auth.session != null) ...await _accessJson(auth),
+          'business': await _businessType(),
         });
+        return;
+      }
+      if (path == '/api/business' && request.method == 'POST') {
+        final role = auth.role;
+        if (role == null || !role.isGeneralManager) {
+          await _writeJson(request, 403, <String, dynamic>{'error': 'FORBIDDEN'});
+          return;
+        }
+        final body = await _readBody(request, maxBytes: 4096);
+        String business = '';
+        try {
+          final decoded = body == null ? null : jsonDecode(body);
+          business = decoded is Map ? '${decoded['business'] ?? ''}'.trim() : '';
+        } catch (_) {}
+        if (business.isEmpty || BusinessTemplate.byId(business).id != business) {
+          await _writeJson(request, 400, <String, dynamic>{'error': 'INVALID_BUSINESS'});
+          return;
+        }
+        await _settingsRepository.setValue(kBusinessTypeSetting, business);
+        _notify();
+        await _writeJson(request, 200, <String, dynamic>{'ok': true, 'business': business});
         return;
       }
       if (path == '/api/print/info' && request.method == 'GET') {
@@ -1090,6 +1113,7 @@ class LanSyncHub {
         'expiresAt': session.expiresAt.toIso8601String(),
         ...await _accessJson(_HubAuth.session(session)),
         'idSlot': await idSlotFor(session.deviceId),
+        'business': await _businessType(),
       });
     } on HubLoginRejected catch (e) {
       await _audit(
@@ -1275,6 +1299,10 @@ class LanSyncHub {
   }
 
   static const String kIdSlotsKey = 'hub_id_slots_v1';
+
+  /// نوع نشاط المحل المحفوظ على السيرفر (المصدر الواحد لكل الأجهزة).
+  Future<String> _businessType() =>
+      _settingsRepository.getString(kBusinessTypeSetting, fallback: '');
 
   /// خانة أرقام الصفوف لكل جهاز (انظر IdRanges). السيرفر نفسه خانته 0،
   /// وكل جهاز جديد بياخد الخانة اللي بعدها وبتفضل ثابتة له.
