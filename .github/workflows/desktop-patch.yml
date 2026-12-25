@@ -16,7 +16,7 @@ jobs:
           fetch-depth: 0
 
       - name: Apply desktop patch
-        run: python3 tool/apply_desktop_patch.py
+        run: python3 tool/apply_desktop_patch.py && python3 tool/fix_desktop_compile.py
 
       - name: Commit and push to main
         run: |
