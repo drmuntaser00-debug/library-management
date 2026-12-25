@@ -17,6 +17,7 @@ import '../widgets/primary_button.dart';
 import '../widgets/secondary_button.dart';
 import 'home_shell.dart';
 import 'hub_login_screen.dart';
+import 'password_reset_screen.dart';
 import 'signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -131,20 +132,9 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _showForgotPasswordDialog() {
-    final strings = context.s;
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(strings.t('forgot_password_title')),
-        content: Text(strings.t('forgot_password_body')),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(strings.t('ok')),
-          ),
-        ],
-      ),
+  Future<void> _openPasswordReset() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const PasswordResetScreen()),
     );
   }
 
@@ -269,7 +259,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                               Expanded(child: Text(strings.t('remember_username'))),
                               TextButton(
-                                onPressed: _isLoading ? null : _showForgotPasswordDialog,
+                                onPressed: _isLoading ? null : _openPasswordReset,
                                 child: Text(strings.t('forgot_password')),
                               ),
                             ],
