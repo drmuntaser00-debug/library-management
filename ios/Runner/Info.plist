@@ -100,8 +100,20 @@
 	<string>التطبيق يستخدم البلوتوث للاتصال بطابعة الإيصالات الحرارية (BLE) وطباعة الفواتير.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>التطبيق يستخدم البلوتوث للاتصال بطابعة الإيصالات الحرارية وطباعة الفواتير.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_pally._udp</string>
+		<string>_http._tcp</string>
+	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>التطبيق يستخدم الشبكة المحلية للطباعة على طابعة الشبكة (Wi-Fi) في نفس المكان.</string>
+	<string>التطبيق يستخدم الشبكة المحلية للاتصال بمركز البيانات (سيرفر الشبكة) والمزامنة معه واكتشافه، والطباعة على طابعة الشبكة (Wi-Fi) في نفس المكان. The app uses the local network to connect to the LAN server for sync and discovery, and to print on a Wi-Fi network printer on the same network.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>التطبيق يستخدم الكاميرا لتصوير صور المنتجات.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
