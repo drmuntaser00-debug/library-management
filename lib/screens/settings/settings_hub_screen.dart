@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/database/app_database.dart';
 import '../../l10n/app_strings.dart';
+import '../../l10n/cloud_strings.dart';
 import '../../l10n/platform_strings.dart';
 import '../../l10n/feature_strings.dart';
 import '../../l10n/settings_hub_strings.dart';
@@ -19,6 +20,7 @@ import '../../widgets/confirm_dialog.dart';
 import '../../widgets/section_header.dart';
 import '../audit_log_screen.dart';
 import '../backup_center_screen.dart';
+import '../cloud_account_screen.dart';
 import '../data_overview_screen.dart';
 import '../erp_settings_screen.dart';
 import '../extras/app_lock_settings_screen.dart';
@@ -282,6 +284,13 @@ class SettingsHubScreen extends StatelessWidget {
           onTap: () => _pushSection(context, hubText(strings, 'sh_data'), const DataOverviewScreen()),
         ),
         _section(context, platformText(strings, 'sh_section_connections'), Icons.hub_outlined),
+        _tile(
+          context,
+          icon: Icons.cloud_outlined,
+          title: cloudText(strings, 'cloud_title'),
+          subtitle: cloudText(strings, 'cloud_menu_sub'),
+          onTap: () => _push(context, const CloudAccountScreen()),
+        ),
         _tile(
           context,
           icon: Icons.cloud_sync_outlined,

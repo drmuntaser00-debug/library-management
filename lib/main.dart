@@ -34,6 +34,7 @@ import 'services/notifications/local_notification_service.dart';
 import 'services/notifications/notification_navigation.dart';
 import 'services/reminders/reminder_coordinator.dart';
 import 'services/printing/printer_service.dart';
+import 'services/cloud/cloud_account_service.dart';
 import 'services/sync/outbox_sync_service.dart';
 import 'services/sync/sync_realtime.dart';
 import 'services/sync/sync_service.dart';
@@ -84,6 +85,8 @@ Future<void> main() async {
   final studyCafeRepository = StudyCafeRepository(database);
 
   final syncService = OutboxSyncService(database, settingsRepository);
+  // حساب المحل الأونلاين (Appwrite): المزامنة السحابية والاشتراك.
+  final cloudAccount = CloudAccountService(settingsRepository: settingsRepository);
   await syncService.init();
 
   final lanServer = LanOrderServer(
@@ -143,6 +146,32 @@ Future<void> main() async {
   };
   await branchState.load();
 
+
+  // جهاز متصل بسيرفر الشبكة ما بيزامنش مع السحابة بنفسه: السيرفر هو اللي بيزامن.
+  var connectedToServer = false;
+  hubClientService.loadConfig().then((c) => connectedToServer = c.isClient && c.isConfigured).catchError((_) => false);
+  syncService.cloudRemote = () {
+    if (connectedToServer) return null;
+    final plan = cloudAccount.plan;
+    if (plan != null && !plan.isActive) return null;
+    return cloudAccount.remoteDataSource();
+  };
+  void startCloudSync() {
+    if (cloudAccount.isSignedIn) {
+      cloudAccount.startAutoSync(syncService.syncNow);
+      syncService.syncNow();
+    } else {
+      cloudAccount.stopAutoSync();
+    }
+  }
+  var cloudSignedIn = false;
+  cloudAccount.addListener(() {
+    if (cloudAccount.isSignedIn == cloudSignedIn) return;
+    cloudSignedIn = cloudAccount.isSignedIn;
+    startCloudSync();
+  });
+  cloudAccount.restore().catchError((_) {});
+
   runApp(
     MultiProvider(
       providers: [
@@ -185,6 +214,7 @@ Future<void> main() async {
           ),
         ),
         ChangeNotifierProvider<OutboxSyncService>.value(value: syncService),
+        ChangeNotifierProvider<CloudAccountService>.value(value: cloudAccount),
         Provider<SyncService>.value(value: syncService),
         Provider<LanOrderServer>.value(value: lanServer),
         ChangeNotifierProvider<LanServerState>.value(value: lanState),

@@ -19,7 +19,12 @@ class OutboxSyncService extends ChangeNotifier implements SyncService {
     this._appDatabase,
     this._settingsRepository, {
     RemoteDataSource Function(SyncConfig config)? remoteFactory,
+    this.cloudRemote,
   }) : _remoteFactory = remoteFactory ?? _defaultRemote;
+
+  /// المزامنة السحابية (Appwrite) لما صاحب المحل يكون داخل بحسابه الأونلاين.
+  /// لو رجعت مصدر، بتتقدم على أي عنوان مزامنة يدوي.
+  RemoteDataSource? Function()? cloudRemote;
 
   static RemoteDataSource _defaultRemote(SyncConfig config) =>
       HttpRemoteDataSource(baseUrl: config.serverUrl, token: config.token);
@@ -46,7 +51,7 @@ class OutboxSyncService extends ChangeNotifier implements SyncService {
   String? get lastError => _lastError;
 
   @override
-  bool get isEnabled => _config.isConfigured;
+  bool get isEnabled => cloudRemote?.call() != null || _config.isConfigured;
 
   @override
   SyncState get state => _state;
@@ -110,7 +115,7 @@ class OutboxSyncService extends ChangeNotifier implements SyncService {
     _lastError = null;
     _setState(SyncState.syncing);
     try {
-      final remote = _remoteFactory(_config);
+      final remote = cloudRemote?.call() ?? _remoteFactory(_config);
       await _push(remote);
       await _pull(remote);
       final now = DateTime.now();
@@ -223,6 +228,11 @@ class OutboxSyncService extends ChangeNotifier implements SyncService {
           limit: 1,
         );
         if (existing.isNotEmpty) {
+          // الأعمدة اللي ما جاتش (زي كلمات السر اللي ما بتطلعش للسحابة) تفضل زي ما هي.
+          final merged = <String, Object?>{...existing.first, ...data};
+          data
+            ..clear()
+            ..addAll(merged);
           final localUpdated = existing.first['updated_at']?.toString();
           final remoteUpdated = (change['updatedAt'] ?? data['updated_at'])?.toString();
           // آخر تعديل يفوز: لو النسخة المحلية أحدث نتجاهل القادم من السيرفر.
@@ -231,6 +241,12 @@ class OutboxSyncService extends ChangeNotifier implements SyncService {
               remoteUpdated.compareTo(localUpdated) < 0) {
             continue;
           }
+        }
+        if (existing.isEmpty && entity == 'users') {
+          // حساب جاي من السحابة من غير كلمة سر (بتفضل على الجهاز اللي اتعملت عليه):
+          // يتسجل من غير دخول لحد ما المدير يعيّن كلمة سر من إدارة المستخدمين.
+          data.putIfAbsent('password_hash', () => '');
+          data.putIfAbsent('password_salt', () => '');
         }
         await txn.insert(entity, data, conflictAlgorithm: ConflictAlgorithm.replace);
       }

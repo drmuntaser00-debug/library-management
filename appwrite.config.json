@@ -1,0 +1,76 @@
+{
+    "projectId": "6b2ed83d000aab747361",
+    "projectName": "Library management SaaS",
+    "endpoint": "https://fra.cloud.appwrite.io/v1",
+    "settings": {
+        "services": {
+            "account": true,
+            "teams": true,
+            "databases": true
+        },
+        "auth": {
+            "methods": {
+                "email-password": true
+            },
+            "security": {
+                "sessionsLimit": 10,
+                "passwordDictionary": true,
+                "personalDataCheck": true
+            }
+        }
+    },
+    "tablesDB": [
+        {
+            "$id": "platform",
+            "name": "platform",
+            "enabled": true
+        }
+    ],
+    "tables": [
+        {
+            "$id": "sync_rows",
+            "$permissions": ["create(\"users\")"],
+            "databaseId": "platform",
+            "name": "sync_rows",
+            "enabled": true,
+            "rowSecurity": true,
+            "columns": [
+                { "key": "tenant", "type": "varchar", "required": true, "size": 36 },
+                { "key": "tbl", "type": "varchar", "required": true, "size": 40 },
+                { "key": "row_id", "type": "varchar", "required": true, "size": 24 },
+                { "key": "data", "type": "longtext", "required": false },
+                { "key": "deleted", "type": "boolean", "required": false, "default": false },
+                { "key": "changed_at", "type": "varchar", "required": false, "size": 40 }
+            ],
+            "indexes": [
+                {
+                    "key": "idx_tenant_updated",
+                    "type": "key",
+                    "columns": ["tenant", "$updatedAt"],
+                    "orders": ["ASC", "ASC"]
+                },
+                {
+                    "key": "idx_tenant_row",
+                    "type": "unique",
+                    "columns": ["tenant", "tbl", "row_id"],
+                    "orders": ["ASC", "ASC", "ASC"]
+                }
+            ]
+        },
+        {
+            "$id": "tenant_plans",
+            "$permissions": [],
+            "databaseId": "platform",
+            "name": "tenant_plans",
+            "enabled": true,
+            "rowSecurity": true,
+            "columns": [
+                { "key": "plan", "type": "varchar", "required": true, "size": 40 },
+                { "key": "status", "type": "varchar", "required": true, "size": 20 },
+                { "key": "expires_at", "type": "datetime", "required": false },
+                { "key": "note", "type": "varchar", "required": false, "size": 500 }
+            ],
+            "indexes": []
+        }
+    ]
+}

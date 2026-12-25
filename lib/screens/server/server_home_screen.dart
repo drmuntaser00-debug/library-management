@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_strings.dart';
+import '../../l10n/cloud_strings.dart';
 import '../../l10n/lan_strings.dart';
 import '../../l10n/manager_account_strings.dart';
 import '../../l10n/multi_network_strings.dart';
@@ -14,6 +15,7 @@ import '../../widgets/relay_settings_card.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/sync_settings_card.dart';
 import '../backup_center_screen.dart';
+import '../cloud_account_screen.dart';
 import 'manager_account_screen.dart';
 import 'server_devices_tab.dart';
 import 'multi_network_screen.dart';
@@ -190,7 +192,25 @@ class _SettingsTab extends StatelessWidget {
       padding: AppSpacing.pagePadding,
       children: <Widget>[
         SectionHeader(
-          title: Localizations.localeOf(context).languageCode == 'en' ? 'Cloud sync' : 'المزامنة السحابية',
+          title: cloudText(strings, 'cloud_title'),
+          icon: Icons.cloud_outlined,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppCard(
+          padding: EdgeInsets.zero,
+          child: ListTile(
+            leading: const Icon(Icons.cloud_outlined),
+            title: Text(cloudText(strings, 'cloud_title'), style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(cloudText(strings, 'cloud_menu_sub')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const CloudAccountScreen()),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        SectionHeader(
+          title: Localizations.localeOf(context).languageCode == 'en' ? 'Custom sync server' : 'سيرفر مزامنة خاص',
           icon: Icons.cloud_sync_outlined,
         ),
         const SizedBox(height: AppSpacing.sm),
