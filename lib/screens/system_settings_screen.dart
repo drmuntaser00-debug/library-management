@@ -6,7 +6,9 @@ import '../domain/verticals/business_template.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/extra_strings.dart';
 import '../l10n/lan_strings.dart';
+import '../l10n/relay_strings.dart';
 import '../services/printing/printer_service.dart';
+import '../services/platform/desktop_platform.dart';
 import '../state/app_settings_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
@@ -15,6 +17,8 @@ import '../widgets/app_card.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/lan_settings_card.dart';
+import '../widgets/relay_settings_card.dart';
+import '../widgets/server_app_notice_card.dart';
 import '../widgets/loading_state.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/secondary_button.dart';
@@ -365,9 +369,22 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
         const SizedBox(height: AppSpacing.sm),
         const SyncSettingsCard(),
         const SizedBox(height: AppSpacing.xl),
-        SectionHeader(title: lanText(strings, 'lan_title'), icon: Icons.wifi_tethering),
+        SectionHeader(
+          title: relayText(strings, 'relay_title'),
+          icon: Icons.cell_tower_outlined,
+        ),
         const SizedBox(height: AppSpacing.sm),
-        const LanSettingsCard(),
+        const RelaySettingsCard(),
+        const SizedBox(height: AppSpacing.xl),
+        if (isDesktopPlatform) ...<Widget>[
+          SectionHeader(title: lanText(strings, 'lan_title'), icon: Icons.wifi_tethering),
+          const SizedBox(height: AppSpacing.sm),
+          const LanSettingsCard(),
+        ] else ...<Widget>[
+          SectionHeader(title: lanText(strings, 'lan_title'), icon: Icons.wifi_tethering),
+          const SizedBox(height: AppSpacing.sm),
+          const ServerAppNoticeCard(),
+        ],
         const SizedBox(height: AppSpacing.xxl),
       ],
     );

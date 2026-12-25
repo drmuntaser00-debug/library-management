@@ -1,10 +1,14 @@
 plugins {
     id("com.android.application")
-    // START: FlutterFire Configuration
-    id("com.google.gms.google-services")
-    // END: FlutterFire Configuration
     id("kotlin-android")
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// إضافة Firebase (google-services) للتطبيق الرسمي فقط: نسخة «سيرفر الشبكة»
+// ليها معرّف مختلف (com.example.libraryManagement.server) ومش مسجّلة في
+// google-services.json، فتطبيق الإضافة عليها بيفشّل البناء.
+if (System.getenv("SERVER_APP") != "1") {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 android {
@@ -28,6 +32,19 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // نسخة «سيرفر الشبكة» الخفيفة: نفس الكود، بتتبني ببناء SERVER_APP=1
+        // (معرّف منفصل + اسم وأيقونة مختلفين + مدخل lib/main_server.dart)
+        // عشان تتثبّت جنب التطبيق الرسمي على نفس الجهاز.
+        val serverApp = System.getenv("SERVER_APP") == "1"
+        if (serverApp) {
+            applicationId = "com.example.libraryManagement.server"
+            manifestPlaceholders["appLabel"] = "سيرفر الشبكة"
+            manifestPlaceholders["appIcon"] = "@drawable/ic_server_launcher"
+        } else {
+            manifestPlaceholders["appLabel"] = "library_management"
+            manifestPlaceholders["appIcon"] = "@mipmap/ic_launcher"
+        }
     }
 
     signingConfigs {

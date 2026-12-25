@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/app_strings.dart';
 import '../../l10n/lan_strings.dart';
 import '../../l10n/relay_strings.dart';
+import '../../services/update/app_update_service.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/lan_settings_card.dart';
 import '../../widgets/printer_settings_card.dart';
@@ -11,6 +12,7 @@ import '../../widgets/section_header.dart';
 import '../../widgets/sync_settings_card.dart';
 import '../backup_center_screen.dart';
 import '../desktop/server_console_screen.dart';
+import '../update_screen.dart';
 
 /// الصفحة الرئيسية لتطبيق «سيرفر الشبكة» الخفيف:
 /// 1) السيرفر: مركز المزامنة + منيو الشبكة + البوابة + الأجهزة + QR + حساب السيرفر.
@@ -27,6 +29,16 @@ class ServerHomeScreen extends StatefulWidget {
 class _ServerHomeScreenState extends State<ServerHomeScreen> {
   int _tab = 0;
 
+  /// تحديث تطبيق «سيرفر الشبكة» من إصدارات GitHub: نفس شاشة التحديث بتاعة
+  /// التطبيق الرسمي، بس بخدمة تختار ملف library-management-server.apk.
+  void _openUpdate() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => UpdateScreen(service: AppUpdateService.server()),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = context.s;
@@ -38,6 +50,13 @@ class _ServerHomeScreenState extends State<ServerHomeScreen> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
+        actions: <Widget>[
+          TextButton.icon(
+            onPressed: _openUpdate,
+            icon: const Icon(Icons.system_update_alt, size: 18),
+            label: Text(english ? 'Update' : 'تحديث'),
+          ),
+        ],
       ),
       body: SafeArea(
         top: false,

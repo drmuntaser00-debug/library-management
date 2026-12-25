@@ -44,6 +44,7 @@ import 'state/financial_state_manager.dart';
 import 'state/lan_server_state.dart';
 import 'state/lan_sync_state.dart';
 import 'state/license_controller.dart';
+import 'state/relay_state.dart';
 import 'widgets/app_error_fallback.dart';
 import 'services/security/current_actor.dart';
 
@@ -118,6 +119,17 @@ Future<void> main() async {
   final licenseController = LicenseController(settingsRepository);
   await licenseController.load();
 
+  final relayState = RelayState(
+    appDatabase: database,
+    settingsRepository: settingsRepository,
+    hubClientService: hubClientService,
+    lanSync: lanSyncState,
+    productRepository: productRepository,
+    tableRepository: restaurantTableRepository,
+    orderRepository: orderRepository,
+  );
+  await relayState.load();
+
   final authState = AuthState(authRepository, hubClientService: hubClientService);
   final branchState = BranchState(
     branchRepository,
@@ -165,6 +177,7 @@ Future<void> main() async {
         Provider<LanOrderServer>.value(value: lanServer),
         ChangeNotifierProvider<LanServerState>.value(value: lanState),
         ChangeNotifierProvider<LanSyncState>.value(value: lanSyncState),
+        ChangeNotifierProvider<RelayState>.value(value: relayState),
         ChangeNotifierProvider<AppSettingsState>.value(value: appSettings),
         ChangeNotifierProvider<AuthState>.value(value: authState),
         ChangeNotifierProvider<BranchState>.value(value: branchState),

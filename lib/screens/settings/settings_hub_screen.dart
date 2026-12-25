@@ -8,6 +8,7 @@ import '../../l10n/feature_strings.dart';
 import '../../l10n/settings_hub_strings.dart';
 import '../../l10n/update_strings.dart';
 import '../../services/backup/backup_service.dart';
+import '../../services/platform/desktop_platform.dart';
 import '../../state/app_events.dart';
 import '../../state/app_settings_state.dart';
 import '../../state/auth_state.dart';
@@ -416,13 +417,25 @@ class SettingsHubScreen extends StatelessWidget {
           subtitle: strings.t('nav_license_alerts'),
           onTap: () => _push(context, const LicenseAlertsScreen()),
         ),
-        _tile(
-          context,
-          icon: Icons.dns_outlined,
-          title: featureText(strings, 'hub_mode_title'),
-          subtitle: featureText(strings, 'hub_mode_desc'),
-          onTap: () => _push(context, const HubModeScreen()),
-        ),
+        if (isDesktopPlatform)
+          _tile(
+            context,
+            icon: Icons.dns_outlined,
+            title: featureText(strings, 'hub_mode_title'),
+            subtitle: featureText(strings, 'hub_mode_desc'),
+            onTap: () => _push(context, const HubModeScreen()),
+          )
+        else
+          _tile(
+            context,
+            icon: Icons.dns_outlined,
+            title: 'سيرفر الشبكة',
+            subtitle: 'إعدادات السيرفر والشبكة والأجهزة اتقلت لتطبيق «سيرفر الشبكة» المنفصل',
+            onTap: () => showAppSnackBar(
+              context,
+              'ثبّت تطبيق «سيرفر الشبكة» على جهاز السيرفر لإدارة الشبكة والأجهزة.',
+            ),
+          ),
         _tile(
           context,
           icon: Icons.workspace_premium_outlined,

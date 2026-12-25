@@ -468,6 +468,7 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       icon: Icons.router_outlined,
       permission: AppPermission.manageSettings,
       gatedBySection: HomeSection.settings,
+      desktopOnly: true,
       builder: (_) => const HubModeScreen(),
     ),
     AppNavEntry.page(

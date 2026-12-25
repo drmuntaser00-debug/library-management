@@ -47,7 +47,8 @@ class AppUpdateInfo {
 
   factory AppUpdateInfo.fromGitHubRelease(
     Map<String, dynamic> json, {
-    String preferredAsset = 'library-management.apk',
+    String preferredAsset = AppUpdateService.officialAssetName,
+    bool fallbackToAnyApk = true,
   }) {
     final tag = '${json['tag_name'] ?? ''}'.trim();
     var downloadUrl = '';
@@ -69,9 +70,18 @@ class AppUpdateInfo {
           fallback = null;
           break;
         }
-        fallback ??= asset;
+        // المرشح الاحتياطي: لو الإصدار فيه أكتر من APK، قدّم اللي مش خاص
+        // بنسخة «سيرفر الشبكة» عشان التطبيق الرسمي ما ينزلش ملفها بالغلط.
+        if (fallback == null) {
+          fallback = asset;
+        } else {
+          final pickedFallback = '${fallback['name'] ?? ''}'.toLowerCase();
+          if (pickedFallback.contains('-server') && !name.toLowerCase().contains('-server')) {
+            fallback = asset;
+          }
+        }
       }
-      if (downloadUrl.isEmpty && fallback != null) {
+      if (downloadUrl.isEmpty && fallbackToAnyApk && fallback != null) {
         pickedName = '${fallback['name'] ?? ''}';
         downloadUrl = '${fallback['browser_download_url'] ?? ''}';
         size = (fallback['size'] as num?)?.toInt() ?? 0;
@@ -162,12 +172,24 @@ class AppUpdateService {
   AppUpdateService({
     this.owner = 'drmuntaser00-debug',
     this.repo = 'library-management',
-    this.assetName = 'library-management.apk',
+    this.assetName = officialAssetName,
+    this.fallbackToAnyApk = true,
   });
+
+  /// خدمة تحديث نسخة «سيرفر الشبكة»: تختار ملف library-management-server.apk
+  /// من الإصدار، ومش بترجع لملف التطبيق الرسمي لو الملف ده مش موجود.
+  factory AppUpdateService.server() => AppUpdateService(
+        assetName: serverAssetName,
+        fallbackToAnyApk: false,
+      );
+
+  static const String officialAssetName = 'library-management.apk';
+  static const String serverAssetName = 'library-management-server.apk';
 
   final String owner;
   final String repo;
   final String assetName;
+  final bool fallbackToAnyApk;
 
   static const MethodChannel _channel = MethodChannel('pally/library_management/app_update');
 
@@ -208,6 +230,7 @@ class AppUpdateService {
       return AppUpdateInfo.fromGitHubRelease(
         Map<String, dynamic>.from(decoded),
         preferredAsset: assetName,
+        fallbackToAnyApk: fallbackToAnyApk,
       );
     } on AppUpdateException {
       rethrow;
