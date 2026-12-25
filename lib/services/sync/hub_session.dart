@@ -104,6 +104,19 @@ class HubSessionStore {
     return tokens.length;
   }
 
+  int revokeForUsername(String username) {
+    final name = username.trim().toLowerCase();
+    if (name.isEmpty) return 0;
+    final tokens = _sessions.entries
+        .where((entry) => entry.value.username.trim().toLowerCase() == name)
+        .map((entry) => entry.key)
+        .toList();
+    for (final token in tokens) {
+      _sessions.remove(token);
+    }
+    return tokens.length;
+  }
+
   int countForDevice(String deviceId) {
     final trimmed = deviceId.trim();
     if (trimmed.isEmpty) return 0;

@@ -30,13 +30,14 @@ class HubAccessPolicy {
     required bool isServerAccount,
     required UserRole role,
     required bool fromServerDevice,
+    bool managerDeviceAllowed = false,
   }) {
     if (isServerAccount) {
       return fromServerDevice
           ? HubLoginVerdict.allowed
           : HubLoginVerdict.serverFromOtherDevice;
     }
-    if (isManagerRole(role) && !fromServerDevice) {
+    if (isManagerRole(role) && !fromServerDevice && !managerDeviceAllowed) {
       return HubLoginVerdict.managerFromOtherDevice;
     }
     return HubLoginVerdict.allowed;
@@ -46,11 +47,13 @@ class HubAccessPolicy {
     required String? username,
     required UserRole role,
     required bool fromServerDevice,
+    bool managerDeviceAllowed = false,
   }) =>
       decide(
         isServerAccount: HubServerAccount.isReservedUsername(username),
         role: role,
         fromServerDevice: fromServerDevice,
+        managerDeviceAllowed: managerDeviceAllowed,
       );
 
   static String errorCode(HubLoginVerdict verdict) {

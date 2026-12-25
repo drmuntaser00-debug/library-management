@@ -7,6 +7,7 @@ import '../../data/database/app_database.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../models/user.dart';
 import '../lan/lan_order_server.dart';
+import '../network/network_access_policy.dart';
 import '../sync/hub_client_mode.dart';
 import '../sync/hub_server_account.dart';
 import '../sync/lan_sync_hub.dart';
@@ -336,6 +337,18 @@ class LanRelayServer {
     return deviceId.trim() == session.deviceId;
   }
 
+  Future<bool> _isNetworkAllowed(String remoteAddress) async {
+    try {
+      final allowlist = await _settingsRepository.getString(
+        NetworkAccessPolicy.settingKey,
+        fallback: '',
+      );
+      return NetworkAccessPolicy.isAllowed(remoteAddress, allowlist: allowlist);
+    } catch (_) {
+      return NetworkAccessPolicy.isAllowed(remoteAddress);
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // HTTP
   // ---------------------------------------------------------------------------
@@ -343,6 +356,11 @@ class LanRelayServer {
   Future<void> _handle(HttpRequest request) async {
     try {
       final path = request.uri.path;
+      final remoteIpCheck = request.connectionInfo?.remoteAddress.address ?? '';
+      if (!await _isNetworkAllowed(remoteIpCheck)) {
+        await _writeJson(request, 403, <String, dynamic>{'error': 'NETWORK_NOT_ALLOWED'});
+        return;
+      }
       if (path == '/api/auth/login' && request.method == 'POST') {
         await _handleLogin(request);
         return;

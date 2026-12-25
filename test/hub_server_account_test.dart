@@ -75,7 +75,7 @@ void main() {
       expect(session!.username, 'server');
     });
 
-    test('manager accounts are blocked from other devices, staff are not', () async {
+    test('manager accounts bind one device, staff are not restricted', () async {
       await auth.createUser(username: 'boss', password: 'secret123', role: UserRole.admin);
       await auth.createUser(
         username: 'branchboss',
@@ -83,18 +83,42 @@ void main() {
         role: UserRole.branch_manager,
       );
       await auth.createUser(username: 'cashier1', password: 'secret123', role: UserRole.cashier);
+      final bound = await hub.verifyLogin(
+        username: 'boss',
+        password: 'secret123',
+        deviceId: 'dev-phone',
+        deviceName: 'iPhone Manager',
+        fromServerDevice: false,
+      );
+      expect(bound, isNotNull);
+      expect(bound!.deviceId, 'dev-phone');
       await expectLater(
         hub.verifyLogin(
           username: 'boss',
           password: 'secret123',
-          deviceId: 'dev-phone',
+          deviceId: 'dev-other',
           fromServerDevice: false,
         ),
         throwsA(
           isA<HubLoginRejected>().having(
             (e) => e.code,
             'code',
-            'MANAGER_SERVER_DEVICE_ONLY',
+            'MANAGER_DEVICE_MISMATCH',
+          ),
+        ),
+      );
+      await expectLater(
+        hub.verifyLogin(
+          username: 'boss',
+          password: 'secret123',
+          deviceId: '',
+          fromServerDevice: false,
+        ),
+        throwsA(
+          isA<HubLoginRejected>().having(
+            (e) => e.code,
+            'code',
+            'MANAGER_DEVICE_ID_REQUIRED',
           ),
         ),
       );

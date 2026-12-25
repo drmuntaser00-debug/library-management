@@ -2,15 +2,20 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/app_strings.dart';
 import '../../l10n/lan_strings.dart';
+import '../../l10n/manager_account_strings.dart';
+import '../../l10n/multi_network_strings.dart';
 import '../../l10n/relay_strings.dart';
 import '../../services/update/app_update_service.dart';
 import '../../theme/app_spacing.dart';
+import '../../widgets/app_card.dart';
 import '../../widgets/lan_settings_card.dart';
 import '../../widgets/printer_settings_card.dart';
 import '../../widgets/relay_settings_card.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/sync_settings_card.dart';
 import '../backup_center_screen.dart';
+import 'manager_account_screen.dart';
+import 'multi_network_screen.dart';
 import '../desktop/server_console_screen.dart';
 import '../update_screen.dart';
 
@@ -122,6 +127,45 @@ class _NetworkTab extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         const LanSettingsCard(),
+        const SizedBox(height: AppSpacing.xl),
+        SectionHeader(
+          title: multiNetworkText(strings, 'mn_title'),
+          icon: Icons.lan_outlined,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppCard(
+          child: Column(
+            children: <Widget>[
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.lan_outlined),
+                title: Text(
+                  multiNetworkText(strings, 'mn_title'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(multiNetworkText(strings, 'mn_entry_desc')),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const MultiNetworkScreen()),
+                ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.manage_accounts_outlined),
+                title: Text(
+                  managerAccountText(strings, 'mgr_title'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(managerAccountText(strings, 'mgr_desc')),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const ManagerAccountScreen()),
+                ),
+              ),
+            ],
+          ),
+        ),
         const SizedBox(height: AppSpacing.xxl),
       ],
     );

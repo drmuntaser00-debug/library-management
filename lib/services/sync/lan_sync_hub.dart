@@ -10,7 +10,9 @@ import '../../data/repositories/attendance_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../models/user.dart';
 import '../lan/lan_order_server.dart';
+import '../network/network_access_policy.dart';
 import '../security/password_hasher.dart';
+import 'manager_device_binding.dart';
 import 'hub_access_policy.dart';
 import 'hub_join_html.dart';
 import 'hub_permissions.dart';
@@ -309,9 +311,33 @@ class LanSyncHub {
     return requested == _deviceId;
   }
 
+  /// هل عنوان العميل مسموح بالوصول للسيرفر؟ (شبكة محلية خاصة افتراضياً،
+  /// أو النطاقات المحددة في إعدادات «الأجهزة المسموحة»).
+  Future<bool> isNetworkAllowed(String remoteAddress) async {
+    try {
+      final allowlist = await _settingsRepository.getString(
+        NetworkAccessPolicy.settingKey,
+        fallback: '',
+      );
+      return NetworkAccessPolicy.isAllowed(remoteAddress, allowlist: allowlist);
+    } catch (_) {
+      return NetworkAccessPolicy.isAllowed(remoteAddress);
+    }
+  }
+
   Future<void> _handle(HttpRequest request) async {
     try {
       final path = request.uri.path;
+      final remoteIpCheck = request.connectionInfo?.remoteAddress.address ?? '';
+      if (!await isNetworkAllowed(remoteIpCheck)) {
+        await _audit(
+          request,
+          'rejected_network',
+          'network not allowed ${SyncValidator.sanitizeText(remoteIpCheck)}',
+        );
+        await _writeJson(request, 403, <String, dynamic>{'error': 'NETWORK_NOT_ALLOWED'});
+        return;
+      }
       if ((path == '/join' || path == '/join/') && request.method == 'GET') {
         await _serveJoin(request);
         return;
@@ -848,17 +874,35 @@ class LanSyncHub {
           serverDeviceId: _deviceId,
           serverDeviceIdKnown: _deviceId.isNotEmpty,
         );
+    final hash = (row['password_hash'] as String?) ?? '';
+    final salt = (row['password_salt'] as String?) ?? '';
+    if (hash.isEmpty || !PasswordHasher.verify(password, salt, hash)) return null;
+    // حسابات المدير (غير حساب السيرفر) تتقيد بجهاز واحد غير جهاز السيرفر:
+    // أول دخول من جهاز يربط الجهاز، وأي جهاز تاني بيترفض.
+    var managerDeviceAllowed = false;
+    if (HubAccessPolicy.isManagerRole(role) &&
+        !onServerDevice &&
+        !HubServerAccount.isReservedUsername(trimmed)) {
+      final decision = await ManagerDeviceBindingStore(_settingsRepository).checkAndBind(
+        username: trimmed,
+        deviceId: deviceId,
+        deviceName: deviceName,
+        now: now,
+      );
+      if (!decision.allowed) {
+        throw HubLoginRejected(decision.code);
+      }
+      managerDeviceAllowed = true;
+    }
     final verdict = HubAccessPolicy.decideForUser(
       username: trimmed,
       role: role,
       fromServerDevice: onServerDevice,
+      managerDeviceAllowed: managerDeviceAllowed,
     );
     if (verdict != HubLoginVerdict.allowed) {
       throw HubLoginRejected(HubAccessPolicy.errorCode(verdict));
     }
-    final hash = (row['password_hash'] as String?) ?? '';
-    final salt = (row['password_salt'] as String?) ?? '';
-    if (hash.isEmpty || !PasswordHasher.verify(password, salt, hash)) return null;
     final fullName = (row['full_name'] as String?) ?? trimmed;
     final jobTitle = row['job_title'] as String?;
     final branchRaw = row['branch_id'];

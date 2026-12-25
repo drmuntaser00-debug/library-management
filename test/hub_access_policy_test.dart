@@ -68,6 +68,27 @@ void main() {
       );
     });
 
+    test('a manager bound to this device is allowed off the server device', () {
+      expect(
+        HubAccessPolicy.decide(
+          isServerAccount: false,
+          role: UserRole.admin,
+          fromServerDevice: false,
+          managerDeviceAllowed: true,
+        ),
+        HubLoginVerdict.allowed,
+      );
+      expect(
+        HubAccessPolicy.decide(
+          isServerAccount: true,
+          role: UserRole.superAdmin,
+          fromServerDevice: false,
+          managerDeviceAllowed: true,
+        ),
+        HubLoginVerdict.serverFromOtherDevice,
+      );
+    });
+
     test('error codes are stable', () {
       expect(
         HubAccessPolicy.errorCode(HubLoginVerdict.managerFromOtherDevice),

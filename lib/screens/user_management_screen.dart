@@ -8,6 +8,7 @@ import '../domain/verticals/role_templates.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/feature_strings.dart';
 import '../models/models.dart';
+import '../services/sync/hub_client_mode.dart';
 import '../state/app_settings_state.dart';
 import '../state/auth_state.dart';
 import '../state/branch_state.dart';
@@ -31,13 +32,25 @@ class UserManagementScreen extends StatefulWidget {
 
 class _UserManagementScreenState extends State<UserManagementScreen> {
   bool _loading = true;
+  bool _clientDevice = false;
   List<User> _users = <User>[];
   List<Branch> _branches = <Branch>[];
 
   @override
   void initState() {
     super.initState();
+    _loadDeviceMode();
     _load();
+  }
+
+  /// هل الجهاز ده عميل مربوط بسيرفر؟ لو اه، حسابات المدير العام مش بتتعمل
+  /// من هنا — بتتعمل من تطبيق «سيرفر الشبكة» بس.
+  Future<void> _loadDeviceMode() async {
+    try {
+      final config = await context.read<HubClientService>().loadConfig();
+      if (!mounted) return;
+      setState(() => _clientDevice = config.isClient && config.isConfigured);
+    } catch (_) {}
   }
 
   Future<void> _load() async {
@@ -66,6 +79,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     ];
     final unique = <UserRole>[];
     for (final role in roles) {
+      if (_clientDevice && role.isGeneralManager) continue;
       if (!unique.contains(role)) unique.add(role);
     }
     return unique;
@@ -365,6 +379,22 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     final roles = _availableRoles();
     return Column(
       children: <Widget>[
+        if (_clientDevice)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              decoration: BoxDecoration(
+                color: colors.infoSurface.withValues(alpha: 0.35),
+                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+              ),
+              child: Text(
+                'حسابات المدير العام تُنشأ من تطبيق «سيرفر الشبكة» — هنا للموظفين ومديري الفروع فقط.',
+                style: TextStyle(color: colors.muted, fontSize: 12),
+              ),
+            ),
+          ),
         Padding(
           padding: AppSpacing.pagePadding,
           child: Row(

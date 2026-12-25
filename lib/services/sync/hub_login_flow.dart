@@ -40,6 +40,10 @@ String hubLoginErrorKey(String? code) {
       return 'hub_login_err_unreachable';
     case 'MANAGER_SERVER_DEVICE_ONLY':
       return 'hub_login_err_manager_server_device_only';
+    case 'MANAGER_DEVICE_MISMATCH':
+      return 'hub_login_err_manager_device_mismatch';
+    case 'MANAGER_DEVICE_ID_REQUIRED':
+      return 'hub_login_err_manager_device_id_required';
     case 'SERVER_ACCOUNT_SERVER_DEVICE_ONLY':
       return 'hub_login_err_server_account_device_only';
     case 'RATE_LIMITED':
