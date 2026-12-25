@@ -287,7 +287,7 @@
             "timeout": 15,
             "entrypoint": "src/main.js",
             "commands": "npm install --omit=dev",
-            "ignore": "node_modules\ntest\nsetup.mjs\nschema.mjs\nkeygen.js",
+            "ignore": "node_modules\ntest\nsetup.mjs\nschema.mjs\nsmoke.mjs\nkeygen.js",
             "path": "functions/licensing"
         }
     ],

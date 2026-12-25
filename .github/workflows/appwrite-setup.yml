@@ -73,6 +73,10 @@ jobs:
         run: |
           appwrite push function --function-id licensing --force 2>&1 | tee /tmp/deploy.log
           ! grep -q "Error" /tmp/deploy.log
+      - name: Smoke test the live function
+        if: steps.keys.outputs.keys_changed != 'true'
+        working-directory: functions/licensing
+        run: node smoke.mjs
       - name: Put the public key in the apps and rebuild
         if: steps.keys.outputs.keys_changed == 'true'
         env:
@@ -85,3 +89,9 @@ jobs:
           git push origin HEAD:main
           git push origin HEAD:feat/saas-platform || true
           gh workflow run release.yml --ref main
+      - name: Smoke test with the new key
+        if: steps.keys.outputs.keys_changed == 'true'
+        working-directory: functions/licensing
+        run: |
+          git -C "$GITHUB_WORKSPACE" log -1 --oneline
+          node smoke.mjs
