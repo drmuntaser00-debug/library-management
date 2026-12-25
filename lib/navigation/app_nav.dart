@@ -143,7 +143,8 @@ class AppNavGroupData {
   final List<AppNavEntry> entries;
 }
 
-/// ترتيب واضح للأدوات: كل حاجة في مجموعة واحدة بدل التشتيت بين الأدوات والمزايا والإعدادات.
+/// ترتيب واضح للقائمة الجانبية: كل مجموعة بترتيب منطقي من الأهم للأقل،
+/// وأيقونة مميزة لكل شاشة (مفيش تكرار بين الاختصارات).
 final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
   AppNavGroupData(AppNavGroup.home, <AppNavEntry>[
     AppNavEntry.section(
@@ -160,13 +161,11 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       icon: Icons.point_of_sale_outlined,
       section: HomeSection.pos,
     ),
-    AppNavEntry.page(
-      id: 'daily_summary',
-      titleKey: 'nav_daily_summary',
-      icon: Icons.summarize_outlined,
-      permission: AppPermission.manageSales,
-      gatedBySection: HomeSection.pos,
-      builder: (_) => const DailySummaryScreen(),
+    AppNavEntry.section(
+      id: 'tables',
+      titleKey: 'nav_tables',
+      icon: Icons.table_restaurant_outlined,
+      section: HomeSection.tables,
     ),
     AppNavEntry.page(
       id: 'orders',
@@ -177,16 +176,18 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       builder: (_) => const OrdersScreen(),
     ),
     AppNavEntry.section(
-      id: 'tables',
-      titleKey: 'nav_tables',
-      icon: Icons.table_restaurant_outlined,
-      section: HomeSection.tables,
-    ),
-    AppNavEntry.section(
       id: 'sales',
       titleKey: 'nav_sales',
       icon: Icons.receipt_outlined,
       section: HomeSection.sales,
+    ),
+    AppNavEntry.page(
+      id: 'daily_summary',
+      titleKey: 'nav_daily_summary',
+      icon: Icons.summarize_outlined,
+      permission: AppPermission.manageSales,
+      gatedBySection: HomeSection.pos,
+      builder: (_) => const DailySummaryScreen(),
     ),
   ]),
   AppNavGroupData(AppNavGroup.inventory, <AppNavEntry>[
@@ -196,25 +197,33 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       icon: Icons.inventory_2_outlined,
       section: HomeSection.products,
     ),
+    AppNavEntry.page(
+      id: 'product_images',
+      titleKey: 'nav_product_images',
+      icon: Icons.image_outlined,
+      permission: AppPermission.manageProducts,
+      gatedBySection: HomeSection.products,
+      builder: (_) => const ProductImagesScreen(),
+    ),
     AppNavEntry.section(
       id: 'inventory',
       titleKey: 'nav_inventory',
       icon: Icons.swap_vert_circle_outlined,
       section: HomeSection.inventory,
     ),
+    AppNavEntry.page(
+      id: 'stocktake',
+      titleKey: 'nav_stocktake',
+      icon: Icons.qr_code_2,
+      permission: AppPermission.manageInventory,
+      gatedBySection: HomeSection.inventory,
+      builder: (_) => const StocktakeScreen(),
+    ),
     AppNavEntry.section(
       id: 'purchases',
       titleKey: 'nav_purchases',
       icon: Icons.local_shipping_outlined,
       section: HomeSection.purchases,
-    ),
-    AppNavEntry.page(
-      id: 'stocktake',
-      titleKey: 'nav_stocktake',
-      icon: Icons.qr_code_scanner,
-      permission: AppPermission.manageInventory,
-      gatedBySection: HomeSection.inventory,
-      builder: (_) => const StocktakeScreen(),
     ),
     AppNavEntry.page(
       id: 'supplier_docs',
@@ -224,14 +233,6 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       gatedBySection: HomeSection.purchases,
       builder: (_) => const SupplierDocsScreen(),
     ),
-    AppNavEntry.page(
-      id: 'product_images',
-      titleKey: 'nav_product_images',
-      icon: Icons.image_outlined,
-      permission: AppPermission.manageProducts,
-      gatedBySection: HomeSection.products,
-      builder: (_) => const ProductImagesScreen(),
-    ),
   ]),
   AppNavGroupData(AppNavGroup.customers, <AppNavEntry>[
     AppNavEntry.section(
@@ -239,26 +240,6 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       titleKey: 'nav_clients',
       icon: Icons.people_alt_outlined,
       section: HomeSection.clients,
-    ),
-    AppNavEntry.section(
-      id: 'debts',
-      titleKey: 'nav_debts',
-      icon: Icons.account_balance_wallet_outlined,
-      section: HomeSection.debts,
-    ),
-    AppNavEntry.page(
-      id: 'cheques',
-      titleKey: 'nav_cheques',
-      icon: Icons.request_quote_outlined,
-      permission: AppPermission.manageDebts,
-      gatedBySection: HomeSection.debts,
-      builder: (_) => const ChequesInstallmentsScreen(),
-    ),
-    AppNavEntry.section(
-      id: 'loyalty',
-      titleKey: 'nav_loyalty',
-      icon: Icons.card_giftcard_outlined,
-      section: HomeSection.loyalty,
     ),
     AppNavEntry.page(
       id: 'customer_groups',
@@ -274,6 +255,26 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       icon: Icons.card_membership_outlined,
       section: HomeSection.plans,
     ),
+    AppNavEntry.section(
+      id: 'loyalty',
+      titleKey: 'nav_loyalty',
+      icon: Icons.card_giftcard_outlined,
+      section: HomeSection.loyalty,
+    ),
+    AppNavEntry.section(
+      id: 'debts',
+      titleKey: 'nav_debts',
+      icon: Icons.account_balance_wallet_outlined,
+      section: HomeSection.debts,
+    ),
+    AppNavEntry.page(
+      id: 'cheques',
+      titleKey: 'nav_cheques',
+      icon: Icons.credit_score_outlined,
+      permission: AppPermission.manageDebts,
+      gatedBySection: HomeSection.debts,
+      builder: (_) => const ChequesInstallmentsScreen(),
+    ),
   ]),
   AppNavGroupData(AppNavGroup.kitchen, <AppNavEntry>[
     AppNavEntry.section(
@@ -281,14 +282,6 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       titleKey: 'nav_kitchen',
       icon: Icons.soup_kitchen_outlined,
       section: HomeSection.kitchen,
-    ),
-    AppNavEntry.page(
-      id: 'kiosk',
-      titleKey: 'nav_kiosk',
-      icon: Icons.point_of_sale_outlined,
-      permission: AppPermission.manageSettings,
-      gatedBySection: HomeSection.pos,
-      builder: (_) => const KioskScreen(),
     ),
     AppNavEntry.page(
       id: 'waiter',
@@ -299,9 +292,17 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       builder: (_) => const WaiterModeScreen(),
     ),
     AppNavEntry.page(
+      id: 'kiosk',
+      titleKey: 'nav_kiosk',
+      icon: Icons.kiosk_outlined,
+      permission: AppPermission.manageSettings,
+      gatedBySection: HomeSection.pos,
+      builder: (_) => const KioskScreen(),
+    ),
+    AppNavEntry.page(
       id: 'customer_display',
       titleKey: 'nav_customer_display',
-      icon: Icons.desktop_windows_outlined,
+      icon: Icons.monitor_outlined,
       permission: AppPermission.manageSettings,
       gatedBySection: HomeSection.pos,
       builder: (_) => const CustomerDisplayScreen(),
@@ -347,7 +348,7 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
     AppNavEntry.page(
       id: 'accounting',
       titleKey: 'nav_accounting',
-      icon: Icons.account_balance_wallet_outlined,
+      icon: Icons.account_balance_outlined,
       permission: AppPermission.viewReports,
       gatedBySection: HomeSection.reports,
       builder: (_) => const AccountingScreen(),
@@ -386,19 +387,13 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       icon: Icons.build_outlined,
       section: HomeSection.tools,
     ),
-    AppNavEntry.section(
-      id: 'backup',
-      titleKey: 'nav_backup',
-      icon: Icons.backup_outlined,
-      section: HomeSection.backup,
-    ),
     AppNavEntry.page(
-      id: 'public_backup',
-      titleKey: 'nav_public_backup',
-      icon: Icons.folder_shared_outlined,
-      permission: AppPermission.manageData,
-      gatedBySection: HomeSection.backup,
-      builder: (_) => const PublicBackupScreen(),
+      id: 'erp_extras',
+      titleKey: 'nav_erp_extras',
+      icon: Icons.tune,
+      permission: AppPermission.manageTools,
+      gatedBySection: HomeSection.tools,
+      builder: (_) => const ErpSettingsScreen(),
     ),
     AppNavEntry.page(
       id: 'notifications',
@@ -414,13 +409,19 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       permission: AppPermission.manageSettings,
       builder: (_) => const NotificationsScreen(initialTab: 1),
     ),
+    AppNavEntry.section(
+      id: 'backup',
+      titleKey: 'nav_backup',
+      icon: Icons.backup_outlined,
+      section: HomeSection.backup,
+    ),
     AppNavEntry.page(
-      id: 'study_cafe',
-      titleKey: 'nav_study_cafe',
-      icon: Icons.local_library_outlined,
-      permission: AppPermission.manageSales,
-      when: (template) => template.id == BusinessTemplate.studyCafe.id,
-      builder: (_) => const StudyCafeHomeScreen(),
+      id: 'public_backup',
+      titleKey: 'nav_public_backup',
+      icon: Icons.folder_shared_outlined,
+      permission: AppPermission.manageData,
+      gatedBySection: HomeSection.backup,
+      builder: (_) => const PublicBackupScreen(),
     ),
     AppNavEntry.page(
       id: 'tv',
@@ -431,12 +432,12 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       builder: (_) => const TvDashboardScreen(),
     ),
     AppNavEntry.page(
-      id: 'erp_extras',
-      titleKey: 'nav_erp_extras',
-      icon: Icons.tune,
-      permission: AppPermission.manageTools,
-      gatedBySection: HomeSection.tools,
-      builder: (_) => const ErpSettingsScreen(),
+      id: 'study_cafe',
+      titleKey: 'nav_study_cafe',
+      icon: Icons.local_library_outlined,
+      permission: AppPermission.manageSales,
+      when: (template) => template.id == BusinessTemplate.studyCafe.id,
+      builder: (_) => const StudyCafeHomeScreen(),
     ),
   ]),
   AppNavGroupData(AppNavGroup.settings, <AppNavEntry>[
@@ -453,17 +454,9 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       section: HomeSection.data,
     ),
     AppNavEntry.page(
-      id: 'license_alerts',
-      titleKey: 'nav_license_alerts',
-      icon: Icons.verified_outlined,
-      permission: AppPermission.manageSettings,
-      gatedBySection: HomeSection.settings,
-      builder: (_) => const LicenseAlertsScreen(),
-    ),
-    AppNavEntry.page(
       id: 'hub_mode',
       titleKey: 'nav_hub_mode',
-      icon: Icons.dns_outlined,
+      icon: Icons.router_outlined,
       permission: AppPermission.manageSettings,
       gatedBySection: HomeSection.settings,
       builder: (_) => const HubModeScreen(),
@@ -480,10 +473,18 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
     AppNavEntry.page(
       id: 'plan_license',
       titleKey: 'nav_plan_license',
-      icon: Icons.workspace_premium_outlined,
+      icon: Icons.verified_outlined,
       permission: AppPermission.manageSettings,
       gatedBySection: HomeSection.settings,
       builder: (_) => const PlanLicenseScreen(),
+    ),
+    AppNavEntry.page(
+      id: 'license_alerts',
+      titleKey: 'nav_license_alerts',
+      icon: Icons.warning_amber_outlined,
+      permission: AppPermission.manageSettings,
+      gatedBySection: HomeSection.settings,
+      builder: (_) => const LicenseAlertsScreen(),
     ),
     AppNavEntry.page(
       id: 'app_lock',

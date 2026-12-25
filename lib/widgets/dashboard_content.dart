@@ -1,17 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/database/app_database.dart';
+import '../data/repositories/accounting_repository.dart';
+import '../data/repositories/attendance_repository.dart';
 import '../data/repositories/employee_repository.dart';
 import '../data/repositories/product_batch_repository.dart';
 import '../data/repositories/product_repository.dart';
 import '../data/repositories/sales_repository.dart';
 import '../data/repositories/subscriber_repository.dart';
 import '../l10n/app_strings.dart';
-import '../l10n/erp_strings.dart';
 import '../l10n/attendance_shortcut_strings.dart';
+import '../l10n/dashboard_strings.dart';
+import '../l10n/erp_strings.dart';
 import '../models/models.dart';
 import '../navigation/home_section.dart';
 import '../screens/attendance_checkin_screen.dart';
+import '../services/accounting/ledger.dart';
+import '../services/analytics/daily_series.dart';
 import '../services/analytics/due_subscribers.dart';
 import '../services/analytics/insights.dart';
 import '../services/analytics/stock_alerts.dart';
@@ -27,14 +33,13 @@ import '../theme/app_spacing.dart';
 import '../utils/formatters.dart';
 import 'app_bar_chart.dart';
 import 'app_card.dart';
-import 'app_map_section.dart';
 import 'error_state.dart';
 import 'loading_state.dart';
-import 'quick_action_grid.dart';
 import 'section_header.dart';
 import 'stat_card.dart';
 import 'status_badge.dart';
 
+/// لوحة التحكم: معلومات ورسوم ومؤشرات فقط (بدون اختصارات — الاختصارات كلها في القائمة الجانبية).
 class DashboardContent extends StatefulWidget {
   const DashboardContent({
     super.key,
@@ -60,9 +65,13 @@ class _DashboardContentState extends State<DashboardContent>
   List<Sale> _sales = <Sale>[];
   List<SaleItem> _items = <SaleItem>[];
   List<ProductBatch> _expiring = <ProductBatch>[];
+  List<DailyTotal> _weekly = <DailyTotal>[];
+  List<AttendanceRecord> _attendanceToday = <AttendanceRecord>[];
   Map<String, double> _monthly = <String, double>{};
   int _employeesTotal = 0;
   int _employeesActive = 0;
+  int _attendanceCheckedIn = 0;
+  double _monthExpenses = 0;
 
   @override
   void initState() {
@@ -95,12 +104,23 @@ class _DashboardContentState extends State<DashboardContent>
       final productRepo = context.read<ProductRepository>();
       final salesRepo = context.read<SalesRepository>();
       final employeeRepo = context.read<EmployeeRepository>();
+      final database = context.read<AppDatabase>();
+      final attendanceRepo = context.read<AttendanceRepository>();
       final tracksExpiry = context.read<AppSettingsState>().business.tracksExpiry;
+      final now = DateTime.now();
+      final todayStart = DateTime(now.year, now.month, now.day);
+      final tomorrowStart = DateTime(now.year, now.month, now.day + 1);
+      final weekStart = DateTime(now.year, now.month, now.day - 6);
       final subscribers = await subscriberRepo.list(branchId: branchId);
       final products = await productRepo.list(branchId: branchId);
       final sales = await salesRepo.listSales(
         branchId: branchId,
         limit: 300,
+        completedOnly: true,
+      );
+      final weekSales = await salesRepo.listSales(
+        branchId: branchId,
+        from: weekStart,
         completedOnly: true,
       );
       final items = await salesRepo.listAllItems(branchId: branchId, completedOnly: true);
@@ -119,6 +139,32 @@ class _DashboardContentState extends State<DashboardContent>
         employeesTotal = 0;
         employeesActive = 0;
       }
+      var monthExpenses = 0.0;
+      try {
+        final expenses = await AccountingRepository(database).listExpenses(
+          branchId: branchId,
+          month: DateTime(now.year, now.month),
+        );
+        monthExpenses = totalExpenses(expenses);
+      } catch (_) {
+        monthExpenses = 0;
+      }
+      var attendanceToday = <AttendanceRecord>[];
+      try {
+        attendanceToday = await attendanceRepo.list(
+          from: todayStart,
+          to: tomorrowStart,
+          limit: 200,
+        );
+      } catch (_) {
+        attendanceToday = <AttendanceRecord>[];
+      }
+      final checkedInKeys = <String>{};
+      for (final record in attendanceToday) {
+        if (!record.isCheckIn) continue;
+        checkedInKeys.add(record.userId?.toString() ?? record.username ?? record.userName);
+      }
+      final weekly = buildDailySeries(weekSales, days: 7, reference: now);
       await financial.loadFinancialOverview();
       if (!mounted) return;
       setState(() {
@@ -128,6 +174,10 @@ class _DashboardContentState extends State<DashboardContent>
         _items = items;
         _monthly = monthly;
         _expiring = expiring;
+        _weekly = weekly;
+        _attendanceToday = attendanceToday;
+        _attendanceCheckedIn = checkedInKeys.length;
+        _monthExpenses = monthExpenses;
         _employeesTotal = employeesTotal;
         _employeesActive = employeesActive;
         _error = null;
@@ -178,6 +228,9 @@ class _DashboardContentState extends State<DashboardContent>
     }
   }
 
+  String _timeLabel(DateTime at) =>
+      '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+
   @override
   Widget build(BuildContext context) {
     final strings = context.s;
@@ -186,6 +239,11 @@ class _DashboardContentState extends State<DashboardContent>
     final colors = AppColors.of(context);
     final user = context.watch<AuthState>().currentUser;
     final sections = visibleSectionsFor(user, settings.business);
+    final showSales = sections.contains(HomeSection.pos) ||
+        sections.contains(HomeSection.sales) ||
+        sections.contains(HomeSection.reports) ||
+        (sections.contains(HomeSection.dashboard) && widget.showFinancials);
+    final showEmployees = sections.contains(HomeSection.employees);
 
     if (_loading) return LoadingState(message: strings.t('loading'));
     if (_error != null) {
@@ -206,6 +264,7 @@ class _DashboardContentState extends State<DashboardContent>
       saleItems: _items,
     );
     final top = topProductsByQuantity(_items, limit: 5);
+    final hasWeekly = _weekly.any((d) => d.total > 0);
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -236,7 +295,116 @@ class _DashboardContentState extends State<DashboardContent>
             _attendanceShortcutCard(context, strings, colors),
             const SizedBox(height: AppSpacing.xl),
           ],
-          _kpiGrid(strings, financial, colors, activeCount, outCount, lowCount, settings, sections),
+          _kpiGrid(
+            strings,
+            financial,
+            colors,
+            activeCount,
+            outCount,
+            lowCount,
+            settings,
+            sections,
+            _monthExpenses,
+            _attendanceCheckedIn,
+          ),
+          if (showSales && hasWeekly) ...<Widget>[
+            const SizedBox(height: AppSpacing.xl),
+            SectionHeader(
+              title: dashboardText(strings, 'dashboard_revenue_daily_title'),
+              icon: Icons.show_chart,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            AppCard(
+              child: AppBarChart(
+                color: colors.success,
+                bars: <ChartBar>[
+                  for (final day in _weekly) ChartBar(label: day.label, value: day.total),
+                ],
+              ),
+            ),
+          ],
+          if (showSales && _monthly.isNotEmpty) ...<Widget>[
+            const SizedBox(height: AppSpacing.xl),
+            SectionHeader(title: strings.t('revenue_chart_title'), icon: Icons.calendar_month_outlined),
+            const SizedBox(height: AppSpacing.sm),
+            AppCard(
+              child: AppBarChart(
+                bars: <ChartBar>[
+                  for (final entry in _monthly.entries) ChartBar(label: entry.key, value: entry.value),
+                ],
+              ),
+            ),
+          ],
+          if (top.isNotEmpty) ...<Widget>[
+            const SizedBox(height: AppSpacing.xl),
+            SectionHeader(
+              title: dashboardText(strings, 'dashboard_best_products_title'),
+              icon: Icons.bar_chart,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            AppCard(
+              child: AppBarChart(
+                color: colors.warning,
+                bars: <ChartBar>[
+                  for (final product in top) ChartBar(label: product.name, value: product.quantity),
+                ],
+              ),
+            ),
+          ],
+          if (insights.isNotEmpty) ...<Widget>[
+            const SizedBox(height: AppSpacing.xl),
+            SectionHeader(title: strings.t('insights_title'), icon: Icons.auto_awesome_outlined),
+            const SizedBox(height: AppSpacing.sm),
+            AppCard(
+              child: Column(
+                children: <Widget>[
+                  for (final insight in insights)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Icon(Icons.circle, size: 8, color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text(_insightText(strings, insight))),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          if (showEmployees && _attendanceToday.isNotEmpty) ...<Widget>[
+            const SizedBox(height: AppSpacing.xl),
+            SectionHeader(
+              title: dashboardText(strings, 'dashboard_attendance_section_title'),
+              icon: Icons.fingerprint,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            AppCard(
+              child: Column(
+                children: <Widget>[
+                  for (final record in _attendanceToday.take(6))
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      leading: Icon(
+                        record.isCheckIn ? Icons.login : Icons.logout,
+                        color: record.isCheckIn ? colors.success : colors.warning,
+                      ),
+                      title: Text(
+                        record.userName.trim().isEmpty
+                            ? (record.username ?? '')
+                            : record.userName,
+                      ),
+                      subtitle: Text(
+                        '${record.isCheckIn ? dashboardText(strings, 'dashboard_attendance_in') : dashboardText(strings, 'dashboard_attendance_out')} • ${_timeLabel(record.at)}',
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
           if (_expiring.isNotEmpty) ...<Widget>[
             const SizedBox(height: AppSpacing.xl),
             SectionHeader(
@@ -271,47 +439,6 @@ class _DashboardContentState extends State<DashboardContent>
                         color: batch.isExpired ? colors.danger : colors.warning,
                       ),
                     ),
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: AppSpacing.xl),
-          SectionHeader(title: strings.t('quick_actions'), icon: Icons.bolt_outlined),
-          const SizedBox(height: AppSpacing.sm),
-          _quickActions(strings, colors, sections),
-          const SizedBox(height: AppSpacing.xl),
-          AppMapSection(onOpen: widget.onOpen),
-          if (insights.isNotEmpty) ...<Widget>[
-            const SizedBox(height: AppSpacing.xl),
-            SectionHeader(title: strings.t('insights_title'), icon: Icons.auto_awesome_outlined),
-            const SizedBox(height: AppSpacing.sm),
-            AppCard(
-              child: Column(
-                children: <Widget>[
-                  for (final insight in insights)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Icon(Icons.circle, size: 8, color: Theme.of(context).colorScheme.primary),
-                          const SizedBox(width: 10),
-                          Expanded(child: Text(_insightText(strings, insight))),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-          if (_monthly.isNotEmpty) ...<Widget>[
-            const SizedBox(height: AppSpacing.xl),
-            SectionHeader(title: strings.t('revenue_chart_title'), icon: Icons.show_chart),
-            const SizedBox(height: AppSpacing.sm),
-            AppCard(
-              child: AppBarChart(
-                bars: <ChartBar>[
-                  for (final entry in _monthly.entries) ChartBar(label: entry.key, value: entry.value),
                 ],
               ),
             ),
@@ -367,25 +494,6 @@ class _DashboardContentState extends State<DashboardContent>
                         Formatters.money(sale.totalAmount),
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-          if (top.isNotEmpty) ...<Widget>[
-            const SizedBox(height: AppSpacing.xl),
-            SectionHeader(title: strings.t('top_products_title'), icon: Icons.star_outline),
-            const SizedBox(height: AppSpacing.sm),
-            AppCard(
-              child: Column(
-                children: <Widget>[
-                  for (final product in top)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      leading: const Icon(Icons.inventory_2_outlined),
-                      title: Text(product.name),
-                      trailing: Text('${product.quantity.toStringAsFixed(0)}'),
                     ),
                 ],
               ),
@@ -459,12 +567,14 @@ class _DashboardContentState extends State<DashboardContent>
     int lowCount,
     AppSettingsState settings,
     List<HomeSection> sections,
+    double monthExpenses,
+    int attendanceCheckedIn,
   ) {
     final t = (String key) => settings.term(strings, key);
     final showSales = sections.contains(HomeSection.pos) ||
         sections.contains(HomeSection.sales) ||
         sections.contains(HomeSection.reports) ||
-        sections.contains(HomeSection.dashboard) && widget.showFinancials;
+        (sections.contains(HomeSection.dashboard) && widget.showFinancials);
     final showDebts = sections.contains(HomeSection.debts);
     final showSubscribers = sections.contains(HomeSection.clients);
     final showProducts = sections.contains(HomeSection.products) ||
@@ -484,6 +594,15 @@ class _DashboardContentState extends State<DashboardContent>
           icon: Icons.calendar_month_outlined,
           color: colors.info,
         ),
+        StatCard(
+          title: t('kpi_sales_count'),
+          value: '${financial.salesCount}',
+          icon: Icons.receipt_long_outlined,
+          color: colors.info,
+          subtitle: dashboardFormat(strings, 'dashboard_avg_sale', <String, Object>{
+            'amount': Formatters.money(financial.averageSale),
+          }),
+        ),
       ],
       if (widget.showFinancials) ...<Widget>[
         StatCard(
@@ -497,6 +616,12 @@ class _DashboardContentState extends State<DashboardContent>
           value: Formatters.money(financial.profit),
           icon: Icons.trending_up,
           color: colors.success,
+        ),
+        StatCard(
+          title: dashboardText(strings, 'dashboard_expenses_month'),
+          value: Formatters.money(monthExpenses),
+          icon: Icons.receipt_outlined,
+          color: colors.danger,
         ),
       ],
       if (showDebts)
@@ -515,7 +640,7 @@ class _DashboardContentState extends State<DashboardContent>
           color: colors.info,
           subtitle: strings.f('kpi_active_subscribers') + ': $activeCount',
         ),
-      if (showEmployees)
+      if (showEmployees) ...<Widget>[
         StatCard(
           title: t('kpi_employees'),
           value: '$_employeesTotal',
@@ -523,6 +648,16 @@ class _DashboardContentState extends State<DashboardContent>
           color: colors.info,
           subtitle: strings.f('kpi_employees_active', <String, Object>{'count': _employeesActive}),
         ),
+        StatCard(
+          title: dashboardText(strings, 'dashboard_attendance_today'),
+          value: '$attendanceCheckedIn',
+          icon: Icons.fingerprint,
+          color: colors.success,
+          subtitle: dashboardFormat(strings, 'dashboard_attendance_subtitle', <String, Object>{
+            'total': _employeesActive > 0 ? _employeesActive : _employeesTotal,
+          }),
+        ),
+      ],
       if (showProducts) ...<Widget>[
         StatCard(
           title: t('kpi_products'),
@@ -565,65 +700,5 @@ class _DashboardContentState extends State<DashboardContent>
         );
       },
     );
-  }
-
-  Widget _quickActions(
-    AppStrings strings,
-    AppColors colors,
-    List<HomeSection> sections,
-  ) {
-    final actions = <QuickAction>[
-      if (sections.contains(HomeSection.pos))
-        QuickAction(
-          icon: Icons.point_of_sale_outlined,
-          label: strings.t('nav_pos'),
-          color: colors.success,
-          onTap: () => widget.onOpen(HomeSection.pos),
-        ),
-      if (sections.contains(HomeSection.clients)) ...<QuickAction>[
-        QuickAction(
-          icon: Icons.person_add_alt_1_outlined,
-          label: strings.t('add_subscriber'),
-          color: colors.info,
-          onTap: () => widget.onOpen(HomeSection.clients),
-        ),
-        QuickAction(
-          icon: Icons.people_alt_outlined,
-          label: strings.t('nav_clients'),
-          color: Theme.of(context).colorScheme.primary,
-          onTap: () => widget.onOpen(HomeSection.clients),
-        ),
-      ],
-      if (sections.contains(HomeSection.debts))
-        QuickAction(
-          icon: Icons.account_balance_wallet_outlined,
-          label: strings.t('nav_debts'),
-          color: colors.danger,
-          onTap: () => widget.onOpen(HomeSection.debts),
-        ),
-      if (sections.contains(HomeSection.products))
-        QuickAction(
-          icon: Icons.inventory_2_outlined,
-          label: strings.t('nav_products'),
-          color: colors.warning,
-          onTap: () => widget.onOpen(HomeSection.products),
-        ),
-      if (widget.showAdminActions && sections.contains(HomeSection.reports))
-        QuickAction(
-          icon: Icons.insert_chart_outlined,
-          label: strings.t('nav_reports'),
-          color: colors.info,
-          onTap: () => widget.onOpen(HomeSection.reports),
-        ),
-      if (widget.showAdminActions && sections.contains(HomeSection.branches))
-        QuickAction(
-          icon: Icons.store_mall_directory_outlined,
-          label: strings.t('nav_branches'),
-          color: Theme.of(context).colorScheme.primary,
-          onTap: () => widget.onOpen(HomeSection.branches),
-        ),
-    ];
-    if (actions.isEmpty) return const SizedBox.shrink();
-    return QuickActionGrid(actions: actions);
   }
 }
