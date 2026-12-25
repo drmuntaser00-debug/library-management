@@ -29,7 +29,7 @@ flutter_analyze:
     - flutter --version
     - flutter pub get
     - flutter analyze
-  allow_failure: true
+  allow_failure: false
 
 # الاختبارات + تقرير JUnit لصفحة الـ MR + تقرير التغطية.
 flutter_test:
