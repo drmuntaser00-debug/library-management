@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/database/app_database.dart';
-import '../../domain/verticals/business_template.dart';
 import '../../l10n/app_strings.dart';
 import '../../l10n/platform_strings.dart';
 import '../../l10n/feature_strings.dart';
@@ -10,7 +9,6 @@ import '../../l10n/settings_hub_strings.dart';
 import '../../l10n/update_strings.dart';
 import '../../services/backup/backup_service.dart';
 import '../../state/app_events.dart';
-import '../../state/app_settings_state.dart';
 import '../../state/auth_state.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
@@ -19,36 +17,19 @@ import '../../widgets/app_page.dart';
 import '../../widgets/app_snackbar.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/section_header.dart';
-import '../accounting/accounting_screen.dart';
-import '../attendance_screen.dart';
 import '../audit_log_screen.dart';
 import '../backup_center_screen.dart';
-import '../branches_screen.dart';
 import '../data_overview_screen.dart';
-import '../employees_screen.dart';
 import '../erp_settings_screen.dart';
 import '../extras/app_lock_settings_screen.dart';
-import '../extras/cheques_installments_screen.dart';
-import '../extras/customer_groups_screen.dart';
 import '../extras/license_alerts_screen.dart';
-import '../extras/product_images_screen.dart';
-import '../extras/report_builder_screen.dart';
-import '../extras/shifts_screen.dart';
-import '../extras/stocktake_screen.dart';
-import '../extras/supplier_docs_screen.dart';
-import '../extras/tv_dashboard_screen.dart';
 import '../server_connection_screen.dart';
 import '../licensing/plan_license_screen.dart';
 import '../login_screen.dart';
-import '../loyalty_screen.dart';
 import '../notifications_screen.dart';
-import '../orders_screen.dart';
-import '../pos_screen.dart';
 import '../public_backup_screen.dart';
-import '../study_cafe/study_cafe_home_screen.dart';
-import '../subscription_plans_screen.dart';
 import '../system_settings_screen.dart';
-import '../tables_screen.dart';
+import '../tools_screen.dart';
 import '../tenant_subscription_screen.dart';
 import '../update_screen.dart';
 import '../user_management_screen.dart';
@@ -197,7 +178,7 @@ class SettingsHubScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = context.s;
-    final business = context.watch<AppSettingsState>().business;
+    // الإعدادات بس هنا: كل شاشات الشغل اليومي في القائمة الجانبية مرة واحدة.
     return ListView(
       padding: AppSpacing.pagePadding,
       children: <Widget>[
@@ -213,51 +194,49 @@ class SettingsHubScreen extends StatelessWidget {
           context,
           icon: Icons.tune,
           title: hubText(strings, 'sh_general'),
-          subtitle: hubText(strings, 'sh_general_sub'),
+          subtitle: platformText(strings, 'sh_general_sub2'),
           onTap: () => _pushSection(context, strings.t('settings_general'), const SystemSettingsScreen()),
         ),
         _tile(
           context,
-          icon: Icons.store_mall_directory_outlined,
-          title: hubText(strings, 'sh_branches'),
-          subtitle: hubText(strings, 'sh_branches_sub'),
-          onTap: () => _pushSection(context, hubText(strings, 'sh_branches'), const BranchesScreen()),
+          icon: Icons.notifications_active_outlined,
+          title: hubText(strings, 'sh_notifications'),
+          subtitle: hubText(strings, 'sh_notifications_sub'),
+          onTap: () => _push(context, const NotificationsScreen(initialTab: 2)),
+        ),
+        _section(context, platformText(strings, 'sh_section_account'), Icons.workspace_premium_outlined),
+        _tile(
+          context,
+          icon: Icons.workspace_premium_outlined,
+          title: hubText(strings, 'sh_subscription'),
+          subtitle: hubText(strings, 'sh_subscription_sub'),
+          onTap: () => _pushSection(
+            context,
+            hubText(strings, 'sh_subscription'),
+            const TenantSubscriptionScreen(),
+          ),
         ),
         _tile(
           context,
-          icon: Icons.storage_outlined,
-          title: hubText(strings, 'sh_data'),
-          subtitle: hubText(strings, 'sh_data_sub'),
-          onTap: () => _pushSection(context, hubText(strings, 'sh_data'), const DataOverviewScreen()),
+          icon: Icons.verified_outlined,
+          title: featureText(strings, 'license_title'),
+          subtitle: featureText(strings, 'license_tier_basic_desc'),
+          onTap: () => _push(context, const PlanLicenseScreen()),
         ),
-        _section(context, hubText(strings, 'sh_section_users'), Icons.people_alt_outlined),
+        _tile(
+          context,
+          icon: Icons.warning_amber_outlined,
+          title: strings.t('nav_license_alerts'),
+          subtitle: platformText(strings, 'sh_license_alerts_sub'),
+          onTap: () => _push(context, const LicenseAlertsScreen()),
+        ),
+        _section(context, platformText(strings, 'sh_section_security'), Icons.shield_outlined),
         _tile(
           context,
           icon: Icons.manage_accounts_outlined,
           title: hubText(strings, 'sh_users'),
-          subtitle: hubText(strings, 'sh_users_sub'),
+          subtitle: platformText(strings, 'sh_users_sub2'),
           onTap: () => _pushSection(context, hubText(strings, 'sh_users'), const UserManagementScreen()),
-        ),
-        _tile(
-          context,
-          icon: Icons.badge_outlined,
-          title: hubText(strings, 'sh_employees'),
-          subtitle: hubText(strings, 'sh_employees_sub'),
-          onTap: () => _pushSection(context, hubText(strings, 'sh_employees'), const EmployeesScreen()),
-        ),
-        _tile(
-          context,
-          icon: Icons.fingerprint,
-          title: hubText(strings, 'sh_attendance'),
-          subtitle: hubText(strings, 'sh_attendance_sub'),
-          onTap: () => _push(context, const AttendanceScreen()),
-        ),
-        _tile(
-          context,
-          icon: Icons.schedule_outlined,
-          title: strings.t('nav_shifts'),
-          subtitle: strings.t('nav_group_people_desc'),
-          onTap: () => _push(context, const ShiftsScreen()),
         ),
         _tile(
           context,
@@ -273,114 +252,7 @@ class SettingsHubScreen extends StatelessWidget {
           subtitle: hubText(strings, 'sh_privacy_sub'),
           onTap: () => _push(context, const AppLockSettingsScreen()),
         ),
-        _section(context, hubText(strings, 'sh_section_sales'), Icons.point_of_sale_outlined),
-        _tile(
-          context,
-          icon: Icons.point_of_sale_outlined,
-          title: hubText(strings, 'sh_pos'),
-          subtitle: hubText(strings, 'sh_pos_sub'),
-          onTap: () => _pushSection(context, strings.t('nav_pos'), const PosScreen()),
-        ),
-        _tile(
-          context,
-          icon: Icons.receipt_long_outlined,
-          title: strings.t('nav_orders'),
-          subtitle: strings.t('nav_group_sales_desc'),
-          onTap: () => _push(context, const OrdersScreen()),
-        ),
-        _tile(
-          context,
-          icon: Icons.table_restaurant_outlined,
-          title: hubText(strings, 'sh_tables'),
-          subtitle: hubText(strings, 'sh_tables_sub'),
-          onTap: () => _pushSection(context, hubText(strings, 'sh_tables'), const TablesScreen()),
-        ),
-        _tile(
-          context,
-          icon: Icons.request_quote_outlined,
-          title: strings.t('nav_cheques'),
-          subtitle: strings.t('nav_group_customers_desc'),
-          onTap: () => _push(context, const ChequesInstallmentsScreen()),
-        ),
-        _tile(
-          context,
-          icon: Icons.local_offer_outlined,
-          title: strings.t('nav_customer_groups'),
-          subtitle: strings.t('nav_customer_groups'),
-          onTap: () => _push(context, const CustomerGroupsScreen()),
-        ),
-        _tile(
-          context,
-          icon: Icons.card_membership_outlined,
-          title: hubText(strings, 'sh_plans'),
-          subtitle: hubText(strings, 'sh_plans_sub'),
-          onTap: () => _pushSection(context, hubText(strings, 'sh_plans'), const SubscriptionPlansScreen()),
-        ),
-        _tile(
-          context,
-          icon: Icons.card_giftcard_outlined,
-          title: hubText(strings, 'sh_loyalty'),
-          subtitle: hubText(strings, 'sh_loyalty_sub'),
-          onTap: () => _pushSection(context, hubText(strings, 'sh_loyalty'), const LoyaltyScreen()),
-        ),
-        _tile(
-          context,
-          icon: Icons.qr_code_scanner,
-          title: strings.t('nav_stocktake'),
-          subtitle: strings.t('nav_group_inventory_desc'),
-          onTap: () => _push(context, const StocktakeScreen()),
-        ),
-        _tile(
-          context,
-          icon: Icons.request_quote_outlined,
-          title: strings.t('nav_supplier_docs'),
-          subtitle: strings.t('nav_group_inventory_desc'),
-          onTap: () => _push(context, const SupplierDocsScreen()),
-        ),
-        _tile(
-          context,
-          icon: Icons.image_outlined,
-          title: strings.t('nav_product_images'),
-          subtitle: strings.t('nav_product_images'),
-          onTap: () => _push(context, const ProductImagesScreen()),
-        ),
-        _tile(
-          context,
-          icon: Icons.print_outlined,
-          title: hubText(strings, 'sh_printing'),
-          subtitle: hubText(strings, 'sh_printing_sub'),
-          onTap: () => _push(context, const ErpSettingsScreen()),
-        ),
-        _tile(
-          context,
-          icon: Icons.cloud_sync_outlined,
-          title: platformText(strings, 'conn_title'),
-          subtitle: platformText(strings, 'conn_network_moved'),
-          onTap: () => _push(context, const ServerConnectionScreen()),
-        ),
-        _section(context, hubText(strings, 'sh_section_accounting'), Icons.account_balance_wallet_outlined),
-        _tile(
-          context,
-          icon: Icons.account_balance_wallet_outlined,
-          title: hubText(strings, 'sh_accounting'),
-          subtitle: hubText(strings, 'sh_accounting_sub'),
-          onTap: () => _push(context, const AccountingScreen()),
-        ),
-        _tile(
-          context,
-          icon: Icons.table_chart_outlined,
-          title: strings.t('nav_report_builder'),
-          subtitle: strings.t('nav_group_finance_desc'),
-          onTap: () => _push(context, const ReportBuilderScreen()),
-        ),
-        _tile(
-          context,
-          icon: Icons.tv_outlined,
-          title: strings.t('nav_tv'),
-          subtitle: strings.t('nav_tv'),
-          onTap: () => _push(context, const TvDashboardScreen()),
-        ),
-        _section(context, hubText(strings, 'sh_section_system'), Icons.settings_suggest_outlined),
+        _section(context, platformText(strings, 'sh_section_data'), Icons.storage_outlined),
         _tile(
           context,
           icon: Icons.backup_outlined,
@@ -397,44 +269,34 @@ class SettingsHubScreen extends StatelessWidget {
         ),
         _tile(
           context,
-          icon: Icons.notifications_active_outlined,
-          title: hubText(strings, 'sh_notifications'),
-          subtitle: hubText(strings, 'sh_notifications_sub'),
-          onTap: () => _push(context, const NotificationsScreen(initialTab: 2)),
-        ),
-        if (business.id == BusinessTemplate.studyCafe.id)
-          _tile(
-            context,
-            icon: Icons.local_library_outlined,
-            title: strings.t('nav_study_cafe'),
-            subtitle: strings.t('nav_study_cafe'),
-            onTap: () => _push(context, const StudyCafeHomeScreen()),
-          ),
-        _tile(
-          context,
-          icon: Icons.verified_outlined,
-          title: strings.t('nav_license_alerts'),
-          subtitle: strings.t('nav_license_alerts'),
-          onTap: () => _push(context, const LicenseAlertsScreen()),
+          icon: Icons.file_download_outlined,
+          title: platformText(strings, 'sh_export'),
+          subtitle: platformText(strings, 'sh_export_sub'),
+          onTap: () => _pushSection(context, platformText(strings, 'sh_export'), const ToolsScreen()),
         ),
         _tile(
           context,
-          icon: Icons.workspace_premium_outlined,
-          title: featureText(strings, 'license_title'),
-          subtitle: featureText(strings, 'license_tier_basic_desc'),
-          onTap: () => _push(context, const PlanLicenseScreen()),
+          icon: Icons.storage_outlined,
+          title: hubText(strings, 'sh_data'),
+          subtitle: hubText(strings, 'sh_data_sub'),
+          onTap: () => _pushSection(context, hubText(strings, 'sh_data'), const DataOverviewScreen()),
+        ),
+        _section(context, platformText(strings, 'sh_section_connections'), Icons.hub_outlined),
+        _tile(
+          context,
+          icon: Icons.cloud_sync_outlined,
+          title: platformText(strings, 'conn_title'),
+          subtitle: platformText(strings, 'conn_network_moved'),
+          onTap: () => _push(context, const ServerConnectionScreen()),
         ),
         _tile(
           context,
-          icon: Icons.workspace_premium_outlined,
-          title: hubText(strings, 'sh_subscription'),
-          subtitle: hubText(strings, 'sh_subscription_sub'),
-          onTap: () => _pushSection(
-            context,
-            hubText(strings, 'sh_subscription'),
-            const TenantSubscriptionScreen(),
-          ),
+          icon: Icons.extension_outlined,
+          title: platformText(strings, 'sh_integrations'),
+          subtitle: platformText(strings, 'sh_integrations_sub'),
+          onTap: () => _push(context, const ErpSettingsScreen()),
         ),
+        _section(context, platformText(strings, 'sh_section_app'), Icons.info_outline),
         _tile(
           context,
           icon: Icons.system_update_alt,
@@ -451,19 +313,19 @@ class SettingsHubScreen extends StatelessWidget {
         ),
         _tile(
           context,
-          icon: Icons.delete_forever_outlined,
-          title: hubText(strings, 'sh_erase'),
-          subtitle: hubText(strings, 'sh_erase_sub'),
-          danger: true,
-          onTap: () => _eraseAllData(context),
-        ),
-        _tile(
-          context,
           icon: Icons.logout,
           title: strings.t('nav_logout'),
           subtitle: strings.t('settings_logout_hint'),
           danger: true,
           onTap: () => _logout(context),
+        ),
+        _tile(
+          context,
+          icon: Icons.delete_forever_outlined,
+          title: hubText(strings, 'sh_erase'),
+          subtitle: hubText(strings, 'sh_erase_sub'),
+          danger: true,
+          onTap: () => _eraseAllData(context),
         ),
         const SizedBox(height: AppSpacing.xxl),
       ],
