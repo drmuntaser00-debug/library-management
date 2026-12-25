@@ -10,6 +10,7 @@ import '../l10n/feature_strings.dart';
 import '../models/models.dart';
 import '../services/attendance/checkin_qr.dart';
 import '../services/lan/lan_order_server.dart';
+import '../services/platform/desktop_platform.dart';
 import '../services/printing/printer_service.dart';
 import '../services/sync/hub_client_mode.dart';
 import '../state/auth_state.dart';
@@ -69,7 +70,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       final records = await context.read<AttendanceRepository>().list(limit: 100);
       var biometrics = false;
       try {
-        biometrics = await _auth.isDeviceSupported() && await _auth.canCheckBiometrics;
+        biometrics = supportsBiometricAuth &&
+            await _auth.isDeviceSupported() &&
+            await _auth.canCheckBiometrics;
       } catch (_) {
         biometrics = false;
       }

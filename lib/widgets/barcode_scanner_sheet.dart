@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../l10n/app_strings.dart';
+import '../l10n/desktop_server_strings.dart';
 import '../l10n/erp_strings.dart';
+import '../services/platform/desktop_platform.dart';
 import '../theme/app_spacing.dart';
 
 /// نافذة مسح باركود بالكاميرا للهاتف. ترجع النص الممسوح.
@@ -31,6 +33,20 @@ class _BarcodeScannerSheetState extends State<BarcodeScannerSheet> {
   @override
   Widget build(BuildContext context) {
     final strings = context.s;
+    if (!supportsCameraScanner) {
+      return SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Text(
+              desktopServerText(strings, 'desktop_scan_desktop_unsupported'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ),
+      );
+    }
     return SafeArea(
       child: Column(
         children: <Widget>[

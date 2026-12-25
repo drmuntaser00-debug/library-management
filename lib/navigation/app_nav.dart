@@ -8,6 +8,7 @@ import '../screens/accounting/accounting_screen.dart';
 import '../screens/attendance_screen.dart';
 import '../screens/backup_center_screen.dart';
 import '../screens/customer_display_screen.dart';
+import '../screens/desktop/server_console_screen.dart';
 import '../screens/daily_summary_screen.dart';
 import '../screens/erp_settings_screen.dart';
 import '../screens/extras/app_lock_settings_screen.dart';
@@ -30,6 +31,7 @@ import '../screens/settings/about_app_screen.dart';
 import '../screens/study_cafe/study_cafe_home_screen.dart';
 import '../screens/update_screen.dart';
 import '../screens/waiter_mode_screen.dart';
+import '../services/platform/desktop_platform.dart';
 import '../services/security/permissions.dart';
 import '../state/app_settings_state.dart';
 import 'home_section.dart';
@@ -98,7 +100,8 @@ class AppNavEntry {
   })  : section = section,
         builder = null,
         gatedBySection = null,
-        when = null;
+        when = null,
+        desktopOnly = false;
 
   AppNavEntry.page({
     required this.id,
@@ -108,6 +111,7 @@ class AppNavEntry {
     this.permission,
     this.gatedBySection,
     this.when,
+    this.desktopOnly = false,
   }) : section = null;
 
   final String id;
@@ -118,9 +122,12 @@ class AppNavEntry {
   final AppPermission? permission;
   final HomeSection? gatedBySection;
   final bool Function(BusinessTemplate template)? when;
+  /// شاشة لويندوز بس (زي شاشة السيرفر للكمبيوتر).
+  final bool desktopOnly;
 
   bool isVisible(User? user, List<HomeSection> sections, BusinessTemplate template) {
     if (section != null) return sections.contains(section);
+    if (desktopOnly && !isDesktopPlatform) return false;
     if (gatedBySection != null && !sections.contains(gatedBySection)) return false;
     final requiredPermission = permission;
     if (requiredPermission != null && !can(user, requiredPermission)) return false;
@@ -460,6 +467,15 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       permission: AppPermission.manageSettings,
       gatedBySection: HomeSection.settings,
       builder: (_) => const HubModeScreen(),
+    ),
+    AppNavEntry.page(
+      id: 'server_console',
+      titleKey: 'nav_server_console',
+      icon: Icons.desktop_windows_outlined,
+      permission: AppPermission.manageSettings,
+      gatedBySection: HomeSection.settings,
+      desktopOnly: true,
+      builder: (_) => const ServerConsoleScreen(),
     ),
     AppNavEntry.page(
       id: 'plan_license',

@@ -10,6 +10,7 @@ import '../../data/repositories/product_repository.dart';
 import '../../l10n/app_strings.dart';
 import '../../l10n/extras_v5_strings.dart';
 import '../../models/models.dart';
+import '../../services/platform/desktop_platform.dart';
 import '../../services/product_image_storage.dart';
 import '../../state/branch_state.dart';
 import '../../theme/app_spacing.dart';
@@ -217,11 +218,12 @@ class _ProductImageCardState extends State<_ProductImageCard> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: Text(v5Text(strings, 'x5_pick_camera')),
-              onTap: () => Navigator.of(sheetContext).pop(ImageSource.camera),
-            ),
+            if (supportsCameraScanner)
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: Text(v5Text(strings, 'x5_pick_camera')),
+                onTap: () => Navigator.of(sheetContext).pop(ImageSource.camera),
+              ),
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
               title: Text(v5Text(strings, 'x5_pick_gallery')),

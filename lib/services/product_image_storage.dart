@@ -4,6 +4,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'platform/desktop_platform.dart';
+
 /// تخزين محلي لصور المنتجات: يفتح الكاميرا/المعرض وينسخ الصورة لمجلد التطبيق
 /// (Documents/product_images) ويرجع مسارها المحفوظ في products.image_url.
 class ProductImageStorage {
@@ -24,6 +26,7 @@ class ProductImageStorage {
   /// يختار صورة من الكاميرا أو المعرض وينسخها لمجلد التطبيق ويعيد مسارها،
   /// أو null لو المستخدم لغى الاختيار.
   static Future<String?> pick(ImageSource source) async {
+    if (source == ImageSource.camera && !supportsCameraScanner) return null;
     final picker = ImagePicker();
     final picked = await picker.pickImage(
       source: source,

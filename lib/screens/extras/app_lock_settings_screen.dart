@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../l10n/app_strings.dart';
 import '../../l10n/extras_v5_strings.dart';
+import '../../services/platform/desktop_platform.dart';
 import '../../services/security/app_lock_service.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/app_page.dart';
@@ -42,7 +43,9 @@ class _AppLockSettingsScreenState extends State<AppLockSettingsScreen> {
     final biometric = await _lock.biometricEnabled();
     var available = false;
     try {
-      available = await _auth.isDeviceSupported() && await _auth.canCheckBiometrics;
+      available = supportsBiometricAuth &&
+          await _auth.isDeviceSupported() &&
+          await _auth.canCheckBiometrics;
     } catch (_) {
       available = false;
     }

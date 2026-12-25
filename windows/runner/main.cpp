@@ -25,9 +25,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project);
-  Win32Window::Point origin(10, 10);
-  Win32Window::Size size(1280, 720);
-  if (!window.Create(L"library_management", origin, size)) {
+  Win32Window::Point origin(80, 60);
+  Win32Window::Size size(1280, 800);
+  if (!window.Create(L"Library Manager - Server", origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);

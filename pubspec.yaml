@@ -67,6 +67,12 @@ dependencies:
   # اختيار ملف نسخة احتياطية من خارج التطبيق للاستعادة
   file_picker: ^10.1.0
 
+  # نسخة الكمبيوتر (ويندوز): مكتبة SQLite المحلية + أيقونة شريط النظام + النافذة + التشغيل التلقائي
+  sqlite3_flutter_libs: ^0.5.41
+  tray_manager: ^0.5.3
+  window_manager: ^0.5.2
+  launch_at_startup: ^0.5.1
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

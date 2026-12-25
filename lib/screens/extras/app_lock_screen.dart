@@ -6,6 +6,7 @@ import '../../data/database/app_database.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../l10n/app_strings.dart';
 import '../../l10n/extras_v5_strings.dart';
+import '../../services/platform/desktop_platform.dart';
 import '../../services/security/app_lock_service.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/app_text_field.dart';
@@ -43,7 +44,9 @@ class _AppLockScreenState extends State<AppLockScreen> {
   Future<void> _init() async {
     var biometrics = false;
     try {
-      biometrics = await _auth.isDeviceSupported() && await _auth.canCheckBiometrics;
+      biometrics = supportsBiometricAuth &&
+          await _auth.isDeviceSupported() &&
+          await _auth.canCheckBiometrics;
     } catch (_) {
       biometrics = false;
     }
