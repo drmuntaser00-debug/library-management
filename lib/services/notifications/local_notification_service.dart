@@ -41,7 +41,7 @@ class LocalNotificationService {
         requestSoundPermission: false,
       );
       await _plugin.initialize(
-        const InitializationSettings(android: android, iOS: darwin),
+        settings: const InitializationSettings(android: android, iOS: darwin),
         onDidReceiveNotificationResponse: _handleResponse,
       );
       await _ensureChannels();
@@ -200,14 +200,12 @@ class LocalNotificationService {
     try {
       final when = tz.TZDateTime.from(fireAt.toUtc(), tz.UTC);
       await _plugin.zonedSchedule(
-        id,
-        title,
-        body,
-        when,
-        _details(silent: silent, high: high),
+        id: id,
+        title: title,
+        body: body,
+        scheduledDate: when,
+        notificationDetails: _details(silent: silent, high: high),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
         payload: payload,
       );
       return true;
@@ -220,7 +218,7 @@ class LocalNotificationService {
     if (!_ready) await init();
     if (!_ready) return;
     try {
-      await _plugin.cancel(id);
+      await _plugin.cancel(id: id);
     } catch (_) {}
   }
 
@@ -244,7 +242,7 @@ class LocalNotificationService {
         ),
         iOS: const DarwinNotificationDetails(),
       );
-      await _plugin.show(_nextId++, title, body, details, payload: payload);
+      await _plugin.show(id: _nextId++, title: title, body: body, notificationDetails: details, payload: payload);
     } catch (_) {}
   }
 
