@@ -1,0 +1,53 @@
+name: Apply user audit patch
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download patch bundle
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o /tmp/audit_changes.tgz \
+            "https://github.com/drmuntaser00-debug/library-management/releases/download/scratch-audit-apply-1/audit_changes.tgz"
+          mkdir -p /tmp/audit_patch
+          tar xzf /tmp/audit_changes.tgz -C /tmp/audit_patch
+          ls /tmp/audit_patch
+
+      - name: Apply files and commit in logical commits
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          copy_group() {
+            group="$1"
+            while IFS= read -r f; do
+              [ -z "$f" ] && continue
+              mkdir -p "$(dirname "$f")"
+              cp "/tmp/audit_patch/$f" "$f"
+              git add "$f"
+            done < "/tmp/audit_patch/$group"
+          }
+          copy_group group1.txt
+          git commit -m "feat(audit): schema v11 app_session + actor columns, current actor, triggers with local time"
+          copy_group group2.txt
+          git commit -m "feat(audit): stamp acting user in repositories and sync validation"
+          copy_group group3.txt
+          git commit -m "feat(audit): user activity report screen, by-actor labels in screens/receipts, tests"
+          for i in 1 2 3 4; do
+            if git push origin HEAD:main; then break; fi
+            echo "push rejected, rebasing (attempt $i)"
+            git pull --rebase origin main
+          done
+          echo "COMMIT=$(git rev-parse HEAD)"
+          git log --oneline -4
