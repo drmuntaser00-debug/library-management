@@ -358,9 +358,13 @@ class _ServerShopTabState extends State<ServerShopTab> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Text(_s(context, 'srv_shop_body'), style: theme.textTheme.bodySmall),
+              const SizedBox(height: AppSpacing.md),
               TextField(controller: _name, decoration: InputDecoration(labelText: _s(context, 'srv_shop_name'))),
+              const SizedBox(height: AppSpacing.sm),
               TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: _s(context, 'srv_shop_phone'))),
+              const SizedBox(height: AppSpacing.sm),
               TextField(controller: _address, decoration: InputDecoration(labelText: _s(context, 'srv_shop_address'))),
+              const SizedBox(height: AppSpacing.sm),
               TextField(controller: _currency, decoration: InputDecoration(labelText: _s(context, 'srv_shop_currency'), hintText: _s(context, 'srv_shop_currency_hint'))),
               const SizedBox(height: AppSpacing.sm),
               DropdownButtonFormField<String>(

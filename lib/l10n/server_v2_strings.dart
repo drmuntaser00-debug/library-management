@@ -104,7 +104,7 @@ const Map<String, String> _ar = <String, String>{
   'srv_on_backup_2': 'شغّل المفتاح تحت. لو النت قطع، التعديلات بتستنى على السيرفر وتطلع لما يرجع.',
   'srv_on_backup_3': 'فرع واحد على شبكة واحدة؟ مش محتاجها: النسخة المحلية في تبويب «النسخ الاحتياطي» كفاية.',
   'srv_on_backup_switch': 'شغّل النسخة الأونلاين ومزامنة الفروع',
-  'srv_on_backup_medical': 'ملفات المرضى الطبية (التشخيص والروشتات والفحوصات وبيانات المريض) ما بتطلعش على النت أبدًا. نسختها الاحتياطية محلية بس: فلاشة أو جهاز تاني على شبكة المحل.',
+  'srv_on_backup_medical': 'الملف الطبي للمريض (الزيارات والتشخيص والروشتات والفحوصات وتاريخ الميلاد) ما بيطلعش على النت. نسخته الاحتياطية محلية بس: فلاشة أو جهاز تاني على شبكة المحل. اسم المريض وتليفونه وفاتورته بيتنسخوا زي أي عميل.',
   'srv_on_store': 'المتجر الأونلاين',
   'srv_on_store_body': 'صفحة للمحل على النت يطلب منها العملاء. الطلب بيوصل للسيرفر كطلب لحد ما الموظف يقبله.',
   'srv_on_store_1': 'اربط الحساب السحابي.',
@@ -124,7 +124,7 @@ const Map<String, String> _ar = <String, String>{
   'srv_on_custom': 'متقدم: سيرفر مزامنة خاص',
   'srv_on_custom_body': 'لو عندك سيرفر مزامنة خاص بيك على النت بدل السحابة.',
   // النسخ الاحتياطي
-  'srv_backup_medical_note': 'النسخة المحلية فيها كل بيانات المحل، ومنها ملفات المرضى. احفظها على فلاشة أو جهاز تاني على شبكة المحل، وحط لها رقم سري. ملفات المرضى ما بتتنسخش على النت.',
+  'srv_backup_medical_note': 'النسخة المحلية فيها كل بيانات المحل، ومنها الملفات الطبية للمرضى. احفظها على فلاشة أو جهاز تاني على شبكة المحل، وحط لها رقم سري. الملفات الطبية ما بتتنسخش على النت.',
 };
 
 const Map<String, String> _en = <String, String>{
@@ -226,7 +226,7 @@ const Map<String, String> _en = <String, String>{
   'srv_on_backup_2': 'Turn on the switch below. If the internet drops, changes wait on the server and go when it returns.',
   'srv_on_backup_3': 'One branch on one network? You don\'t need it: the local backup under Backup is enough.',
   'srv_on_backup_switch': 'Turn on online backup and branch sync',
-  'srv_on_backup_medical': 'Patients\' medical files (diagnoses, prescriptions, tests and patient details) never go online. Their backup is local only: a USB drive or another device on the shop network.',
+  'srv_on_backup_medical': 'The patient\'s medical file (visits, diagnoses, prescriptions, tests and date of birth) never goes online. Its backup is local only: a USB drive or another device on the shop network. The patient\'s name, phone and bill are copied like any customer\'s.',
   'srv_on_store': 'Online store',
   'srv_on_store_body': 'A page for the shop where customers order. Orders reach the server as requests until staff accept them.',
   'srv_on_store_1': 'Link the cloud account.',
@@ -245,7 +245,7 @@ const Map<String, String> _en = <String, String>{
   'srv_on_updates_1': 'Tap Update in the top bar when online.',
   'srv_on_custom': 'Advanced: own sync server',
   'srv_on_custom_body': 'If you run your own sync server online instead of the cloud.',
-  'srv_backup_medical_note': 'The local backup holds all shop data, patients\' files included. Save it to a USB drive or another device on the shop network, with a PIN. Patients\' files are never copied online.',
+  'srv_backup_medical_note': 'The local backup holds all shop data, patients\' medical files included. Save it to a USB drive or another device on the shop network, with a PIN. Medical files are never copied online.',
 };
 
 String serverV2Text(AppStrings strings, String key) {

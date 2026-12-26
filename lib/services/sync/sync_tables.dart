@@ -40,6 +40,8 @@ class SyncTables {
     'medical_records',
     'prescription_items',
     'lab_orders',
+    // الزيارة فيها الإحالة والتحويل والحجز: بتفضل على شبكة العيادة.
+    'clinic_visits',
     // تاريخ الميلاد والنوع بيفضلوا على شبكة العيادة.
     'patient_profiles',
   };

@@ -276,7 +276,7 @@ void main() {
         for (final t in <String>['clinic_visits', 'medical_records', 'prescription_items', 'lab_orders'])
           <String, dynamic>{'entity': t, 'entityId': '1', 'operation': 'upsert', 'data': <String, dynamic>{'id': 1}},
       ]);
-      expect(store.tables, <String>['clinic_visits']);
+      expect(store.tables, isEmpty, reason: 'visits carry referrals and admissions, so they stay on the clinic network');
       await db.close();
     });
 
