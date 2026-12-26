@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/repositories/auth_repository.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/feature_strings.dart';
+import '../l10n/start_strings.dart';
 import '../services/sync/hub_client_mode.dart';
 import '../services/sync/hub_login_flow.dart';
 import '../domain/verticals/activity_layout.dart';
@@ -282,25 +283,10 @@ class _LoginScreenState extends State<LoginScreen> {
                           hubClientConfigured: _hubConfigured,
                           localUserCount: _localUserCount,
                         )) ...<Widget>[
-                      const SizedBox(height: AppSpacing.md),
-                      AppCard(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            Text(
-                              strings.t('first_account_note'),
-                              style: TextStyle(color: colors.muted, fontSize: 12.5),
-                            ),
-                            const SizedBox(height: AppSpacing.sm),
-                            AppSecondaryButton(
-                              label: featureText(strings, 'signup_first_admin'),
-                              icon: Icons.person_add_alt_1,
-                              expanded: true,
-                              onPressed: _isLoading ? null : _openSignup,
-                            ),
-                          ],
-                        ),
+                      _StartGuide(
+                        busy: _isLoading,
+                        onServer: _openHubLogin,
+                        onAlone: _openSignup,
                       ),
                     ],
                     if (_infoLoaded &&
@@ -328,7 +314,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: AppSpacing.sm),
                     ],
-                    if (_hubConfigured && _localUserCount == 0)
+                    if (_infoLoaded &&
+                        LocalAuthPolicy.allowLocalSignup(
+                          hubClientConfigured: _hubConfigured,
+                          localUserCount: _localUserCount,
+                        ))
+                      const SizedBox.shrink()
+                    else if (_hubConfigured && _localUserCount == 0)
                       AppPrimaryButton(
                         label: featureText(strings, 'hub_login_button'),
                         icon: Icons.dns_outlined,
@@ -349,6 +341,83 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+
+/// أول تشغيل: طريقتين واضحتين للدخول، وكلهم من غير نت.
+class _StartGuide extends StatelessWidget {
+  const _StartGuide({required this.busy, required this.onServer, required this.onAlone});
+
+  final bool busy;
+  final VoidCallback onServer;
+  final VoidCallback onAlone;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.s;
+    final colors = AppColors.of(context);
+    final theme = Theme.of(context);
+    String t(String key) => startText(strings, key);
+    Widget step(int n, String text) => Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text('$n. $text', style: theme.textTheme.bodySmall),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(t('start_title'), style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
+        const SizedBox(height: AppSpacing.xs),
+        Text(t('start_body'), style: TextStyle(color: colors.muted, fontSize: 12.5), textAlign: TextAlign.center),
+        const SizedBox(height: AppSpacing.md),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(children: <Widget>[
+                Icon(Icons.dns_outlined, color: colors.info),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(child: Text(t('start_server_title'), style: theme.textTheme.titleSmall)),
+              ]),
+              step(1, t('start_server_1')),
+              step(2, t('start_server_2')),
+              step(3, t('start_server_3')),
+              const SizedBox(height: AppSpacing.md),
+              AppPrimaryButton(
+                label: t('start_server_button'),
+                icon: Icons.qr_code_scanner,
+                expanded: true,
+                onPressed: busy ? null : onServer,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(children: <Widget>[
+                Icon(Icons.phone_android, color: colors.muted),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(child: Text(t('start_alone_title'), style: theme.textTheme.titleSmall)),
+              ]),
+              const SizedBox(height: 4),
+              Text(t('start_alone_body'), style: theme.textTheme.bodySmall),
+              const SizedBox(height: AppSpacing.md),
+              AppSecondaryButton(
+                label: t('start_alone_button'),
+                icon: Icons.person_add_alt_1,
+                expanded: true,
+                onPressed: busy ? null : onAlone,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(t('start_staff_hint'), style: TextStyle(color: colors.muted, fontSize: 12), textAlign: TextAlign.center),
+      ],
     );
   }
 }

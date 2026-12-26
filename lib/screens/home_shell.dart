@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import 'clinic/clinic_screen.dart';
 
-import '../domain/verticals/business_template.dart';
 import '../domain/verticals/job_titles.dart';
 import '../domain/verticals/role_templates.dart';
 import '../l10n/app_strings.dart';

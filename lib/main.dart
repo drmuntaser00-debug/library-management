@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,6 +37,7 @@ import 'services/notifications/notification_navigation.dart';
 import 'services/reminders/reminder_coordinator.dart';
 import 'services/printing/printer_service.dart';
 import 'services/cloud/cloud_account_service.dart';
+import 'services/cloud/online_services.dart';
 import 'services/sync/outbox_sync_service.dart';
 import 'services/sync/sync_realtime.dart';
 import 'services/sync/sync_service.dart';
@@ -161,19 +163,23 @@ Future<void> main() async {
     if (licenseController.isLocked) return null;
     return cloudAccount.remoteDataSource();
   };
-  void startCloudSync() {
-    if (cloudAccount.isSignedIn) {
+  // السحابة خدمة إضافية: النسخة الأونلاين ومزامنة الفروع بتشتغل بس لو المدير
+  // شغّلها، والشغل اليومي كله على السيرفر المحلي.
+  Future<void> startCloudSync() async {
+    final enabled = await OnlineServices.cloudSyncOn(settingsRepository);
+    if (cloudAccount.isSignedIn && enabled) {
       cloudAccount.startAutoSync(syncService.syncNow);
       syncService.syncNow();
     } else {
       cloudAccount.stopAutoSync();
     }
   }
+  OnlineServices.changed.addListener(() => unawaited(startCloudSync()));
   var cloudSignedIn = false;
   cloudAccount.addListener(() {
     if (cloudAccount.isSignedIn == cloudSignedIn) return;
     cloudSignedIn = cloudAccount.isSignedIn;
-    startCloudSync();
+    unawaited(startCloudSync());
   });
   cloudAccount.restore().catchError((_) {});
 

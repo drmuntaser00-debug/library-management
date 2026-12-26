@@ -7,6 +7,7 @@ import '../domain/verticals/business_template.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/feature_strings.dart';
 import '../l10n/platform_strings.dart';
+import '../l10n/start_strings.dart';
 import '../services/sync/hub_client_mode.dart';
 import '../services/sync/hub_login_flow.dart';
 import '../state/app_settings_state.dart';
@@ -167,7 +168,7 @@ class _SignupScreenState extends State<SignupScreen> {
                       children: <Widget>[
                         Icon(Icons.info_outline, color: colors.info),
                         const SizedBox(width: AppSpacing.sm),
-                        Expanded(child: Text(strings.t('first_account_note'))),
+                        Expanded(child: Text('${strings.t('first_account_note')}\n${startText(strings, 'signup_offline_note')}')),
                       ],
                     ),
                   ),
@@ -293,7 +294,11 @@ class _BusinessPicker extends StatelessWidget {
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.sm,
           children: <Widget>[
-            for (final template in BusinessTemplate.all)
+            for (final template in <BusinessTemplate>[
+              for (final id in const <String>['clinic', 'restaurant', 'study_cafe']) BusinessTemplate.byId(id),
+              for (final t in BusinessTemplate.all)
+                if (!const <String>['clinic', 'restaurant', 'study_cafe'].contains(t.id)) t,
+            ])
               SizedBox(
                 width: width,
                 child: Material(

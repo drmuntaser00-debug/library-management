@@ -1,34 +1,26 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_strings.dart';
-import '../../l10n/cloud_strings.dart';
-import '../../l10n/lan_strings.dart';
-import '../../l10n/manager_account_strings.dart';
-import '../../l10n/multi_network_strings.dart';
-import '../../l10n/relay_strings.dart';
 import '../../l10n/server_devices_strings.dart';
+import '../../l10n/server_v2_strings.dart';
 import '../../services/update/app_update_service.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/app_card.dart';
-import '../../widgets/lan_settings_card.dart';
-import '../../widgets/relay_settings_card.dart';
-import '../../widgets/section_header.dart';
-import '../../widgets/sync_settings_card.dart';
 import '../backup_center_screen.dart';
-import '../cloud_account_screen.dart';
-import 'manager_account_screen.dart';
 import 'server_devices_tab.dart';
-import 'multi_network_screen.dart';
+import 'server_offline_tabs.dart';
 import '../desktop/server_console_screen.dart';
 import '../update_screen.dart';
 import '../../l10n/ui_strings.dart';
 
-/// الصفحة الرئيسية لتطبيق «سيرفر الشبكة» الخفيف:
-/// 1) السيرفر: مركز المزامنة + منيو الشبكة + البوابة + الأجهزة + QR + حساب السيرفر.
-/// 2) التوزيع والشبكة: عقدة التوزيع (Relay) + إعدادات الشبكة والواي فاي.
-/// 3) الأجهزة: الطابعة والملصقات ودرج النقود وشاشة الزبون والكاميرات والميزان.
-/// 4) الإعدادات: المزامنة السحابية.
-/// 5) النسخ الاحتياطي.
+/// الصفحة الرئيسية لتطبيق «سيرفر الشبكة». الشغل كله أوفلاين على السيرفر،
+/// والنت في تبويب لوحده للخدمات الإضافية:
+/// 1) السيرفر: مركز المزامنة والأجهزة و QR.
+/// 2) الشبكة والكابل: واي فاي أو كابل أو USB، بعناوين الجهاز وخطوات التوصيل.
+/// 3) المحل والحسابات: بيانات المحل ونشاطه وحساب المدير.
+/// 4) الأجهزة: الطابعة والكاميرات والميزان وشاشة الزبون.
+/// 5) خدمات الإنترنت: الاشتراك، الحساب السحابي، النسخة الأونلاين، المتجر، الكاميرات من بره، الذكاء الاصطناعي، التحديثات.
+/// 6) النسخ الاحتياطي المحلي.
 class ServerHomeScreen extends StatefulWidget {
   const ServerHomeScreen({super.key});
 
@@ -73,26 +65,33 @@ class _ServerHomeScreenState extends State<ServerHomeScreen> {
           index: _tab,
           children: const <Widget>[
             ServerConsoleScreen(embedded: true),
-            _NetworkTab(),
+            ServerNetworkTab(),
+            ServerShopTab(),
             ServerDevicesTab(),
-            _SettingsTab(),
-            BackupCenterScreen(),
+            ServerOnlineTab(),
+            _BackupTab(),
           ],
         ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (value) => setState(() => _tab = value),
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         destinations: <NavigationDestination>[
           NavigationDestination(
             icon: const Icon(Icons.dns_outlined),
             selectedIcon: const Icon(Icons.dns),
-            label: relayText(strings, 'relay_upstream'),
+            label: serverV2Text(strings, 'srv_tab_server'),
           ),
           NavigationDestination(
-            icon: const Icon(Icons.cell_tower_outlined),
-            selectedIcon: const Icon(Icons.cell_tower),
-            label: relayText(strings, 'relay_title'),
+            icon: const Icon(Icons.settings_ethernet),
+            selectedIcon: const Icon(Icons.settings_ethernet),
+            label: serverV2Text(strings, 'srv_tab_network'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.storefront_outlined),
+            selectedIcon: const Icon(Icons.storefront),
+            label: serverV2Text(strings, 'srv_tab_shop'),
           ),
           NavigationDestination(
             icon: const Icon(Icons.devices_other_outlined),
@@ -100,9 +99,9 @@ class _ServerHomeScreenState extends State<ServerHomeScreen> {
             label: devicesText(strings, 'dev_tab'),
           ),
           NavigationDestination(
-            icon: const Icon(Icons.settings_outlined),
-            selectedIcon: const Icon(Icons.settings),
-            label: tr('server_tab_settings'),
+            icon: const Icon(Icons.public_outlined),
+            selectedIcon: const Icon(Icons.public),
+            label: serverV2Text(strings, 'srv_tab_online'),
           ),
           NavigationDestination(
             icon: const Icon(Icons.backup_outlined),
@@ -115,107 +114,28 @@ class _ServerHomeScreenState extends State<ServerHomeScreen> {
   }
 }
 
-class _NetworkTab extends StatelessWidget {
-  const _NetworkTab();
+class _BackupTab extends StatelessWidget {
+  const _BackupTab();
 
   @override
   Widget build(BuildContext context) {
     final strings = context.s;
-    return ListView(
-      padding: AppSpacing.pagePadding,
+    return Column(
       children: <Widget>[
-        SectionHeader(
-          title: relayText(strings, 'relay_title'),
-          icon: Icons.cell_tower_outlined,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        const RelaySettingsCard(),
-        const SizedBox(height: AppSpacing.xl),
-        SectionHeader(
-          title: lanText(strings, 'lan_title'),
-          icon: Icons.wifi_tethering,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        const LanSettingsCard(),
-        const SizedBox(height: AppSpacing.xl),
-        SectionHeader(
-          title: multiNetworkText(strings, 'mn_title'),
-          icon: Icons.lan_outlined,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        AppCard(
-          child: Column(
-            children: <Widget>[
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.lan_outlined),
-                title: Text(
-                  multiNetworkText(strings, 'mn_title'),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: Text(multiNetworkText(strings, 'mn_entry_desc')),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const MultiNetworkScreen()),
-                ),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.manage_accounts_outlined),
-                title: Text(
-                  managerAccountText(strings, 'mgr_title'),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: Text(managerAccountText(strings, 'mgr_desc')),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const ManagerAccountScreen()),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xxl),
-      ],
-    );
-  }
-}
-
-class _SettingsTab extends StatelessWidget {
-  const _SettingsTab();
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = context.s;
-    return ListView(
-      padding: AppSpacing.pagePadding,
-      children: <Widget>[
-        SectionHeader(
-          title: cloudText(strings, 'cloud_title'),
-          icon: Icons.cloud_outlined,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        AppCard(
-          padding: EdgeInsets.zero,
-          child: ListTile(
-            leading: const Icon(Icons.cloud_outlined),
-            title: Text(cloudText(strings, 'cloud_title'), style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text(cloudText(strings, 'cloud_menu_sub')),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const CloudAccountScreen()),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 0),
+          child: AppCard(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Icon(Icons.health_and_safety_outlined),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(child: Text(serverV2Text(strings, 'srv_backup_medical_note'), style: Theme.of(context).textTheme.bodySmall)),
+              ],
             ),
           ),
         ),
-        const SizedBox(height: AppSpacing.xl),
-        SectionHeader(
-          title: tr('server_custom_sync'),
-          icon: Icons.cloud_sync_outlined,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        const SyncSettingsCard(),
-        const SizedBox(height: AppSpacing.xxl),
+        const Expanded(child: BackupCenterScreen()),
       ],
     );
   }

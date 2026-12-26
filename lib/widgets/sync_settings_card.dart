@@ -14,6 +14,12 @@ import 'app_text_field.dart';
 import 'primary_button.dart';
 import 'secondary_button.dart';
 
+String _xf(AppStrings strings, String key, Map<String, Object> args) {
+  var text = extraText(strings, key);
+  args.forEach((name, value) => text = text.replaceAll('{$name}', '$value'));
+  return text;
+}
+
 /// بطاقة إعدادات المزامنة: تشغيل/إيقاف، عنوان السيرفر، الرمز، الحالة، ومزامنة يدوية.
 class SyncSettingsCard extends StatefulWidget {
   const SyncSettingsCard({super.key});
@@ -78,7 +84,7 @@ class _SyncSettingsCardState extends State<SyncSettingsCard> {
     if (service.state == SyncState.error) {
       showAppSnackBar(
         context,
-        strings.f('sync_status_error', <String, Object>{'message': service.lastError ?? ''}),
+        _xf(strings, 'sync_status_error', <String, Object>{'message': service.lastError ?? ''}),
         type: AppSnackType.error,
       );
     } else if (service.state == SyncState.done) {
@@ -153,14 +159,14 @@ class _SyncSettingsCardState extends State<SyncSettingsCard> {
                 ],
                 const SizedBox(height: 4),
                 Text(
-                  strings.f('sync_pending', <String, Object>{'count': service.pendingCount}),
+                  _xf(strings, 'sync_pending', <String, Object>{'count': service.pendingCount}),
                   style: TextStyle(color: colors.muted, fontSize: 12),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   service.lastSyncAt == null
                       ? extraText(strings, 'sync_never')
-                      : strings.f('sync_last_at', <String, Object>{
+                      : _xf(strings, 'sync_last_at', <String, Object>{
                           'date': Formatters.dateTime(service.lastSyncAt),
                         }),
                   style: TextStyle(color: colors.muted, fontSize: 12),
