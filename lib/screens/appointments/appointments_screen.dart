@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/data_exception.dart';
 import '../../data/database/app_database.dart';
@@ -8,6 +9,7 @@ import '../../data/repositories/employee_repository.dart';
 import '../../data/repositories/sales_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../data/repositories/subscriber_repository.dart';
+import '../../services/contact/contact_links.dart';
 import '../../l10n/appointment_strings.dart';
 import '../../models/appointment.dart';
 import '../../models/employee.dart';
@@ -156,6 +158,93 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     );
   }
 
+  /// تذكير العميل بموعده: بيفتح واتساب أو الرسائل على جهاز الموظف برسالة
+  /// جاهزة، والموظف بيضغط إرسال بنفسه (من غير أي خدمة رسائل مدفوعة).
+  Future<void> _remind(Appointment a, {required bool whatsapp}) async {
+    final shop = await context.read<SettingsRepository>().getString('app_name');
+    if (!mounted) return;
+    final text = apt('appt_remind_text', <String, Object>{
+      'name': a.customerName,
+      'service': a.serviceName,
+      'date': Formatters.date(a.startAt),
+      'time': _hm(a.startAt),
+      'shop': shop,
+    }).trim();
+    final uri = whatsapp ? whatsappMessageUri(a.customerPhone, text) : smsUri(a.customerPhone, text);
+    var ok = false;
+    if (uri != null) {
+      try {
+        ok = await launchUrl(Uri.parse(uri), mode: LaunchMode.externalApplication);
+      } catch (_) {
+        ok = false;
+      }
+    }
+    if (!mounted) return;
+    if (!ok) {
+      showAppSnackBar(context, apt('appt_remind_failed'), type: AppSnackType.warning);
+      return;
+    }
+    await _repo.markReminded(a.id!);
+  }
+
+  Future<void> _tomorrowReminders() async {
+    final tomorrow = _today().add(const Duration(days: 1));
+    final due = await _repo.dueReminders(tomorrow, branchId: context.read<BranchState>().currentBranchId);
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheet) => StatefulBuilder(
+        builder: (sheet, setSheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(apt('appt_reminders'), style: Theme.of(sheet).textTheme.titleMedium),
+                Text(apt('appt_reminders_hint'), style: Theme.of(sheet).textTheme.bodySmall),
+                const SizedBox(height: AppSpacing.sm),
+                if (due.isEmpty) Text(apt('appt_reminders_none')),
+                for (final a in due)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('${_hm(a.startAt)} · ${a.customerName}'),
+                    subtitle: Text(a.serviceName),
+                    trailing: Wrap(
+                      children: <Widget>[
+                        IconButton(
+                          tooltip: apt('appt_remind_wa'),
+                          icon: const Icon(Icons.chat_outlined),
+                          onPressed: () async {
+                            await _remind(a, whatsapp: true);
+                            setSheet(() => due.remove(a));
+                          },
+                        ),
+                        IconButton(
+                          tooltip: apt('appt_remind_sms'),
+                          icon: const Icon(Icons.sms_outlined),
+                          onPressed: () async {
+                            await _remind(a, whatsapp: false);
+                            setSheet(() => due.remove(a));
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static DateTime _today() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day);
+  }
+
   Future<void> _delete(Appointment a) async {
     final ok = await showConfirmDialog(
       context,
@@ -214,6 +303,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     return AppPage(
       title: apt('appt_title'),
       actions: <Widget>[
+        IconButton(tooltip: apt('appt_reminders'), icon: const Icon(Icons.notifications_active_outlined), onPressed: _tomorrowReminders),
         IconButton(tooltip: apt('appt_settings'), icon: const Icon(Icons.tune), onPressed: _settings),
       ],
       floatingActionButton: FloatingActionButton.extended(
@@ -307,6 +397,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                           _openForm(rebookFrom: a);
                         case 'delete':
                           _delete(a);
+                        case 'remind_wa':
+                          _remind(a, whatsapp: true);
+                        case 'remind_sms':
+                          _remind(a, whatsapp: false);
                       }
                     },
                   ),
@@ -403,6 +497,10 @@ class _AppointmentCard extends StatelessWidget {
                 PopupMenuItem<String>(value: 'reschedule', child: Text(apt('appt_edit_time'))),
                 PopupMenuItem<String>(value: 'no_show', child: Text(apt('appt_mark_no_show'))),
                 PopupMenuItem<String>(value: 'cancel', child: Text(apt('appt_cancel'))),
+                if ((a.customerPhone ?? '').trim().isNotEmpty) ...<PopupMenuEntry<String>>[
+                  PopupMenuItem<String>(value: 'remind_wa', child: Text(a.remindedAt == null ? apt('appt_remind_wa') : '${apt('appt_remind_wa')} ✓')),
+                  PopupMenuItem<String>(value: 'remind_sms', child: Text(apt('appt_remind_sms'))),
+                ],
               ],
               if (a.status == AppointmentStatus.completed)
                 PopupMenuItem<String>(value: 'rebook', child: Text(apt('appt_rebook'))),

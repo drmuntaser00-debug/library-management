@@ -228,5 +228,22 @@ class AppointmentRepository {
     AppEvents.instance.notifyDataChanged('appointments');
   }
 
+  /// تسجيل إن التذكير اتبعت للعميل.
+  Future<void> markReminded(int id) async {
+    final now = DateTime.now().toIso8601String();
+    await _db.update('appointments', <String, Object?>{'reminded_at': now, 'updated_at': now},
+        where: 'id = ?', whereArgs: <Object?>[id]);
+    AppEvents.instance.notifyDataChanged('appointments');
+  }
+
+  /// مواعيد يوم معيّن لسه ما اتبعتلهاش تذكير (محجوزة وليها رقم تليفون).
+  Future<List<Appointment>> dueReminders(DateTime day, {int? branchId}) async {
+    final start = DateTime(day.year, day.month, day.day);
+    final list = await this.list(from: start, to: start.add(const Duration(days: 1)), branchId: branchId);
+    return list
+        .where((a) => a.status == AppointmentStatus.booked && a.remindedAt == null && (a.customerPhone ?? '').trim().isNotEmpty)
+        .toList();
+  }
+
   static String? _clean(String? v) => (v == null || v.trim().isEmpty) ? null : v.trim();
 }

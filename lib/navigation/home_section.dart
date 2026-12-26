@@ -22,4 +22,6 @@ enum HomeSection {
   audit,
   subscription,
   backup,
+  /// مسار المرضى في العيادة (الاستقبال، الطبيب، المعمل، الصيدلية).
+  clinic,
 }

@@ -16,6 +16,7 @@ import '../../theme/app_spacing.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_snackbar.dart';
 import '../../widgets/printer_settings_card.dart';
+import '../../widgets/station_printers_card.dart';
 import '../../widgets/section_header.dart';
 import '../customer_display_screen.dart';
 import '../study_cafe/study_ai_settings_screen.dart';
@@ -178,6 +179,8 @@ class _ServerDevicesTabState extends State<ServerDevicesTab> {
         Text(devicesText(strings, 'dev_printer_desc'), style: muted),
         const SizedBox(height: AppSpacing.sm),
         const PrinterSettingsCard(),
+        const SizedBox(height: AppSpacing.md),
+        const StationPrintersCard(),
         const SizedBox(height: AppSpacing.md),
         AppCard(
           child: Wrap(

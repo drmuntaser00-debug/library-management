@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'clinic/clinic_screen.dart';
+
 import '../domain/verticals/business_template.dart';
 import '../domain/verticals/job_titles.dart';
 import '../domain/verticals/role_templates.dart';
@@ -123,6 +125,7 @@ class _HomeShellState extends State<HomeShell> {
     HomeSection.audit: 'nav_audit',
     HomeSection.subscription: 'nav_subscription',
     HomeSection.backup: 'nav_backup',
+    HomeSection.clinic: 'nav_clinic',
   };
 
   static const Set<HomeSection> _saasSections = <HomeSection>{
@@ -215,6 +218,8 @@ class _HomeShellState extends State<HomeShell> {
         return const PlanLicenseScreen();
       case HomeSection.backup:
         return const BackupCenterScreen();
+      case HomeSection.clinic:
+        return const ClinicScreen();
     }
   }
 

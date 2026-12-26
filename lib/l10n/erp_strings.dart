@@ -32,6 +32,8 @@ const Map<String, String> _erpAr = <String, String>{
   'role_receptionist': 'استقبال',
   'role_coach': 'مدرب',
   'role_accountant': 'محاسب',
+  'role_doctor': 'طبيب',
+  'role_lab_technician': 'فني معمل',
   'role_super_admin': 'مسؤول عام',
 };
 
@@ -65,6 +67,8 @@ const Map<String, String> _erpEn = <String, String>{
   'role_receptionist': 'Receptionist',
   'role_coach': 'Coach',
   'role_accountant': 'Accountant',
+  'role_doctor': 'Doctor',
+  'role_lab_technician': 'Lab technician',
   'role_super_admin': 'Super admin',
 };
 

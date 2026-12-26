@@ -14,6 +14,8 @@ import '../../models/user.dart';
 import '../lan/lan_order_server.dart';
 import '../network/network_access_policy.dart';
 import '../printing/receipt_layout.dart';
+import '../printing/printer_service.dart';
+import '../security/permissions.dart';
 import '../security/password_hasher.dart';
 import 'manager_device_binding.dart';
 import 'hub_access_policy.dart';
@@ -54,6 +56,9 @@ class LanSyncHub {
   /// طباعة إيصال على الطابعة المعرّفة في تطبيق السيرفر (بيضبطها تطبيق السيرفر).
   /// بترجع null لو الطباعة نجحت أو كود الخطأ.
   Future<String?> Function(List<ReceiptLine> lines)? printHandler;
+
+  /// طباعة على طابعة قسم معيّن (المعمل، الصيدلية...). لو مش متظبط، بيستخدم [printHandler].
+  Future<String?> Function(String station, List<ReceiptLine> lines)? stationPrintHandler;
 
   /// شهادة اشتراك السيرفر، بتتبعت للأجهزة اللي داخلة بحساب عشان تشتغل بيها.
   String? Function()? licenseTokenProvider;
@@ -475,6 +480,7 @@ class LanSyncHub {
           return;
         }
         List<ReceiptLine> lines;
+        String? station;
         try {
           final decoded = jsonDecode(body);
           final raw = decoded is Map ? decoded['lines'] : null;
@@ -483,11 +489,22 @@ class LanSyncHub {
             return;
           }
           lines = raw.map(ReceiptLine.fromJson).whereType<ReceiptLine>().toList();
+          final rawStation = decoded['station'];
+          if (rawStation != null) {
+            if (rawStation is! String || !PrinterService.isValidStation(rawStation)) {
+              await _writeJson(request, 400, <String, dynamic>{'error': 'INVALID_STATION'});
+              return;
+            }
+            station = rawStation;
+          }
         } catch (_) {
           await _writeJson(request, 400, <String, dynamic>{'error': 'INVALID_JSON'});
           return;
         }
-        final error = await handler(lines);
+        final stationHandler = stationPrintHandler;
+        final error = (station != null && stationHandler != null)
+            ? await stationHandler(station, lines)
+            : await handler(lines);
         await _writeJson(request, error == null ? 200 : 502, <String, dynamic>{
           'ok': error == null,
           if (error != null) 'error': error,
@@ -1380,6 +1397,24 @@ class LanSyncHub {
     final tables = role == null
         ? SyncTables.entities
         : HubPermissions.readableTables(role, allowedScreens: allowedScreens);
+    // طابور العيادة محتاج أسماء الأطباء بس (عشان الاستقبال يختار الطبيب)، من غير
+    // باقي بيانات المستخدمين.
+    final doctorsOnly = role != null &&
+        !tables.contains('users') &&
+        effectivePermissions(role, allowedScreens).contains(AppPermission.clinicQueue);
+    if (doctorsOnly) {
+      try {
+        final rows = await db.query(
+          'users',
+          columns: HubPermissions.doctorDirectoryColumns,
+          where: "role = 'doctor' AND updated_at > ?",
+          whereArgs: <Object?>[iso],
+        );
+        for (final row in rows) {
+          changes.add(<String, dynamic>{'table': 'users', 'row': Map<String, dynamic>.from(row)});
+        }
+      } catch (_) {}
+    }
     for (final table in tables) {
       try {
         final spec = SyncValidator.specFor(table);

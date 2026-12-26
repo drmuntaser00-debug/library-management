@@ -182,6 +182,54 @@ class PrinterService {
     return sendBytes(builder.bytes, config);
   }
 
+  /// أقسام ليها طابعة خاصة (طابعة شبكة لكل قسم، بتتظبط من تطبيق السيرفر).
+  /// القسم اللي ملوش طابعة بيطبع على الطابعة الرئيسية.
+  static const List<String> stations = <String>['lab', 'pharmacy', 'reception', 'doctor'];
+
+  static String stationKey(String station, String field) => 'printer_station_${station}_$field';
+
+  static bool isValidStation(String? station) => station != null && stations.contains(station);
+
+  /// طابعة القسم المحفوظة على الجهاز ده (طابعة شبكة TCP)، أو null لو مش متظبطة.
+  Future<PrinterConfig?> loadStationConfig(String station) async {
+    if (!isValidStation(station)) return null;
+    final host = (await _settingsRepository.getString(stationKey(station, 'host'))).trim();
+    if (host.isEmpty) return null;
+    final port = await _settingsRepository.getInt(stationKey(station, 'port'), fallback: 9100);
+    final width = await _settingsRepository.getInt(stationKey(station, 'width'), fallback: 80);
+    return PrinterConfig(
+      enabled: true,
+      transport: PrinterTransport.network,
+      host: host,
+      port: port <= 0 ? 9100 : port,
+      paperWidthMm: width == 58 ? 58 : 80,
+    );
+  }
+
+  Future<void> saveStationConfig(String station, {required String host, int port = 9100, int paperWidthMm = 80}) async {
+    if (!isValidStation(station)) return;
+    await _settingsRepository.setValues(<String, String>{
+      stationKey(station, 'host'): host.trim(),
+      stationKey(station, 'port'): '${port <= 0 ? 9100 : port}',
+      stationKey(station, 'width'): '${paperWidthMm == 58 ? 58 : 80}',
+    });
+  }
+
+  /// طباعة في قسم معيّن (طلب الفحوصات في المعمل مثلاً). الجهاز المتصل بالسيرفر
+  /// بيبعتها للسيرفر وهو يطبعها على طابعة القسم، وغيره بيطبع على طابعة القسم
+  /// لو متظبطة على الجهاز، وإلا على الطابعة الرئيسية.
+  Future<String?> printLinesAt(String station, List<ReceiptLine> lines) async {
+    final remote = serverPrinter;
+    if (remote != null && await remote.isConnected()) {
+      return remote.printLines(lines, station: station);
+    }
+    final config = await loadStationConfig(station);
+    if (config == null) return printLines(lines);
+    final builder = EscPosBuilder(paperWidthMm: config.paperWidthMm);
+    builder.buildFromLines(lines);
+    return _sendTcp(builder.bytes, config);
+  }
+
   /// إرسال بيانات خام (مثل ملصق باركود/QR).
   Future<String?> sendBytes(List<int> bytes, PrinterConfig config) async {
     final remote = serverPrinter;
@@ -318,10 +366,12 @@ class ServerPrinterLink {
 
   Future<String?> printLines(
     List<ReceiptLine> lines, {
+    String? station,
     Duration timeout = const Duration(seconds: 15),
   }) =>
       _post('/api/print/receipt', <String, Object>{
         'lines': lines.map((l) => l.toJson()).toList(),
+        if (station != null) 'station': station,
       }, timeout: timeout);
 
   /// أوامر ESC/POS جاهزة (ملصقات، QR، فتح درج النقود) تتبعت لطابعة السيرفر.

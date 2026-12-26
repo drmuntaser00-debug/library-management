@@ -22,4 +22,5 @@ enum AppModule {
   audit,
   subscription,
   backup,
+  clinic,
 }

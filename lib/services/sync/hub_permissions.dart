@@ -72,6 +72,19 @@ class HubPermissions {
       AppPermission.viewReports,
       AppPermission.manageDebts,
     },
+    'appointments': <AppPermission>{AppPermission.manageSales, AppPermission.clinicQueue, AppPermission.viewReports},
+    'work_orders': <AppPermission>{AppPermission.manageSales, AppPermission.viewReports},
+    'work_order_items': <AppPermission>{AppPermission.manageSales, AppPermission.viewReports},
+    'hotel_rooms': <AppPermission>{AppPermission.manageSales, AppPermission.viewReports},
+    'room_bookings': <AppPermission>{AppPermission.manageSales, AppPermission.viewReports},
+    // طابور العيادة: أسماء ومحطات بس، من غير أي تفاصيل طبية.
+    'clinic_visits': <AppPermission>{AppPermission.clinicQueue, AppPermission.viewReports},
+    // الملف الطبي: صاحب صلاحية الملف الطبي بس (الطبيب ومدير المحل).
+    'medical_records': <AppPermission>{AppPermission.viewMedical},
+    // الروشتة: الطبيب والصيدلية (من غير التشخيص).
+    'prescription_items': <AppPermission>{AppPermission.viewMedical, AppPermission.dispenseMedicine},
+    // الفحوصات ونتائجها: الطبيب والمعمل.
+    'lab_orders': <AppPermission>{AppPermission.viewMedical, AppPermission.labWork},
   };
 
   static const Map<String, Set<AppPermission>> _write = <String, Set<AppPermission>>{
@@ -90,7 +103,29 @@ class HubPermissions {
     'sales': <AppPermission>{AppPermission.manageSales, AppPermission.viewKitchen},
     'sale_items': <AppPermission>{AppPermission.manageSales, AppPermission.viewKitchen},
     'payments': <AppPermission>{AppPermission.manageSales},
+    'appointments': <AppPermission>{AppPermission.manageSales, AppPermission.clinicQueue},
+    'work_orders': <AppPermission>{AppPermission.manageSales},
+    'work_order_items': <AppPermission>{AppPermission.manageSales},
+    'hotel_rooms': <AppPermission>{AppPermission.manageSales},
+    'room_bookings': <AppPermission>{AppPermission.manageSales},
+    'clinic_visits': <AppPermission>{AppPermission.clinicQueue},
+    'medical_records': <AppPermission>{AppPermission.viewMedical},
+    'prescription_items': <AppPermission>{AppPermission.viewMedical, AppPermission.dispenseMedicine},
+    'lab_orders': <AppPermission>{AppPermission.viewMedical, AppPermission.labWork},
   };
+
+  /// أعمدة المستخدمين اللي بتروح لأجهزة العيادة (أسماء الأطباء بس).
+  static const List<String> doctorDirectoryColumns = <String>[
+    'id',
+    'username',
+    'full_name',
+    'role',
+    'branch_id',
+    'is_active',
+    'created_at',
+    'updated_at',
+    'deleted_at',
+  ];
 
   static bool canReadTable(UserRole role, String table, {Set<String>? allowedScreens}) {
     if (!SyncTables.entities.contains(table)) return false;

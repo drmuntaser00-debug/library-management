@@ -691,6 +691,7 @@ Map<AppModule, bool> modulesForTemplate(BusinessTemplate template) {
     AppModule.audit: true,
     AppModule.subscription: true,
     AppModule.backup: true,
+    AppModule.clinic: false,
   };
   final map = Map<AppModule, bool>.from(allOn);
   // الطاولات للنشاط اللي بيقدّم على طاولات بس (المطعم والكافيه).
@@ -738,6 +739,7 @@ Map<AppModule, bool> modulesForTemplate(BusinessTemplate template) {
   if (template.id == BusinessTemplate.clinic.id) {
     map[AppModule.kitchen] = false;
     map[AppModule.tables] = false;
+    map[AppModule.clinic] = true;
   }
   if (template.id == BusinessTemplate.pharmacy.id) {
     map[AppModule.kitchen] = false;

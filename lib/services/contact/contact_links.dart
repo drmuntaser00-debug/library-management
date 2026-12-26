@@ -44,3 +44,19 @@ String? whatsappUri(String? raw, {String defaultCountryCode = '20'}) {
   if (number.isEmpty) return null;
   return 'https://wa.me/$number';
 }
+
+/// رابط واتساب برسالة جاهزة (الموظف بيضغط إرسال من موبايله، من غير أي خدمة مدفوعة).
+String? whatsappMessageUri(String? raw, String message, {String defaultCountryCode = '20'}) {
+  final number = normalizePhoneForWhatsApp(raw, defaultCountryCode: defaultCountryCode);
+  if (number.isEmpty) return null;
+  return Uri.https('wa.me', '/$number', <String, String>{'text': message}).toString();
+}
+
+/// رابط رسالة SMS برسالة جاهزة من موبايل الموظف.
+String? smsUri(String? raw, String message) {
+  final digits = digitsOnly(raw);
+  if (digits.isEmpty) return null;
+  final trimmed = (raw ?? '').trim();
+  final number = trimmed.startsWith('+') ? '+$digits' : digits;
+  return Uri(scheme: 'sms', path: number, queryParameters: <String, String>{'body': message}).toString();
+}

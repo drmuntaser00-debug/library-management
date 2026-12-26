@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 
 import '../../data/repositories/settings_repository.dart';
 import '../sync/sync_service.dart';
+import '../sync/sync_tables.dart';
 
 /// صف سحابي واحد بعد قراءته من الجدول.
 class CloudRow {
@@ -86,6 +87,7 @@ class CloudRemoteDataSource implements RemoteDataSource {
       final table = '${change['entity'] ?? ''}';
       final rowId = '${change['entityId'] ?? ''}';
       if (table.isEmpty || rowId.isEmpty) continue;
+      if (SyncTables.localNetworkOnly.contains(table)) continue;
       final deleted = change['operation'] == 'delete';
       final raw = change['data'];
       final data = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
@@ -115,6 +117,7 @@ class CloudRemoteDataSource implements RemoteDataSource {
       final page = await store.listChanged(tenant: tenant, since: from, cursor: cursor);
       for (final row in page.rows) {
         if (row.serverUpdatedAt.compareTo(latest) > 0) latest = row.serverUpdatedAt;
+        if (SyncTables.localNetworkOnly.contains(row.table)) continue;
         changes.add(<String, dynamic>{
           'entity': row.table,
           'entityId': row.rowId,

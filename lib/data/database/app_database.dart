@@ -18,6 +18,7 @@ import 'schema_v10.dart';
 import 'schema_v11.dart';
 import 'schema_v12.dart';
 import 'schema_v13.dart';
+import 'schema_v14.dart';
 import 'sync_triggers.dart';
 
 /// الغلاف الرئيسي لاتصال SQLite المحلي.
@@ -63,6 +64,8 @@ class AppDatabase {
     await SchemaV12.ensure(database);
     // إضافات الإصدار 13 (المواعيد وأوامر الشغل والغرف والمتجر) — IF NOT EXISTS.
     await SchemaV13.ensure(database);
+    // إضافات الإصدار 14 (مسار المريض في العيادة) — IF NOT EXISTS وفحص الأعمدة.
+    await SchemaV14.ensure(database);
     // مشغلات sync_outbox تُنشأ عند كل فتح (IF NOT EXISTS) بعد كل الجداول، حتى تعمل
     // على القواعد القديمة وعلى جداول الإصدارات الجديدة بدون ترقية إصدار المخطط.
     await SyncTriggers.ensure(database);

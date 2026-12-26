@@ -45,6 +45,7 @@ class Appointment {
     this.saleId,
     this.notes,
     this.createdAt,
+    this.remindedAt,
   });
 
   final int? id;
@@ -63,6 +64,9 @@ class Appointment {
   final int? saleId;
   final String? notes;
   final DateTime? createdAt;
+
+  /// وقت إرسال تذكير الموعد للعميل (واتساب أو رسالة).
+  final DateTime? remindedAt;
 
   Duration get duration => endAt.difference(startAt);
   bool get isOpen => status == AppointmentStatus.booked || status == AppointmentStatus.arrived;
@@ -84,5 +88,6 @@ class Appointment {
         saleId: parseIntOrNull(map['sale_id']),
         notes: map['notes'] as String?,
         createdAt: parseDate(map['created_at']),
+        remindedAt: parseDate(map['reminded_at']),
       );
 }

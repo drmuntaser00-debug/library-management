@@ -27,6 +27,14 @@ enum AppPermission {
   viewKitchen,
   viewPrices,
   selfAttendance,
+  /// طابور العيادة: تسجيل الوصول ومتابعة المحطات (بدون أي تفاصيل طبية).
+  clinicQueue,
+  /// الملف الطبي: الشكوى والتشخيص والروشتة ونتائج الفحوصات.
+  viewMedical,
+  /// المعمل: طلبات الفحوصات ونتائجها (بدون التشخيص).
+  labWork,
+  /// الصيدلية: صرف الروشتة (بدون التشخيص).
+  dispenseMedicine,
 }
 
 /// صلاحيات كل دور حسب الوظيفة.
@@ -45,7 +53,9 @@ Set<AppPermission> permissionsForRole(UserRole role) {
         ..remove(AppPermission.manageData)
         ..remove(AppPermission.manageTools)
         ..remove(AppPermission.manageSubscription)
-        ..remove(AppPermission.viewAudit);
+        ..remove(AppPermission.viewAudit)
+        // الملف الطبي للطبيب ومدير المحل بس، مش لمدير الفرع.
+        ..remove(AppPermission.viewMedical);
     case UserRole.employee:
       return <AppPermission>{
         AppPermission.viewDashboard,
@@ -80,6 +90,8 @@ Set<AppPermission> permissionsForRole(UserRole role) {
         AppPermission.manageInventory,
         AppPermission.viewPrices,
         AppPermission.selfAttendance,
+        AppPermission.clinicQueue,
+        AppPermission.dispenseMedicine,
       };
     case UserRole.stockkeeper:
       return <AppPermission>{
@@ -97,6 +109,7 @@ Set<AppPermission> permissionsForRole(UserRole role) {
         AppPermission.manageDebts,
         AppPermission.viewPrices,
         AppPermission.selfAttendance,
+        AppPermission.clinicQueue,
       };
     case UserRole.coach:
       return <AppPermission>{
@@ -109,6 +122,20 @@ Set<AppPermission> permissionsForRole(UserRole role) {
         AppPermission.viewDashboard,
         AppPermission.viewReports,
         AppPermission.manageDebts,
+        AppPermission.viewPrices,
+        AppPermission.selfAttendance,
+      };
+    case UserRole.doctor:
+      return <AppPermission>{
+        AppPermission.clinicQueue,
+        AppPermission.viewMedical,
+        AppPermission.viewPrices,
+        AppPermission.selfAttendance,
+      };
+    case UserRole.lab_technician:
+      return <AppPermission>{
+        AppPermission.clinicQueue,
+        AppPermission.labWork,
         AppPermission.viewPrices,
         AppPermission.selfAttendance,
       };
@@ -140,6 +167,11 @@ const Map<String, AppPermission> kPageScreenPermissions = <String, AppPermission
   'reminders': AppPermission.viewDashboard,
   'tv': AppPermission.viewReports,
   'study_cafe': AppPermission.manageSales,
+  'clinic_doctor': AppPermission.viewMedical,
+  'clinic_lab': AppPermission.labWork,
+  'clinic_pharmacy': AppPermission.dispenseMedicine,
+  'patient_files': AppPermission.viewMedical,
+  'clinic_display': AppPermission.clinicQueue,
 };
 
 /// الصلاحيات اللي الموظف بيحتفظ بيها من دوره حتى لو المدير حدد له شاشات خاصة
@@ -281,6 +313,8 @@ AppPermission permissionForSection(HomeSection section) {
       return AppPermission.manageSubscription;
     case HomeSection.backup:
       return AppPermission.manageData;
+    case HomeSection.clinic:
+      return AppPermission.clinicQueue;
   }
 }
 
@@ -330,6 +364,8 @@ AppModule moduleForSection(HomeSection section) {
       return AppModule.subscription;
     case HomeSection.backup:
       return AppModule.backup;
+    case HomeSection.clinic:
+      return AppModule.clinic;
   }
 }
 
@@ -385,6 +421,7 @@ Set<HomeSection>? focusedSectionsForRole(UserRole role) {
         HomeSection.employees,
         HomeSection.reports,
         HomeSection.kitchen,
+        HomeSection.clinic,
       };
     case UserRole.cashier:
       return <HomeSection>{HomeSection.pos, HomeSection.sales};
@@ -397,6 +434,7 @@ Set<HomeSection>? focusedSectionsForRole(UserRole role) {
         HomeSection.pos,
         HomeSection.products,
         HomeSection.inventory,
+        HomeSection.clinic,
       };
     case UserRole.stockkeeper:
       return <HomeSection>{
@@ -410,7 +448,11 @@ Set<HomeSection>? focusedSectionsForRole(UserRole role) {
         HomeSection.pos,
         HomeSection.sales,
         HomeSection.debts,
+        HomeSection.clinic,
       };
+    case UserRole.doctor:
+    case UserRole.lab_technician:
+      return <HomeSection>{HomeSection.clinic};
     case UserRole.coach:
       return <HomeSection>{HomeSection.dashboard};
     case UserRole.accountant:
@@ -476,6 +518,9 @@ HomeSection? preferredSectionForRole(UserRole role) {
       return HomeSection.clients;
     case UserRole.accountant:
       return HomeSection.reports;
+    case UserRole.doctor:
+    case UserRole.lab_technician:
+      return HomeSection.clinic;
     case UserRole.coach:
     case UserRole.admin:
     case UserRole.branch_manager:

@@ -34,6 +34,9 @@ import '../screens/update_screen.dart';
 import '../screens/user_activity_report_screen.dart';
 import '../screens/waiter_mode_screen.dart';
 import '../screens/workshop/work_orders_screen.dart';
+import '../screens/clinic/clinic_screen.dart';
+import '../screens/clinic/clinic_display_screen.dart';
+import '../screens/clinic/patient_files_screen.dart';
 import '../services/platform/desktop_platform.dart';
 import '../services/security/permissions.dart';
 import '../state/app_settings_state.dart';
@@ -104,7 +107,8 @@ class AppNavEntry {
         builder = null,
         gatedBySection = null,
         when = null,
-        desktopOnly = false;
+        desktopOnly = false,
+        grantOnly = false;
 
   AppNavEntry.page({
     required this.id,
@@ -115,6 +119,7 @@ class AppNavEntry {
     this.gatedBySection,
     this.when,
     this.desktopOnly = false,
+    this.grantOnly = false,
   }) : section = null;
 
   final String id;
@@ -128,8 +133,13 @@ class AppNavEntry {
   /// شاشة لويندوز بس (زي شاشة السيرفر للكمبيوتر).
   final bool desktopOnly;
 
+  /// صلاحية جوه شاشة تانية (زي محطة المعمل جوه مسار المرضى): بتظهر في
+  /// اختيار شاشات الموظف بس، ومش بتظهر كعنصر لوحدها في القائمة.
+  final bool grantOnly;
+
   bool isVisible(User? user, List<HomeSection> sections, BusinessTemplate template) {
     if (section != null) return sections.contains(section);
+    if (grantOnly) return false;
     if (desktopOnly && !isDesktopPlatform) return false;
     if (usesCustomScreens(user)) {
       // شاشات الموظف اللي حددها المدير: الصفحة تظهر لو متاحة للنشاط ومسموحة له.
@@ -285,6 +295,55 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       titleKey: 'nav_clients',
       icon: Icons.people_alt_outlined,
       section: HomeSection.clients,
+    ),
+    AppNavEntry.section(
+      id: 'clinic',
+      titleKey: 'nav_clinic',
+      icon: Icons.local_hospital_outlined,
+      section: HomeSection.clinic,
+    ),
+    AppNavEntry.page(
+      id: 'clinic_doctor',
+      titleKey: 'nav_clinic_doctor',
+      icon: Icons.medical_services_outlined,
+      permission: AppPermission.viewMedical,
+      gatedBySection: HomeSection.clinic,
+      grantOnly: true,
+      builder: (_) => const ClinicScreen(),
+    ),
+    AppNavEntry.page(
+      id: 'clinic_lab',
+      titleKey: 'nav_clinic_lab',
+      icon: Icons.biotech_outlined,
+      permission: AppPermission.labWork,
+      gatedBySection: HomeSection.clinic,
+      grantOnly: true,
+      builder: (_) => const ClinicScreen(),
+    ),
+    AppNavEntry.page(
+      id: 'clinic_pharmacy',
+      titleKey: 'nav_clinic_pharmacy',
+      icon: Icons.medication_outlined,
+      permission: AppPermission.dispenseMedicine,
+      gatedBySection: HomeSection.clinic,
+      grantOnly: true,
+      builder: (_) => const ClinicScreen(),
+    ),
+    AppNavEntry.page(
+      id: 'patient_files',
+      titleKey: 'nav_patient_files',
+      icon: Icons.assignment_ind_outlined,
+      permission: AppPermission.viewMedical,
+      gatedBySection: HomeSection.clinic,
+      builder: (_) => const PatientFilesScreen(),
+    ),
+    AppNavEntry.page(
+      id: 'clinic_display',
+      titleKey: 'nav_clinic_display',
+      icon: Icons.airplay_outlined,
+      permission: AppPermission.clinicQueue,
+      gatedBySection: HomeSection.clinic,
+      builder: (_) => const ClinicDisplayScreen(),
     ),
     AppNavEntry.page(
       id: 'customer_groups',

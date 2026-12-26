@@ -429,6 +429,17 @@ class AuditTriggers {
       ),
     );
 
+    // ---- الملف الطبي: مين فتح أو عدّل ملف أي زيارة، من غير أي نص طبي ----
+    for (final action in <String>['insert', 'update', 'delete']) {
+      final row = action == 'delete' ? 'OLD' : 'NEW';
+      add(
+        'audit_medical_records_$action',
+        'AFTER ${action.toUpperCase()}',
+        'medical_records',
+        _insert('medical_records', 'CAST($row.id AS TEXT)', action, "'visit ' || $row.visit_id"),
+      );
+    }
+
     return out;
   }
 

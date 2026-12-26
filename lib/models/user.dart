@@ -17,7 +17,9 @@ enum UserRole {
   stockkeeper,
   receptionist,
   coach,
-  accountant;
+  accountant,
+  doctor,
+  lab_technician;
 
   static UserRole fromString(String? value) {
     for (final role in UserRole.values) {
@@ -65,6 +67,10 @@ enum UserRole {
         return tr('role_coach');
       case UserRole.accountant:
         return tr('role_accountant');
+      case UserRole.doctor:
+        return tr('role_doctor');
+      case UserRole.lab_technician:
+        return tr('role_lab_technician');
     }
   }
 }

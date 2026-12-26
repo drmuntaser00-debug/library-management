@@ -872,6 +872,12 @@ class HubClientService {
           continue;
         }
         if (existing.isEmpty) {
+          if (table == 'users') {
+            // صف مستخدم من السيرفر بيوصل من غير كلمة السر (زي دليل الأطباء):
+            // قيمة فاضية بتخلّي الدخول المحلي بيه مستحيل.
+            row.putIfAbsent('password_hash', () => '');
+            row.putIfAbsent('password_salt', () => '');
+          }
           await db.insert(table, row, conflictAlgorithm: ConflictAlgorithm.abort);
         } else {
           await db.update(table, row, where: 'id = ?', whereArgs: <Object?>[id]);

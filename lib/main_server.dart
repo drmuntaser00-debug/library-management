@@ -100,6 +100,10 @@ Future<void> main() async {
     final error = await printerService.printLines(lines);
     return error == 'NO_PRINTER' ? 'NO_SERVER_PRINTER' : error;
   };
+  lanSyncHub.stationPrintHandler = (station, lines) async {
+    final error = await printerService.printLinesAt(station, lines);
+    return error == 'NO_PRINTER' ? 'NO_SERVER_PRINTER' : error;
+  };
   lanSyncHub.rawPrintHandler = (bytes) async {
     final config = await printerService.loadLocalConfig();
     if (!config.isConfigured) return 'NO_SERVER_PRINTER';

@@ -24,5 +24,18 @@ class SyncTables {
     'work_order_items',
     'hotel_rooms',
     'room_bookings',
+    'clinic_visits',
+    'medical_records',
+    'prescription_items',
+    'lab_orders',
   ];
+
+  /// بيانات طبية بتتزامن على شبكة المحل بس (السيرفر بيطبّق صلاحية كل موظف)،
+  /// وما بتطلعش على المزامنة السحابية، لأن كل أعضاء فريق المحل في السحابة
+  /// يقدروا يقروا صفوفها هناك.
+  static const Set<String> localNetworkOnly = <String>{
+    'medical_records',
+    'prescription_items',
+    'lab_orders',
+  };
 }
