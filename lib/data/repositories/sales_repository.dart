@@ -85,6 +85,7 @@ class SalesRepository {
 
       final requiredByProduct = <int, double>{};
       for (final item in items) {
+        if (item.isService) continue;
         requiredByProduct[item.productId] =
             (requiredByProduct[item.productId] ?? 0) + item.quantity;
       }
@@ -92,6 +93,8 @@ class SalesRepository {
       final productsById = <int, Product>{};
       final branchByProduct = <int, int>{};
       final availableByProduct = <int, double>{};
+      // أصناف الخدمات (وحدة «خدمة» أو «اشتراك») بتتباع من غير مخزون.
+      final serviceProducts = <int>{};
       for (final productId in requiredByProduct.keys) {
         final rows = await txn.query(
           'products',
@@ -105,6 +108,12 @@ class SalesRepository {
         }
         final product = Product.fromMap(rows.first);
         final itemBranch = scopedBranchId ?? product.branchId ?? await ProductRepository.defaultBranchId(txn);
+        if (SaleItemDraft.serviceUnits.contains(product.unit.trim())) {
+          serviceProducts.add(productId);
+          productsById[productId] = product;
+          branchByProduct[productId] = itemBranch;
+          continue;
+        }
         final available = await _stockInTxn(txn, productId, itemBranch, fallback: product.stock);
         if (available < requiredByProduct[productId]!) {
           throw DataException('err_branch_stock_short', <String, Object>{'name': product.name});
@@ -177,6 +186,20 @@ class SalesRepository {
       });
 
       for (final item in items) {
+        if (item.isService || serviceProducts.contains(item.productId)) {
+          await txn.insert('sale_items', <String, Object?>{
+            'sale_id': saleId,
+            'product_id': item.isService ? null : item.productId,
+            'product_name': item.productName,
+            'quantity': item.quantity,
+            'unit_price': item.unitPrice,
+            'total': item.total,
+            'discount': item.discount,
+            'discount_percent': item.percentDiscount,
+            'created_at': now,
+          });
+          continue;
+        }
         final itemBranch = branchByProduct[item.productId]!;
         final oldStock = availableByProduct[item.productId]!;
         final newStock = math.max(0.0, oldStock - item.quantity);

@@ -35,6 +35,10 @@ class BusinessTemplate {
   final bool tracksExpiry;
   final bool tracksTables;
 
+  /// الأنشطة اللي شغلها بالمواعيد والحجز.
+  static const Set<String> appointmentBusinesses = <String>{'salon', 'clinic', 'services', 'training', 'gym'};
+  bool get usesAppointments => appointmentBusinesses.contains(id);
+
   String label(String languageCode) => languageCode == 'en' ? labelEn : labelAr;
 
   /// الوحدة الافتراضية للأصناف حسب اللغة.
@@ -413,6 +417,37 @@ class BusinessTemplate {
     defaultUnit: 'خدمة',
   );
 
+  static const BusinessTemplate clinic = BusinessTemplate(
+    id: 'clinic',
+    labelAr: 'عيادة / مركز طبي',
+    labelEn: 'Clinic / medical center',
+    descriptionAr: 'مواعيد وكشوفات، ملفات المرضى، خدمات وأدوية، حسابات المرضى.',
+    descriptionEn: 'Appointments and visits, patient files, services and medicines, patient accounts.',
+    icon: Icons.local_hospital_outlined,
+    termOverrides: <String, String>{
+      'nav_clients': 'المرضى',
+      'nav_products': 'الخدمات والأصناف',
+      'nav_pos': 'تسجيل كشف / بيع',
+      'nav_debts': 'حسابات المرضى',
+      'nav_plans': 'الباقات',
+      'add_product': 'إضافة خدمة / صنف',
+      'product_name': 'اسم الخدمة / الصنف',
+      'pos_cart': 'الفاتورة',
+    },
+    termOverridesEn: <String, String>{
+      'nav_clients': 'Patients',
+      'nav_products': 'Services and items',
+      'nav_pos': 'Record visit / sale',
+      'nav_debts': 'Patient accounts',
+      'nav_plans': 'Packages',
+      'add_product': 'Add service / item',
+      'product_name': 'Service / item name',
+      'pos_cart': 'Invoice',
+    },
+    sampleCategories: <String>['كشف', 'متابعة', 'تحاليل', 'أدوية ومستلزمات'],
+    defaultUnit: 'خدمة',
+  );
+
   static const BusinessTemplate training = BusinessTemplate(
     id: 'training',
     labelAr: 'مركز تدريب ودروس',
@@ -516,6 +551,7 @@ class BusinessTemplate {
     electronics,
     bakery,
     salon,
+    clinic,
     training,
     services,
     wholesale,
@@ -584,6 +620,10 @@ Map<AppModule, bool> modulesForTemplate(BusinessTemplate template) {
     map[AppModule.plans] = true;
   }
   if (template.id == BusinessTemplate.studyCafe.id) {
+    map[AppModule.kitchen] = false;
+    map[AppModule.tables] = false;
+  }
+  if (template.id == BusinessTemplate.clinic.id) {
     map[AppModule.kitchen] = false;
     map[AppModule.tables] = false;
   }

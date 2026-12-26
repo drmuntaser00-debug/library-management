@@ -119,6 +119,7 @@ Set<AppPermission> permissionsForRole(UserRole role) {
 const Map<String, AppPermission> kPageScreenPermissions = <String, AppPermission>{
   'orders': AppPermission.manageSales,
   'daily_summary': AppPermission.manageSales,
+  'appointments': AppPermission.manageSales,
   'product_images': AppPermission.manageProducts,
   'stocktake': AppPermission.manageInventory,
   'supplier_docs': AppPermission.managePurchases,

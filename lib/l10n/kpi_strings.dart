@@ -122,6 +122,31 @@ const Map<String, String> _ar = <String, String>{
   'kpi_visits_per_member_low': 'الحضور قليل: العضو الذي يقل حضوره أقرب لعدم التجديد.',
   'kpi_visits_per_member_high': 'حضور مرتفع.',
 
+  'kpi_appt_no_show': 'نسبة الغياب عن المواعيد',
+  'kpi_appt_no_show_formula': 'المواعيد التي لم يحضر أصحابها ÷ كل المواعيد',
+  'kpi_appt_no_show_low': 'الغياب منخفض.',
+  'kpi_appt_no_show_high': 'الغياب أعلى من المعدل، وكل موعد فارغ وقت مدفوع بلا إيراد. التذكير قبل الموعد والدفع المقدم يقللانه.',
+
+  'kpi_appt_cancel': 'نسبة إلغاء المواعيد',
+  'kpi_appt_cancel_formula': 'المواعيد الملغاة ÷ كل المواعيد',
+  'kpi_appt_cancel_low': 'الإلغاء منخفض.',
+  'kpi_appt_cancel_high': 'الإلغاء أعلى من المعدل: اعرض على من يلغي موعدًا بديلًا فورًا، فأغلب الملغى لا يُعاد حجزه.',
+
+  'kpi_staff_utilization': 'استغلال وقت الموظفين',
+  'kpi_staff_utilization_formula': 'دقائق الخدمة المنتهية ÷ ساعات عمل الموظفين في الأيام التي لديهم فيها مواعيد',
+  'kpi_staff_utilization_low': 'وقت فارغ كثير: إيجار ورواتب مدفوعة بلا إيراد. راجع المواعيد المتاحة والتسويق للأوقات الهادئة.',
+  'kpi_staff_utilization_high': 'فوق 85% ضغط على الجودة ولا يبقى وقت احتياطي.',
+
+  'kpi_rebook_rate': 'حجز الموعد التالي قبل المغادرة',
+  'kpi_rebook_rate_formula': 'المواعيد المنتهية التي حجز صاحبها موعدًا تاليًا خلال 24 ساعة ÷ المواعيد المنتهية',
+  'kpi_rebook_rate_low': 'العميل لا يحجز زيارته التالية: اعرض الحجز عليه قبل أن يغادر.',
+  'kpi_rebook_rate_high': 'العملاء يحجزون زيارتهم التالية بانتظام.',
+
+  'kpi_online_booking': 'الحجز الأونلاين',
+  'kpi_online_booking_formula': 'المواعيد المحجوزة أونلاين ÷ كل المواعيد',
+  'kpi_online_booking_low': 'أغلب الحجز بالهاتف، فتضيع مواعيد في الساعات المغلقة.',
+  'kpi_online_booking_high': 'نسبة كبيرة من الحجز أونلاين.',
+
   'kpi_avg_ticket': 'متوسط قيمة الفاتورة',
   'kpi_avg_ticket_formula': 'المبيعات ÷ عدد الفواتير',
   'kpi_avg_ticket_low': 'الفاتورة أقل من المعتاد: فرص لاقتراح أصناف إضافية مع البيع.',
@@ -258,6 +283,31 @@ const Map<String, String> _en = <String, String>{
   'kpi_visits_per_member_formula': 'Visits this month ÷ members who visited',
   'kpi_visits_per_member_low': 'Low attendance: members who come less often are less likely to renew.',
   'kpi_visits_per_member_high': 'High attendance.',
+
+  'kpi_appt_no_show': 'Appointment no-show rate',
+  'kpi_appt_no_show_formula': 'Appointments the customer did not attend ÷ all appointments',
+  'kpi_appt_no_show_low': 'No-shows are low.',
+  'kpi_appt_no_show_high': 'No-shows are above the range, and every empty slot is paid time with no revenue. Reminders and deposits reduce them.',
+
+  'kpi_appt_cancel': 'Appointment cancellation rate',
+  'kpi_appt_cancel_formula': 'Cancelled appointments ÷ all appointments',
+  'kpi_appt_cancel_low': 'Cancellations are low.',
+  'kpi_appt_cancel_high': 'Cancellations are above the range: offer another slot right away, since most cancelled visits are never rebooked.',
+
+  'kpi_staff_utilization': 'Staff time utilization',
+  'kpi_staff_utilization_formula': 'Minutes of finished services ÷ staff working hours on days they had appointments',
+  'kpi_staff_utilization_low': 'Lots of idle time: rent and wages paid with no revenue. Review open slots and promote quiet hours.',
+  'kpi_staff_utilization_high': 'Above 85% puts pressure on quality and leaves no spare time.',
+
+  'kpi_rebook_rate': 'Next visit booked before leaving',
+  'kpi_rebook_rate_formula': 'Finished appointments whose customer booked the next one within 24 hours ÷ finished appointments',
+  'kpi_rebook_rate_low': 'Customers do not book their next visit: offer it before they leave.',
+  'kpi_rebook_rate_high': 'Customers book their next visit regularly.',
+
+  'kpi_online_booking': 'Online booking',
+  'kpi_online_booking_formula': 'Appointments booked online ÷ all appointments',
+  'kpi_online_booking_low': 'Most bookings come by phone, so slots are lost outside opening hours.',
+  'kpi_online_booking_high': 'A large share of bookings are online.',
 
   'kpi_avg_ticket': 'Average invoice value',
   'kpi_avg_ticket_formula': 'Sales ÷ number of invoices',

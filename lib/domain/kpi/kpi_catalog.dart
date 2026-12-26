@@ -79,6 +79,7 @@ const Set<String> _goods = <String>{
   'pharmacy',
 };
 const Set<String> _members = <String>{'gym', 'library', 'study_cafe', 'training'};
+const Set<String> _appointments = <String>{'salon', 'clinic', 'services', 'training', 'gym'};
 
 /// كتالوج المؤشرات. المدى الافتراضي من دراسة «أرقام البيزنس» (ديسمبر 2026):
 /// المصري حيث وُجد، وإلا الخليجي أو الأمريكي مع وسم المصدر ليعدّله المحل.
@@ -245,6 +246,58 @@ class KpiCatalog {
     },
   );
 
+  static const KpiDefinition apptNoShow = KpiDefinition(
+    id: 'appt_no_show',
+    unit: KpiUnit.percent,
+    higherIsBetter: false,
+    businessTypes: _appointments,
+    defaults: <String, KpiRange>{
+      'salon': KpiRange(max: 5, source: KpiSource.us),
+      'clinic': KpiRange(max: 7, source: KpiSource.us),
+    },
+  );
+
+  static const KpiDefinition apptCancel = KpiDefinition(
+    id: 'appt_cancel',
+    unit: KpiUnit.percent,
+    higherIsBetter: false,
+    businessTypes: _appointments,
+    defaults: <String, KpiRange>{
+      'salon': KpiRange(max: 8, source: KpiSource.us),
+      'clinic': KpiRange(max: 20, source: KpiSource.us),
+    },
+  );
+
+  static const KpiDefinition staffUtilization = KpiDefinition(
+    id: 'staff_utilization',
+    unit: KpiUnit.percent,
+    higherIsBetter: true,
+    businessTypes: _appointments,
+    defaults: <String, KpiRange>{
+      'salon': KpiRange(min: 60, max: 85, source: KpiSource.us),
+    },
+  );
+
+  static const KpiDefinition rebookRate = KpiDefinition(
+    id: 'rebook_rate',
+    unit: KpiUnit.percent,
+    higherIsBetter: true,
+    businessTypes: _appointments,
+    defaults: <String, KpiRange>{
+      'salon': KpiRange(min: 10, source: KpiSource.us),
+    },
+  );
+
+  static const KpiDefinition onlineBooking = KpiDefinition(
+    id: 'online_booking',
+    unit: KpiUnit.percent,
+    higherIsBetter: true,
+    businessTypes: _appointments,
+    defaults: <String, KpiRange>{
+      'salon': KpiRange(min: 30, source: KpiSource.us),
+    },
+  );
+
   static const KpiDefinition visitsPerMember = KpiDefinition(
     id: 'visits_per_member',
     unit: KpiUnit.count,
@@ -265,6 +318,11 @@ class KpiCatalog {
     shrinkPct,
     inventoryTurnover,
     nearExpiry,
+    apptNoShow,
+    apptCancel,
+    staffUtilization,
+    rebookRate,
+    onlineBooking,
     memberChurn,
     earlyChurn,
     visitsPerMember,

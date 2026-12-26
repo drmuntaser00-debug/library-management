@@ -238,10 +238,27 @@ class SaleItemDraft {
     this.percentDiscount = 0,
     this.amountDiscount = 0,
     this.taxExempt = false,
+    this.isService = false,
   });
+
+  /// بند خدمة بدون صنف في المخزون (موعد، أجر عمالة، ليلة غرفة...).
+  /// [productId] بيتجاهل، والبند بيتسجّل بدون خصم مخزون.
+  const SaleItemDraft.service({
+    required this.productName,
+    required this.quantity,
+    required this.unitPrice,
+    this.percentDiscount = 0,
+    this.amountDiscount = 0,
+    this.taxExempt = false,
+  })  : productId = 0,
+        isService = true;
 
   final int productId;
   final String productName;
+  final bool isService;
+
+  /// وحدات الأصناف اللي بتتباع كخدمة من غير مخزون.
+  static const Set<String> serviceUnits = <String>{'خدمة', 'service', 'اشتراك', 'membership'};
   final double quantity;
   final double unitPrice;
 

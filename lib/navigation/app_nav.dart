@@ -5,6 +5,7 @@ import '../l10n/app_strings.dart';
 import '../l10n/saas_strings.dart';
 import '../models/user.dart';
 import '../screens/accounting/accounting_screen.dart';
+import '../screens/appointments/appointments_screen.dart';
 import '../screens/attendance_screen.dart';
 import '../screens/daily_summary_screen.dart';
 import '../screens/erp_settings_screen.dart';
@@ -189,6 +190,14 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       titleKey: 'nav_sales',
       icon: Icons.receipt_outlined,
       section: HomeSection.sales,
+    ),
+    AppNavEntry.page(
+      id: 'appointments',
+      titleKey: 'nav_appointments',
+      icon: Icons.event_available_outlined,
+      permission: AppPermission.manageSales,
+      when: (t) => t.usesAppointments,
+      builder: (_) => const AppointmentsScreen(),
     ),
     AppNavEntry.page(
       id: 'daily_summary',

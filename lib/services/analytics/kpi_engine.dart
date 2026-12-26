@@ -26,6 +26,7 @@ class KpiPeriodData {
     this.newMembersLostEarly,
     this.visits,
     this.activeMembers,
+    this.appointments,
   });
 
   final DateTime start;
@@ -60,10 +61,40 @@ class KpiPeriodData {
   final int? visits;
   final int? activeMembers;
 
+  /// أرقام المواعيد في الفترة (لو النشاط بيستخدم المواعيد).
+  final AppointmentCounts? appointments;
+
   int get days {
     final d = end.difference(start).inHours / 24;
     return d < 1 ? 1 : d.round();
   }
+}
+
+/// أرقام المواعيد في فترة.
+class AppointmentCounts {
+  const AppointmentCounts({
+    required this.total,
+    required this.noShow,
+    required this.cancelled,
+    required this.completed,
+    required this.online,
+    required this.rebooked,
+    required this.servedMinutes,
+    required this.availableMinutes,
+  });
+
+  final int total;
+  final int noShow;
+  final int cancelled;
+  final int completed;
+  final int online;
+
+  /// مواعيد منتهية حجز صاحبها الموعد التالي خلال 24 ساعة.
+  final int rebooked;
+
+  /// دقائق الخدمة الفعلية (المواعيد المنتهية) والدقائق المتاحة للموظفين.
+  final double servedMinutes;
+  final double availableMinutes;
 }
 
 /// نتيجة مؤشر واحد في فترة.
@@ -176,6 +207,21 @@ double? computeKpi(KpiDefinition kpi, KpiPeriodData d) {
       final cohort = d.newMembersCohort;
       if (cohort == null || cohort <= 0 || d.newMembersLostEarly == null) return null;
       return d.newMembersLostEarly! / cohort * 100;
+    case 'appt_no_show':
+      final a = d.appointments;
+      return a == null || a.total == 0 ? null : a.noShow / a.total * 100;
+    case 'appt_cancel':
+      final a = d.appointments;
+      return a == null || a.total == 0 ? null : a.cancelled / a.total * 100;
+    case 'staff_utilization':
+      final a = d.appointments;
+      return a == null || a.availableMinutes <= 0 ? null : a.servedMinutes / a.availableMinutes * 100;
+    case 'rebook_rate':
+      final a = d.appointments;
+      return a == null || a.completed == 0 ? null : a.rebooked / a.completed * 100;
+    case 'online_booking':
+      final a = d.appointments;
+      return a == null || a.total == 0 ? null : a.online / a.total * 100;
     case 'visits_per_member':
       final members = d.activeMembers;
       if (members == null || members <= 0 || d.visits == null) return null;

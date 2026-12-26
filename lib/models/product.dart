@@ -1,3 +1,4 @@
+import 'sale.dart';
 import '../utils/type_parsers.dart';
 import '../l10n/ui_strings.dart';
 
@@ -49,8 +50,10 @@ class Product {
   final DateTime updatedAt;
   final DateTime? deletedAt;
 
-  bool get isOutOfStock => stock <= 0;
-  bool get isLowStock => stock > 0 && stock <= minStock;
+  /// الخدمات (وحدة «خدمة» أو «اشتراك») بتتباع من غير مخزون.
+  bool get isService => SaleItemDraft.serviceUnits.contains(unit.trim());
+  bool get isOutOfStock => !isService && stock <= 0;
+  bool get isLowStock => !isService && stock > 0 && stock <= minStock;
 
   factory Product.fromMap(Map<String, dynamic> map) {
     final createdAt = parseDate(map['created_at']) ?? DateTime.now();

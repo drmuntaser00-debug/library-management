@@ -175,6 +175,7 @@ class KpiRepository {
 
     final members = await _members(start, end, branch, clock);
     final visits = await _visits(from, to, branch);
+    final appointments = await _appointments(from, to, branch);
 
     return KpiPeriodData(
       start: start,
@@ -207,6 +208,7 @@ class KpiRepository {
       newMembersLostEarly: members?.cohortLost,
       visits: visits?.visits,
       activeMembers: visits?.members,
+      appointments: appointments,
     );
   }
 
@@ -282,6 +284,51 @@ class KpiRepository {
     final nLost = cohort.isEmpty ? 0 : ((cohort.first['lost'] as num?) ?? 0).toInt();
     if (base == 0 && n == 0) return null;
     return _MemberCounts(atStart: base, lost: lost, cohort: n, cohortLost: nLost);
+  }
+
+  Future<AppointmentCounts?> _appointments(String from, String to, int? branch) async {
+    final args = <Object?>[from, to];
+    final b = _branchClause('a.branch_id', branch, args);
+    final rows = await _rows(
+      'SELECT COUNT(*) AS total, '
+      "COALESCE(SUM(CASE WHEN a.status = 'no_show' THEN 1 ELSE 0 END), 0) AS no_show, "
+      "COALESCE(SUM(CASE WHEN a.status = 'cancelled' THEN 1 ELSE 0 END), 0) AS cancelled, "
+      "COALESCE(SUM(CASE WHEN a.status = 'completed' THEN 1 ELSE 0 END), 0) AS completed, "
+      "COALESCE(SUM(CASE WHEN a.source = 'online' THEN 1 ELSE 0 END), 0) AS online, "
+      "COALESCE(SUM(CASE WHEN a.status = 'completed' THEN (julianday(a.end_at) - julianday(a.start_at)) * 1440 ELSE 0 END), 0) AS served, "
+      "COALESCE(SUM(CASE WHEN a.status = 'completed' AND EXISTS (SELECT 1 FROM appointments n WHERE n.deleted_at IS NULL "
+      'AND n.id <> a.id AND julianday(n.start_at) > julianday(a.start_at) '
+      'AND julianday(n.created_at) <= julianday(a.end_at) + 1 '
+      'AND ((a.subscriber_id IS NOT NULL AND n.subscriber_id = a.subscriber_id) '
+      "OR (a.customer_phone IS NOT NULL AND a.customer_phone <> '' AND n.customer_phone = a.customer_phone) "
+      'OR (a.subscriber_id IS NULL AND a.customer_phone IS NULL AND n.customer_name = a.customer_name))) '
+      'THEN 1 ELSE 0 END), 0) AS rebooked '
+      'FROM appointments a WHERE a.deleted_at IS NULL AND a.start_at >= ? AND a.start_at < ?$b',
+      args,
+    );
+    if (rows.isEmpty) return null;
+    final r = rows.first;
+    final total = ((r['total'] as num?) ?? 0).toInt();
+    if (total == 0) return null;
+    // الوقت المتاح: لكل موظف في كل يوم عنده فيه مواعيد، ساعات العمل المضبوطة.
+    final dayArgs = <Object?>[from, to];
+    final db = _branchClause('branch_id', branch, dayArgs);
+    final staffDays = await _sum(
+      'SELECT COUNT(*) FROM (SELECT DISTINCT employee_id, substr(start_at, 1, 10) FROM appointments '
+      'WHERE deleted_at IS NULL AND employee_id IS NOT NULL AND start_at >= ? AND start_at < ?$db)',
+      dayArgs,
+    );
+    final hours = await _settings.getDouble('appt_staff_hours', fallback: 8);
+    return AppointmentCounts(
+      total: total,
+      noShow: ((r['no_show'] as num?) ?? 0).toInt(),
+      cancelled: ((r['cancelled'] as num?) ?? 0).toInt(),
+      completed: ((r['completed'] as num?) ?? 0).toInt(),
+      online: ((r['online'] as num?) ?? 0).toInt(),
+      rebooked: ((r['rebooked'] as num?) ?? 0).toInt(),
+      servedMinutes: ((r['served'] as num?) ?? 0).toDouble(),
+      availableMinutes: staffDays * hours * 60,
+    );
   }
 
   Future<_VisitCounts?> _visits(String from, String to, int? branch) async {

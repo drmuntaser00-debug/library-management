@@ -43,6 +43,7 @@ class BackupService {
     'payments',
     'debts',
     'loyalty_transactions',
+    'appointments',
     'tenant_subscriptions',
     'settings',
     'sync_outbox',

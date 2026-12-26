@@ -19,5 +19,6 @@ class SyncTables {
     'sale_items',
     'payments',
     'debts',
+    'appointments',
   ];
 }

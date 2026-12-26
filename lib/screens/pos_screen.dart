@@ -322,6 +322,16 @@ class _PosScreenState extends State<PosScreen> {
 
   void _addQuantity(Product product, double quantity) {
     final strings = context.s;
+    if (product.isService) {
+      for (final line in _cart) {
+        if (line.product.id == product.id) {
+          setState(() => line.quantity += quantity);
+          return;
+        }
+      }
+      setState(() => _cart.add(_CartLine(product: product, quantity: quantity)));
+      return;
+    }
     for (final line in _cart) {
       if (line.product.id == product.id) {
         final allowed = maxAddableQuantity(available: product.stock, inCart: line.quantity);
@@ -349,7 +359,7 @@ class _PosScreenState extends State<PosScreen> {
     final line = _cart[index];
     if (quantity <= 0) {
       setState(() => _cart.removeAt(index));
-    } else if (canSetCartQuantity(quantity, line.product.stock)) {
+    } else if (line.product.isService || canSetCartQuantity(quantity, line.product.stock)) {
       setState(() => line.quantity = quantity);
     } else {
       showAppSnackBar(context, strings.t('pos_insufficient_stock'), type: AppSnackType.warning);
@@ -686,8 +696,8 @@ class _PosScreenState extends State<PosScreen> {
         itemCount: products.length,
         itemBuilder: (context, index) {
           final product = products[index];
-          final out = product.stock <= 0;
-          final low = !out && product.minStock > 0 && product.stock <= product.minStock;
+          final out = product.isOutOfStock;
+          final low = !out && !product.isService && product.minStock > 0 && product.stock <= product.minStock;
           final stockColor = out ? colors.danger : (low ? colors.warning : colors.success);
           return SurfaceCard(
             padding: const EdgeInsets.all(AppSpacing.sm),
