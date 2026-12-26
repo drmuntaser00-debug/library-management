@@ -382,7 +382,8 @@ class _KitchenDisplayScreenState extends State<KitchenDisplayScreen>
                 ],
               ),
             ),
-          if (showPrices) ...<Widget>[
+          // تذكرة مطبخ مكتبة المذاكرة: الحساب على تاب الطالب، فمفيش سعر هنا.
+          if (showPrices && order.status != 'kitchen_ticket') ...<Widget>[
             const SizedBox(height: AppSpacing.sm),
             Text(
               Formatters.money(order.totalAmount),
