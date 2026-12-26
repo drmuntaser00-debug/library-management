@@ -2,6 +2,7 @@ import 'package:sqflite/sqflite.dart';
 
 /// إضافات المخطط للإصدار 13: وحدات الأنشطة الخدمية.
 /// - appointments: المواعيد والحجز (صالونات، عيادات، خدمات).
+/// - work_orders / work_order_items: أوامر شغل ورش السيارات (عمالة وقطع).
 /// تُنفَّذ بـ IF NOT EXISTS عند كل فتح.
 class SchemaV13 {
   SchemaV13._();
@@ -34,6 +35,52 @@ class SchemaV13 {
     'CREATE INDEX IF NOT EXISTS idx_appointments_start ON appointments(start_at)',
     'CREATE INDEX IF NOT EXISTS idx_appointments_employee ON appointments(employee_id, start_at)',
     'CREATE INDEX IF NOT EXISTS idx_appointments_customer ON appointments(subscriber_id)',
+    '''
+    CREATE TABLE IF NOT EXISTS work_orders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      branch_id INTEGER,
+      order_no TEXT NOT NULL,
+      subscriber_id INTEGER,
+      customer_name TEXT NOT NULL,
+      customer_phone TEXT,
+      vehicle_plate TEXT,
+      vehicle_model TEXT,
+      odometer INTEGER,
+      complaint TEXT,
+      technician_id INTEGER,
+      technician_name TEXT,
+      status TEXT NOT NULL DEFAULT 'open',
+      labor_rate REAL NOT NULL DEFAULT 0,
+      opened_at TEXT NOT NULL,
+      delivered_at TEXT,
+      sale_id INTEGER,
+      comeback_of INTEGER,
+      notes TEXT,
+      user_id INTEGER,
+      user_name TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    )
+    ''',
+    'CREATE INDEX IF NOT EXISTS idx_work_orders_status ON work_orders(status)',
+    'CREATE INDEX IF NOT EXISTS idx_work_orders_plate ON work_orders(vehicle_plate)',
+    '''
+    CREATE TABLE IF NOT EXISTS work_order_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      work_order_id INTEGER NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'part',
+      product_id INTEGER,
+      description TEXT NOT NULL,
+      quantity REAL NOT NULL DEFAULT 1,
+      unit_price REAL NOT NULL DEFAULT 0,
+      unit_cost REAL NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (work_order_id) REFERENCES work_orders(id) ON DELETE CASCADE
+    )
+    ''',
+    'CREATE INDEX IF NOT EXISTS idx_work_order_items_order ON work_order_items(work_order_id)',
   ];
 
   static Future<void> ensure(Database db) async {

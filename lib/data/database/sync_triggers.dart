@@ -22,6 +22,8 @@ class SyncTriggers {
     'payments',
     'debts',
     'appointments',
+    'work_orders',
+    'work_order_items',
   ];
 
   static Future<void> ensure(DatabaseExecutor db) async {

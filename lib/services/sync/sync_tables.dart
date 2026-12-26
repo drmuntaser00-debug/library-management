@@ -20,5 +20,7 @@ class SyncTables {
     'payments',
     'debts',
     'appointments',
+    'work_orders',
+    'work_order_items',
   ];
 }

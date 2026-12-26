@@ -101,9 +101,10 @@ class KpiCatalog {
     id: 'gross_margin',
     unit: KpiUnit.percent,
     higherIsBetter: true,
-    businessTypes: <String>{..._goods, 'salon', 'services'},
+    businessTypes: <String>{..._goods, 'salon', 'services', 'auto_workshop'},
     defaults: <String, KpiRange>{
       'supermarket': KpiRange(min: 25, max: 30, source: KpiSource.us),
+      'auto_workshop': KpiRange(min: 50, max: 60, source: KpiSource.us),
     },
   );
 
@@ -298,6 +299,53 @@ class KpiCatalog {
     },
   );
 
+  static const KpiDefinition wsAro = KpiDefinition(
+    id: 'ws_aro',
+    unit: KpiUnit.money,
+    higherIsBetter: true,
+    businessTypes: <String>{'auto_workshop'},
+  );
+
+  static const KpiDefinition wsElr = KpiDefinition(
+    id: 'ws_elr',
+    unit: KpiUnit.percent,
+    higherIsBetter: true,
+    businessTypes: <String>{'auto_workshop'},
+    defaults: <String, KpiRange>{'auto_workshop': KpiRange(min: 90, source: KpiSource.us)},
+  );
+
+  static const KpiDefinition wsTechUtilization = KpiDefinition(
+    id: 'ws_tech_utilization',
+    unit: KpiUnit.percent,
+    higherIsBetter: true,
+    businessTypes: <String>{'auto_workshop'},
+    defaults: <String, KpiRange>{'auto_workshop': KpiRange(min: 80, source: KpiSource.us)},
+  );
+
+  static const KpiDefinition wsHoursPerRo = KpiDefinition(
+    id: 'ws_hours_per_ro',
+    unit: KpiUnit.count,
+    higherIsBetter: true,
+    businessTypes: <String>{'auto_workshop'},
+    defaults: <String, KpiRange>{'auto_workshop': KpiRange(min: 2, max: 3.5, source: KpiSource.us)},
+  );
+
+  static const KpiDefinition wsPartsLabor = KpiDefinition(
+    id: 'ws_parts_labor',
+    unit: KpiUnit.count,
+    higherIsBetter: true,
+    businessTypes: <String>{'auto_workshop'},
+    defaults: <String, KpiRange>{'auto_workshop': KpiRange(min: 0.8, max: 1.2, source: KpiSource.us)},
+  );
+
+  static const KpiDefinition wsComeback = KpiDefinition(
+    id: 'ws_comeback',
+    unit: KpiUnit.percent,
+    higherIsBetter: false,
+    businessTypes: <String>{'auto_workshop'},
+    defaults: <String, KpiRange>{'auto_workshop': KpiRange(max: 2, source: KpiSource.us)},
+  );
+
   static const KpiDefinition visitsPerMember = KpiDefinition(
     id: 'visits_per_member',
     unit: KpiUnit.count,
@@ -318,6 +366,12 @@ class KpiCatalog {
     shrinkPct,
     inventoryTurnover,
     nearExpiry,
+    wsElr,
+    wsTechUtilization,
+    wsHoursPerRo,
+    wsPartsLabor,
+    wsComeback,
+    wsAro,
     apptNoShow,
     apptCancel,
     staffUtilization,

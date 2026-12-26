@@ -27,6 +27,7 @@ class KpiPeriodData {
     this.visits,
     this.activeMembers,
     this.appointments,
+    this.workshop,
   });
 
   final DateTime start;
@@ -64,6 +65,9 @@ class KpiPeriodData {
   /// أرقام المواعيد في الفترة (لو النشاط بيستخدم المواعيد).
   final AppointmentCounts? appointments;
 
+  /// أرقام أوامر الشغل المسلّمة في الفترة (للورش).
+  final WorkshopCounts? workshop;
+
   int get days {
     final d = end.difference(start).inHours / 24;
     return d < 1 ? 1 : d.round();
@@ -95,6 +99,31 @@ class AppointmentCounts {
   /// دقائق الخدمة الفعلية (المواعيد المنتهية) والدقائق المتاحة للموظفين.
   final double servedMinutes;
   final double availableMinutes;
+}
+
+/// أرقام أوامر الشغل المسلّمة في فترة.
+class WorkshopCounts {
+  const WorkshopCounts({
+    required this.delivered,
+    required this.revenue,
+    required this.laborRevenue,
+    required this.partsRevenue,
+    required this.billedHours,
+    required this.postedRateHours,
+    required this.comebacks,
+    required this.availableHours,
+  });
+
+  final int delivered;
+  final double revenue;
+  final double laborRevenue;
+  final double partsRevenue;
+  final double billedHours;
+
+  /// مجموع (سعر الساعة المعلن × الساعات) لحساب متوسط السعر المعلن المرجّح.
+  final double postedRateHours;
+  final int comebacks;
+  final double availableHours;
 }
 
 /// نتيجة مؤشر واحد في فترة.
@@ -222,6 +251,25 @@ double? computeKpi(KpiDefinition kpi, KpiPeriodData d) {
     case 'online_booking':
       final a = d.appointments;
       return a == null || a.total == 0 ? null : a.online / a.total * 100;
+    case 'ws_aro':
+      final w = d.workshop;
+      return w == null || w.delivered == 0 ? null : w.revenue / w.delivered;
+    case 'ws_elr':
+      final w = d.workshop;
+      if (w == null || w.billedHours <= 0 || w.postedRateHours <= 0) return null;
+      return (w.laborRevenue / w.billedHours) / (w.postedRateHours / w.billedHours) * 100;
+    case 'ws_tech_utilization':
+      final w = d.workshop;
+      return w == null || w.availableHours <= 0 ? null : w.billedHours / w.availableHours * 100;
+    case 'ws_hours_per_ro':
+      final w = d.workshop;
+      return w == null || w.delivered == 0 || w.billedHours <= 0 ? null : w.billedHours / w.delivered;
+    case 'ws_parts_labor':
+      final w = d.workshop;
+      return w == null || w.laborRevenue <= 0 ? null : w.partsRevenue / w.laborRevenue;
+    case 'ws_comeback':
+      final w = d.workshop;
+      return w == null || w.delivered == 0 ? null : w.comebacks / w.delivered * 100;
     case 'visits_per_member':
       final members = d.activeMembers;
       if (members == null || members <= 0 || d.visits == null) return null;

@@ -31,6 +31,7 @@ import '../screens/study_cafe/study_cafe_home_screen.dart';
 import '../screens/update_screen.dart';
 import '../screens/user_activity_report_screen.dart';
 import '../screens/waiter_mode_screen.dart';
+import '../screens/workshop/work_orders_screen.dart';
 import '../services/platform/desktop_platform.dart';
 import '../services/security/permissions.dart';
 import '../state/app_settings_state.dart';
@@ -198,6 +199,14 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       permission: AppPermission.manageSales,
       when: (t) => t.usesAppointments,
       builder: (_) => const AppointmentsScreen(),
+    ),
+    AppNavEntry.page(
+      id: 'work_orders',
+      titleKey: 'nav_work_orders',
+      icon: Icons.car_repair_outlined,
+      permission: AppPermission.manageSales,
+      when: (t) => t.usesWorkOrders,
+      builder: (_) => const WorkOrdersScreen(),
     ),
     AppNavEntry.page(
       id: 'daily_summary',

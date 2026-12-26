@@ -20,6 +20,7 @@ import '../../utils/formatters.dart';
 import '../../widgets/app_page.dart';
 import '../../widgets/app_snackbar.dart';
 import '../../widgets/confirm_dialog.dart';
+import '../../widgets/payment_method_dialog.dart';
 import '../../widgets/surface_card.dart';
 
 /// مفتاح إعداد ساعات عمل الموظف اليومية (لمؤشر استغلال الوقت).
@@ -145,24 +146,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   Future<void> _complete(Appointment a) async {
     var method = 'cash';
     if (a.price > 0) {
-      final chosen = await showDialog<String>(
-        context: context,
-        builder: (context) => SimpleDialog(
-          title: Text(apt('appt_pay_method')),
-          children: <Widget>[
-            for (final m in <String>['cash', 'card', 'credit'])
-              SimpleDialogOption(
-                onPressed: () => Navigator.of(context).pop(m),
-                child: Text(apt('appt_pay_$m')),
-              ),
-          ],
-        ),
-      );
+      final chosen = await showPaymentMethodDialog(context, hasCustomer: a.subscriberId != null);
       if (chosen == null || !mounted) return;
-      if (chosen == 'credit' && a.subscriberId == null) {
-        showAppSnackBar(context, apt('appt_pay_credit_needs_customer'), type: AppSnackType.warning);
-        return;
-      }
       method = chosen;
     }
     await _run(

@@ -176,6 +176,7 @@ class KpiRepository {
     final members = await _members(start, end, branch, clock);
     final visits = await _visits(from, to, branch);
     final appointments = await _appointments(from, to, branch);
+    final workshop = await _workshop(from, to, branch);
 
     return KpiPeriodData(
       start: start,
@@ -209,6 +210,7 @@ class KpiRepository {
       visits: visits?.visits,
       activeMembers: visits?.members,
       appointments: appointments,
+      workshop: workshop,
     );
   }
 
@@ -328,6 +330,42 @@ class KpiRepository {
       rebooked: ((r['rebooked'] as num?) ?? 0).toInt(),
       servedMinutes: ((r['served'] as num?) ?? 0).toDouble(),
       availableMinutes: staffDays * hours * 60,
+    );
+  }
+
+  Future<WorkshopCounts?> _workshop(String from, String to, int? branch) async {
+    final args = <Object?>[from, to];
+    final b = _branchClause('o.branch_id', branch, args);
+    final rows = await _rows(
+      'SELECT COUNT(DISTINCT o.id) AS delivered, '
+      'COALESCE(SUM(i.quantity * i.unit_price), 0) AS revenue, '
+      "COALESCE(SUM(CASE WHEN i.kind = 'labor' THEN i.quantity * i.unit_price ELSE 0 END), 0) AS labor, "
+      "COALESCE(SUM(CASE WHEN i.kind = 'part' THEN i.quantity * i.unit_price ELSE 0 END), 0) AS parts, "
+      "COALESCE(SUM(CASE WHEN i.kind = 'labor' THEN i.quantity ELSE 0 END), 0) AS hours, "
+      "COALESCE(SUM(CASE WHEN i.kind = 'labor' THEN i.quantity * o.labor_rate ELSE 0 END), 0) AS posted, "
+      'COUNT(DISTINCT CASE WHEN o.comeback_of IS NOT NULL THEN o.id END) AS comebacks, '
+      'COUNT(DISTINCT o.technician_id) AS techs, '
+      'COUNT(DISTINCT substr(o.delivered_at, 1, 10)) AS days '
+      'FROM work_orders o LEFT JOIN work_order_items i ON i.work_order_id = o.id '
+      "WHERE o.deleted_at IS NULL AND o.status = 'delivered' AND o.delivered_at >= ? AND o.delivered_at < ?$b",
+      args,
+    );
+    if (rows.isEmpty) return null;
+    final r = rows.first;
+    final delivered = ((r['delivered'] as num?) ?? 0).toInt();
+    if (delivered == 0) return null;
+    final hours = await _settings.getDouble('ws_tech_hours', fallback: 8);
+    final techs = ((r['techs'] as num?) ?? 0).toInt();
+    final days = ((r['days'] as num?) ?? 0).toInt();
+    return WorkshopCounts(
+      delivered: delivered,
+      revenue: ((r['revenue'] as num?) ?? 0).toDouble(),
+      laborRevenue: ((r['labor'] as num?) ?? 0).toDouble(),
+      partsRevenue: ((r['parts'] as num?) ?? 0).toDouble(),
+      billedHours: ((r['hours'] as num?) ?? 0).toDouble(),
+      postedRateHours: ((r['posted'] as num?) ?? 0).toDouble(),
+      comebacks: ((r['comebacks'] as num?) ?? 0).toInt(),
+      availableHours: techs * days * hours,
     );
   }
 

@@ -122,6 +122,36 @@ const Map<String, String> _ar = <String, String>{
   'kpi_visits_per_member_low': 'الحضور قليل: العضو الذي يقل حضوره أقرب لعدم التجديد.',
   'kpi_visits_per_member_high': 'حضور مرتفع.',
 
+  'kpi_ws_aro': 'متوسط قيمة أمر الشغل',
+  'kpi_ws_aro_formula': 'إيراد أوامر الشغل المسلّمة ÷ عددها',
+  'kpi_ws_aro_low': 'قيمة الأمر منخفضة: غالبًا الفحص سطحي وفرص شغل لم تُكتشف.',
+  'kpi_ws_aro_high': 'قيمة الأمر مرتفعة.',
+
+  'kpi_ws_elr': 'الأجر الفعلي من سعر الساعة المعلن',
+  'kpi_ws_elr_formula': '(إيراد العمالة ÷ الساعات المحسوبة) ÷ سعر الساعة المعلن',
+  'kpi_ws_elr_low': 'تحصل أقل من سعرك المعلن: الخصومات والساعات المتنازل عنها تخصم من إيراد العمالة.',
+  'kpi_ws_elr_high': 'الأجر الفعلي فوق المعلن.',
+
+  'kpi_ws_tech_utilization': 'استغلال وقت الفنيين',
+  'kpi_ws_tech_utilization_formula': 'الساعات المحسوبة على العملاء ÷ ساعات عمل الفنيين المتاحة',
+  'kpi_ws_tech_utilization_low': 'تحت 70% الورشة واقفة وتدفع أجورًا بلا إيراد.',
+  'kpi_ws_tech_utilization_high': 'استغلال مرتفع للفنيين.',
+
+  'kpi_ws_hours_per_ro': 'الساعات في كل أمر شغل',
+  'kpi_ws_hours_per_ro_formula': 'الساعات المحسوبة ÷ عدد أوامر الشغل المسلّمة',
+  'kpi_ws_hours_per_ro_low': 'ساعات قليلة في الأمر: فرص شغل لم تُكتشف في الفحص.',
+  'kpi_ws_hours_per_ro_high': 'ساعات كثيرة في الأمر الواحد.',
+
+  'kpi_ws_parts_labor': 'نسبة القطع إلى العمالة',
+  'kpi_ws_parts_labor_formula': 'إيراد القطع ÷ إيراد العمالة',
+  'kpi_ws_parts_labor_low': 'أقل بكثير: قطع تضيع أو لا تُحسب على العميل.',
+  'kpi_ws_parts_labor_high': 'أعلى بكثير: تبديل قطع بلا تشخيص كافٍ.',
+
+  'kpi_ws_comeback': 'نسبة رجوع العربيات',
+  'kpi_ws_comeback_formula': 'أوامر لعربيات رجعت خلال 30 يومًا من تسليم سابق ÷ الأوامر المسلّمة',
+  'kpi_ws_comeback_low': 'الرجوع منخفض.',
+  'kpi_ws_comeback_high': 'الرجوع مرتفع: تدفع العمالة والقطع مرتين وتخسر ثقة العميل. فوق 5% مشكلة واضحة.',
+
   'kpi_appt_no_show': 'نسبة الغياب عن المواعيد',
   'kpi_appt_no_show_formula': 'المواعيد التي لم يحضر أصحابها ÷ كل المواعيد',
   'kpi_appt_no_show_low': 'الغياب منخفض.',
@@ -283,6 +313,36 @@ const Map<String, String> _en = <String, String>{
   'kpi_visits_per_member_formula': 'Visits this month ÷ members who visited',
   'kpi_visits_per_member_low': 'Low attendance: members who come less often are less likely to renew.',
   'kpi_visits_per_member_high': 'High attendance.',
+
+  'kpi_ws_aro': 'Average repair order',
+  'kpi_ws_aro_formula': 'Revenue of delivered work orders ÷ their number',
+  'kpi_ws_aro_low': 'Orders are small: inspections are likely shallow and work goes unfound.',
+  'kpi_ws_aro_high': 'Orders are large.',
+
+  'kpi_ws_elr': 'Effective labor rate vs posted rate',
+  'kpi_ws_elr_formula': '(Labor revenue ÷ billed hours) ÷ posted hourly rate',
+  'kpi_ws_elr_low': 'You collect less than your posted rate: discounts and written-off hours cut labor revenue.',
+  'kpi_ws_elr_high': 'The effective rate is above the posted rate.',
+
+  'kpi_ws_tech_utilization': 'Technician utilization',
+  'kpi_ws_tech_utilization_formula': 'Hours billed to customers ÷ available technician hours',
+  'kpi_ws_tech_utilization_low': 'Under 70% the shop is idle and paying wages with no revenue.',
+  'kpi_ws_tech_utilization_high': 'Technicians are well used.',
+
+  'kpi_ws_hours_per_ro': 'Hours per repair order',
+  'kpi_ws_hours_per_ro_formula': 'Billed hours ÷ delivered work orders',
+  'kpi_ws_hours_per_ro_low': 'Few hours per order: work missed during inspection.',
+  'kpi_ws_hours_per_ro_high': 'Many hours per order.',
+
+  'kpi_ws_parts_labor': 'Parts to labor ratio',
+  'kpi_ws_parts_labor_formula': 'Parts revenue ÷ labor revenue',
+  'kpi_ws_parts_labor_low': 'Much lower: parts are lost or not charged.',
+  'kpi_ws_parts_labor_high': 'Much higher: parts replaced without enough diagnosis.',
+
+  'kpi_ws_comeback': 'Comeback rate',
+  'kpi_ws_comeback_formula': 'Orders for vehicles back within 30 days of a delivery ÷ delivered orders',
+  'kpi_ws_comeback_low': 'Comebacks are low.',
+  'kpi_ws_comeback_high': 'Comebacks are high: you pay labor and parts twice and lose the customer\'s trust. Above 5% is a clear problem.',
 
   'kpi_appt_no_show': 'Appointment no-show rate',
   'kpi_appt_no_show_formula': 'Appointments the customer did not attend ÷ all appointments',

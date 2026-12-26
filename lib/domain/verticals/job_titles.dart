@@ -94,6 +94,7 @@ const Map<String, List<JobTitlePreset>> _presets = <String, List<JobTitlePreset>
   'wholesale': _generalStaff,
   'services': _generalStaff,
   'clinic': _generalStaff,
+  'auto_workshop': _generalStaff,
   'salon': <JobTitlePreset>[
     ..._manager,
     JobTitlePreset(

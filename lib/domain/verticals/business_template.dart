@@ -38,6 +38,7 @@ class BusinessTemplate {
   /// الأنشطة اللي شغلها بالمواعيد والحجز.
   static const Set<String> appointmentBusinesses = <String>{'salon', 'clinic', 'services', 'training', 'gym'};
   bool get usesAppointments => appointmentBusinesses.contains(id);
+  bool get usesWorkOrders => id == 'auto_workshop';
 
   String label(String languageCode) => languageCode == 'en' ? labelEn : labelAr;
 
@@ -448,6 +449,33 @@ class BusinessTemplate {
     defaultUnit: 'خدمة',
   );
 
+  static const BusinessTemplate autoWorkshop = BusinessTemplate(
+    id: 'auto_workshop',
+    labelAr: 'ورشة صيانة سيارات',
+    labelEn: 'Auto repair shop',
+    descriptionAr: 'أوامر شغل لكل عربية، ساعات العمالة، قطع الغيار من المخزون، ومتابعة الرجوع.',
+    descriptionEn: 'Work orders per vehicle, labor hours, parts from stock and comeback tracking.',
+    icon: Icons.car_repair_outlined,
+    termOverrides: <String, String>{
+      'nav_products': 'قطع الغيار والخدمات',
+      'nav_pos': 'بيع قطع غيار',
+      'nav_debts': 'حسابات العملاء',
+      'add_product': 'إضافة قطعة',
+      'product_name': 'اسم القطعة',
+      'pos_cart': 'الفاتورة',
+    },
+    termOverridesEn: <String, String>{
+      'nav_products': 'Parts and services',
+      'nav_pos': 'Sell parts',
+      'nav_debts': 'Customer accounts',
+      'add_product': 'Add part',
+      'product_name': 'Part name',
+      'pos_cart': 'Invoice',
+    },
+    sampleCategories: <String>['زيوت وفلاتر', 'فرامل', 'كهرباء', 'إطارات', 'عفشة'],
+    defaultUnit: 'قطعة',
+  );
+
   static const BusinessTemplate training = BusinessTemplate(
     id: 'training',
     labelAr: 'مركز تدريب ودروس',
@@ -552,6 +580,7 @@ class BusinessTemplate {
     bakery,
     salon,
     clinic,
+    autoWorkshop,
     training,
     services,
     wholesale,
@@ -622,6 +651,11 @@ Map<AppModule, bool> modulesForTemplate(BusinessTemplate template) {
   if (template.id == BusinessTemplate.studyCafe.id) {
     map[AppModule.kitchen] = false;
     map[AppModule.tables] = false;
+  }
+  if (template.id == BusinessTemplate.autoWorkshop.id) {
+    map[AppModule.kitchen] = false;
+    map[AppModule.tables] = false;
+    map[AppModule.plans] = false;
   }
   if (template.id == BusinessTemplate.clinic.id) {
     map[AppModule.kitchen] = false;
