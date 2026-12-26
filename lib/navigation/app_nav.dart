@@ -35,12 +35,15 @@ import '../screens/user_activity_report_screen.dart';
 import '../screens/waiter_mode_screen.dart';
 import '../screens/workshop/work_orders_screen.dart';
 import '../screens/clinic/clinic_screen.dart';
+import '../screens/clinic/clinic_setup_screens.dart';
+import '../screens/restaurant/restaurant_screens.dart';
 import '../screens/clinic/clinic_display_screen.dart';
 import '../screens/clinic/patient_files_screen.dart';
 import '../services/platform/desktop_platform.dart';
 import '../services/security/permissions.dart';
 import '../state/app_settings_state.dart';
 import 'home_section.dart';
+import '../domain/verticals/activity_layout.dart';
 
 /// مجموعات القائمة الجانبية وخريطة التطبيق.
 enum AppNavGroup { home, sales, inventory, customers, kitchen, people, finance, tools, settings }
@@ -108,7 +111,8 @@ class AppNavEntry {
         gatedBySection = null,
         when = null,
         desktopOnly = false,
-        grantOnly = false;
+        grantOnly = false,
+        titleOverride = null;
 
   AppNavEntry.page({
     required this.id,
@@ -120,7 +124,26 @@ class AppNavEntry {
     this.when,
     this.desktopOnly = false,
     this.grantOnly = false,
-  }) : section = null;
+  })  : section = null,
+        titleOverride = null;
+
+  AppNavEntry._renamed(AppNavEntry from, String this.titleOverride)
+      : id = from.id,
+        titleKey = from.titleKey,
+        icon = from.icon,
+        section = from.section,
+        builder = from.builder,
+        permission = from.permission,
+        gatedBySection = from.gatedBySection,
+        when = from.when,
+        desktopOnly = from.desktopOnly,
+        grantOnly = from.grantOnly;
+
+  /// نفس العنصر باسم النشاط (زي «المرضى» بدل «العملاء»).
+  AppNavEntry renamed(String? key) => key == null ? this : AppNavEntry._renamed(this, key);
+
+  /// اسم العنصر في النشاط الحالي (لو التصميم المخصص اداله اسم).
+  final String? titleOverride;
 
   final String id;
   final String titleKey;
@@ -160,10 +183,34 @@ class AppNavEntry {
 }
 
 class AppNavGroupData {
-  const AppNavGroupData(this.group, this.entries);
+  const AppNavGroupData(this.group, this.entries, {String? titleKey, IconData? icon})
+      : _titleKey = titleKey,
+        _icon = icon;
 
   final AppNavGroup group;
   final List<AppNavEntry> entries;
+  final String? _titleKey;
+  final IconData? _icon;
+
+  /// اسم المجموعة (اسم النشاط لو التصميم المخصص اداله اسم).
+  String get titleKey => _titleKey ?? group.titleKey;
+  String get descKey => '${titleKey}_desc';
+  IconData get icon => _icon ?? group.icon;
+}
+
+/// كل عناصر القائمة بالمعرّف.
+final Map<String, AppNavEntry> kAppNavEntriesById = <String, AppNavEntry>{
+  for (final g in kAppNavGroups)
+    for (final e in g.entries) e.id: e,
+};
+
+AppNavGroup _groupOf(String id) {
+  for (final g in kAppNavGroups) {
+    for (final e in g.entries) {
+      if (e.id == id) return g.group;
+    }
+  }
+  return AppNavGroup.tools;
 }
 
 /// ترتيب واضح للقائمة الجانبية: كل مجموعة بترتيب منطقي من الأهم للأقل،
@@ -308,8 +355,7 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       icon: Icons.medical_services_outlined,
       permission: AppPermission.viewMedical,
       gatedBySection: HomeSection.clinic,
-      grantOnly: true,
-      builder: (_) => const ClinicScreen(),
+      builder: (_) => const ClinicStationPage(station: 'doctor'),
     ),
     AppNavEntry.page(
       id: 'clinic_lab',
@@ -317,8 +363,7 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       icon: Icons.biotech_outlined,
       permission: AppPermission.labWork,
       gatedBySection: HomeSection.clinic,
-      grantOnly: true,
-      builder: (_) => const ClinicScreen(),
+      builder: (_) => const ClinicStationPage(station: 'lab'),
     ),
     AppNavEntry.page(
       id: 'clinic_pharmacy',
@@ -326,8 +371,7 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       icon: Icons.medication_outlined,
       permission: AppPermission.dispenseMedicine,
       gatedBySection: HomeSection.clinic,
-      grantOnly: true,
-      builder: (_) => const ClinicScreen(),
+      builder: (_) => const ClinicStationPage(station: 'pharmacy'),
     ),
     AppNavEntry.page(
       id: 'patient_files',
@@ -344,6 +388,54 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       permission: AppPermission.clinicQueue,
       gatedBySection: HomeSection.clinic,
       builder: (_) => const ClinicDisplayScreen(),
+    ),
+    AppNavEntry.page(
+      id: 'clinic_reception',
+      titleKey: 'nav_clinic_reception',
+      icon: Icons.support_agent_outlined,
+      permission: AppPermission.clinicQueue,
+      gatedBySection: HomeSection.clinic,
+      builder: (_) => const ClinicStationPage(station: 'reception'),
+    ),
+    AppNavEntry.page(
+      id: 'clinic_patients',
+      titleKey: 'nav_clinic_patients',
+      icon: Icons.contact_page_outlined,
+      permission: AppPermission.clinicQueue,
+      gatedBySection: HomeSection.clinic,
+      builder: (_) => const ClinicPatientsScreen(),
+    ),
+    AppNavEntry.page(
+      id: 'clinic_doctors',
+      titleKey: 'nav_clinic_doctors',
+      icon: Icons.groups_2_outlined,
+      permission: AppPermission.clinicQueue,
+      gatedBySection: HomeSection.clinic,
+      builder: (_) => const ClinicDoctorsScreen(),
+    ),
+    AppNavEntry.page(
+      id: 'clinic_tests',
+      titleKey: 'nav_clinic_tests',
+      icon: Icons.science_outlined,
+      permission: AppPermission.labWork,
+      gatedBySection: HomeSection.clinic,
+      builder: (_) => const ClinicTestsScreen(),
+    ),
+    AppNavEntry.page(
+      id: 'clinic_medicines',
+      titleKey: 'nav_clinic_medicines',
+      icon: Icons.medication_liquid_outlined,
+      permission: AppPermission.dispenseMedicine,
+      gatedBySection: HomeSection.clinic,
+      builder: (_) => const ClinicMedicinesScreen(),
+    ),
+    AppNavEntry.page(
+      id: 'clinic_admissions',
+      titleKey: 'nav_clinic_admissions',
+      icon: Icons.bed_outlined,
+      permission: AppPermission.clinicQueue,
+      gatedBySection: HomeSection.clinic,
+      builder: (_) => const ClinicAdmissionsScreen(),
     ),
     AppNavEntry.page(
       id: 'customer_groups',
@@ -394,6 +486,29 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       permission: AppPermission.manageSales,
       gatedBySection: HomeSection.tables,
       builder: (_) => const WaiterModeScreen(),
+    ),
+    AppNavEntry.page(
+      id: 'restaurant_delivery',
+      titleKey: 'nav_restaurant_delivery',
+      icon: Icons.delivery_dining_outlined,
+      permission: AppPermission.manageSales,
+      gatedBySection: HomeSection.kitchen,
+      builder: (_) => const RestaurantDeliveryScreen(),
+    ),
+    AppNavEntry.page(
+      id: 'restaurant_recipes',
+      titleKey: 'nav_restaurant_recipes',
+      icon: Icons.menu_book_outlined,
+      permission: AppPermission.manageProducts,
+      gatedBySection: HomeSection.kitchen,
+      builder: (_) => const RestaurantRecipesScreen(),
+    ),
+    AppNavEntry.page(
+      id: 'study_services',
+      titleKey: 'nav_study_services',
+      icon: Icons.local_cafe_outlined,
+      permission: AppPermission.manageProducts,
+      builder: (_) => const StudyServicesScreen(),
     ),
     AppNavEntry.page(
       id: 'kiosk',
@@ -620,6 +735,21 @@ List<AppNavGroupData> visibleAppNavGroups(
   BusinessTemplate template,
 ) {
   final result = <AppNavGroupData>[];
+  final layout = activityLayoutFor(template.id);
+  if (layout != null) {
+    // النشاط ليه تطبيق مخصص: القائمة بترتيب النشاط وأسمائه، وأي حاجة مش فيه ما بتظهرش.
+    for (final group in layout.groups) {
+      final entries = <AppNavEntry>[
+        for (final item in group.items)
+          if (kAppNavEntriesById[item.id] case final entry?)
+            if (entry.isVisible(user, sections, template)) entry.renamed(item.titleKey),
+      ];
+      if (entries.isNotEmpty) {
+        result.add(AppNavGroupData(_groupOf(group.items.first.id), entries, titleKey: group.titleKey, icon: group.icon));
+      }
+    }
+    return result;
+  }
   for (final group in kAppNavGroups) {
     final entries = group.entries
         .where((entry) => entry.isVisible(user, sections, template))
@@ -646,6 +776,8 @@ String appNavEntryLabel(
   AppSettingsState settings,
   AppStrings strings,
 ) {
+  final override = entry.titleOverride;
+  if (override != null) return strings.t(override);
   if (entry.section != null) {
     if (_saasSections.contains(entry.section)) {
       return saasText(strings, entry.titleKey);

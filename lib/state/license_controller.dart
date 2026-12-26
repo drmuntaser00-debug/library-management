@@ -365,9 +365,13 @@ class LicenseController extends ChangeNotifier {
     if (token == null) return;
     _relayed = token;
     _relayedAt = _clock.now;
-    await _store.write(kRelayedToken, raw);
-    await _store.write(kRelayedAt, _relayedAt!.toIso8601String());
+    // نفتح الجهاز الأول، وبعدين نحفظ: لو التخزين الآمن فشل (زي Keychain جوه
+    // LiveContainer على الآيفون) الجهاز يفضل شغال لحد ما يتقفل التطبيق.
     _evaluate();
+    try {
+      await _store.write(kRelayedToken, raw);
+      await _store.write(kRelayedAt, _relayedAt!.toIso8601String());
+    } catch (_) {}
   }
 
   /// الجهاز اتفصل عن سيرفر المحل.

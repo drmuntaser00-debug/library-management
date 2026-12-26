@@ -80,6 +80,8 @@ class ClinicRepository {
     double consultFee = 0,
     int? branchId,
     DateTime? at,
+    String visitType = ClinicVisitType.consult,
+    String? source,
   }) async {
     if (patientName.trim().isEmpty) throw const DataException('err_appt_customer_required');
     if (consultFee < 0) throw const DataException('err_price_negative');
@@ -119,6 +121,8 @@ class ClinicRepository {
         'station_since': arrived.toIso8601String(),
         'urgent': urgent ? 1 : 0,
         'consult_fee': consultFee,
+        'visit_type': visitType,
+        'source': source,
         'created_at': now,
         'updated_at': now,
       });
@@ -178,7 +182,7 @@ class ClinicRepository {
   /// زيارات اليوم المفتوحة (لشاشة الاستقبال وشاشة الانتظار).
   Future<List<ClinicVisit>> openVisits({int? branchId}) async {
     final args = <Object?>[];
-    var where = "deleted_at IS NULL AND station IN ('doctor','lab','pharmacy')";
+    var where = "deleted_at IS NULL AND station IN ('doctor','lab','pharmacy','external','admitted')";
     final branch = BranchScope.effectiveBranchId(branchId);
     if (branch != null) {
       where += ' AND (branch_id IS NULL OR branch_id = ?)';
@@ -235,21 +239,41 @@ class ClinicRepository {
   }
 
   /// ينادي على أول منتظر في المحطة (رقمه بيظهر على شاشة الانتظار).
-  Future<ClinicVisit?> callNext(String station, {int? doctorId, int? branchId}) async {
+  /// ينادي على أول منتظر في المحطة. [calledBy] = اسم اللي نادى (بيظهر في الاستقبال).
+  Future<ClinicVisit?> callNext(String station, {int? doctorId, int? branchId, String? calledBy, String? doctorName}) async {
     final list = await queue(station, doctorId: doctorId, branchId: branchId);
     for (final v in list) {
       if (v.isCalled) continue;
-      await _update(_db, v.id!, <String, Object?>{'state': ClinicVisitState.called, if (station == ClinicStation.doctor && doctorId != null && v.doctorId == null) 'doctor_id': doctorId});
+      await _update(_db, v.id!, <String, Object?>{
+        'state': ClinicVisitState.called,
+        'called_at': DateTime.now().toIso8601String(),
+        'called_by': _clean(calledBy),
+        if (station == ClinicStation.doctor && doctorId != null && v.doctorId == null) 'doctor_id': doctorId,
+        if (station == ClinicStation.doctor && doctorId != null && v.doctorId == null && _clean(doctorName) != null) 'doctor_name': _clean(doctorName),
+      });
       _changed();
       return getVisit(v.id!);
     }
     return null;
   }
 
-  Future<void> call(int visitId) async {
+  Future<void> call(int visitId, {String? calledBy}) async {
     await _requireOpen(visitId);
-    await _update(_db, visitId, <String, Object?>{'state': ClinicVisitState.called});
+    await _update(_db, visitId, <String, Object?>{
+      'state': ClinicVisitState.called,
+      'called_at': DateTime.now().toIso8601String(),
+      'called_by': _clean(calledBy),
+    });
     _changed();
+  }
+
+  /// آخر النداءات (اللي الاستقبال بيشوفها: «د. فلان استدعى رقم 5»).
+  Future<List<ClinicVisit>> recentCalls({Duration within = const Duration(minutes: 20), int? branchId, DateTime? now}) async {
+    final since = (now ?? DateTime.now()).subtract(within).toIso8601String();
+    final all = await openVisits(branchId: branchId);
+    final list = all.where((v) => v.isCalled && v.calledAt != null && v.calledAt!.toIso8601String().compareTo(since) >= 0).toList()
+      ..sort((a, b) => b.calledAt!.compareTo(a.calledAt!));
+    return list;
   }
 
   Future<void> _moveTo(DatabaseExecutor db, int visitId, String station, {bool returning = false, Map<String, Object?> extra = const <String, Object?>{}}) async {
@@ -290,12 +314,25 @@ class ClinicRepository {
     String? vitals,
     List<PrescriptionItem> prescription = const <PrescriptionItem>[],
     List<LabOrder> newTests = const <LabOrder>[],
-    bool resultsToDoctor = false,
+    bool resultsToDoctor = true,
     int? doctorId,
     String? doctorName,
     bool callNextPatient = true,
+    String? disposition,
+    String? externalLab,
+    String? referralTo,
+    String? referralNote,
+    String? bedLabel,
+    double bedRate = 0,
   }) async {
     final visit = await _requireOpen(visitId);
+    final target = disposition ?? (newTests.isNotEmpty ? ClinicDisposition.lab : ClinicDisposition.pharmacy);
+    if (!ClinicDisposition.all.contains(target)) throw const DataException('err_clinic_wrong_station');
+    if ((target == ClinicDisposition.lab || target == ClinicDisposition.externalLab) && newTests.isEmpty) {
+      throw const DataException('err_clinic_test_required');
+    }
+    if (target == ClinicDisposition.referral && _clean(referralTo) == null) throw const DataException('err_clinic_referral_required');
+    if (bedRate < 0) throw const DataException('err_price_negative');
     if (visit.station != ClinicStation.doctor) throw const DataException('err_clinic_wrong_station');
     for (final item in prescription) {
       if (item.drugName.trim().isEmpty) throw const DataException('err_clinic_drug_required');
@@ -340,12 +377,14 @@ class ClinicRepository {
           'updated_at': now,
         });
       }
+      final outside = target == ClinicDisposition.externalLab;
       for (final t in newTests) {
         await txn.insert('lab_orders', <String, Object?>{
           'visit_id': visitId,
-          'product_id': t.productId,
+          'product_id': outside ? null : t.productId,
           'test_name': t.testName.trim(),
-          'price': t.price,
+          // المعمل الخارجي بيحاسب المريض بنفسه.
+          'price': outside ? 0 : t.price,
           'created_at': now,
           'updated_at': now,
         });
@@ -354,10 +393,34 @@ class ClinicRepository {
         if (doctorId != null) 'doctor_id': doctorId,
         if (_clean(doctorName) != null) 'doctor_name': _clean(doctorName),
       };
-      if (newTests.isNotEmpty) {
-        await _moveTo(txn, visitId, ClinicStation.lab, extra: <String, Object?>{...extra, 'results_to_doctor': resultsToDoctor ? 1 : 0});
-      } else {
-        await _moveTo(txn, visitId, ClinicStation.pharmacy, extra: <String, Object?>{...extra, 'results_to_doctor': 0});
+      extra['disposition'] = target;
+      switch (target) {
+        case ClinicDisposition.lab:
+          await _moveTo(txn, visitId, ClinicStation.lab, extra: <String, Object?>{...extra, 'results_to_doctor': resultsToDoctor ? 1 : 0});
+        case ClinicDisposition.externalLab:
+          // المريض بيعمل الفحوصات برّه وبيرجع للاستقبال بالنتيجة، والنتيجة بترجع للطبيب.
+          await _moveTo(txn, visitId, ClinicStation.external, extra: <String, Object?>{
+            ...extra,
+            'results_to_doctor': 1,
+            'external_lab': _clean(externalLab),
+          });
+        case ClinicDisposition.referral:
+          await _moveTo(txn, visitId, ClinicStation.pharmacy, extra: <String, Object?>{
+            ...extra,
+            'results_to_doctor': 0,
+            'referral_to': _clean(referralTo),
+            'referral_note': _clean(referralNote),
+          });
+        case ClinicDisposition.admission:
+          await _moveTo(txn, visitId, ClinicStation.admitted, extra: <String, Object?>{
+            ...extra,
+            'results_to_doctor': 0,
+            'bed_label': _clean(bedLabel),
+            'bed_rate': bedRate,
+            'admitted_at': now,
+          });
+        default:
+          await _moveTo(txn, visitId, ClinicStation.pharmacy, extra: <String, Object?>{...extra, 'results_to_doctor': 0});
       }
     });
     _changed();
@@ -419,6 +482,10 @@ class ClinicRepository {
     for (final t in await labOrders(visitId)) {
       if (t.price > 0) lines.add(ClinicBillLine(kind: 'lab', name: t.testName, quantity: 1, unitPrice: t.price, productId: t.productId));
     }
+    if (visit.bedRate > 0 && visit.admittedAt != null) {
+      final nights = visit.nightsUntil(visit.dischargedAt ?? DateTime.now());
+      lines.add(ClinicBillLine(kind: 'bed', name: visit.bedLabel ?? 'bed', quantity: nights.toDouble(), unitPrice: visit.bedRate));
+    }
     for (final item in await prescription(visitId)) {
       if (item.productId == null) continue;
       final rows = await _db.query('products', columns: <String>['sell_price', 'name'], where: 'id = ? AND deleted_at IS NULL', whereArgs: <Object?>[item.productId], limit: 1);
@@ -443,6 +510,7 @@ class ClinicRepository {
     int visitId, {
     List<DispenseLine>? dispense,
     required String consultLabel,
+    String? bedLabel,
     String paymentMethod = 'cash',
     double? paidAmount,
     DateTime? at,
@@ -460,6 +528,9 @@ class ClinicRepository {
           break;
         case 'lab':
           drafts.add(SaleItemDraft.service(productName: line.name, quantity: 1, unitPrice: line.unitPrice));
+          break;
+        case 'bed':
+          drafts.add(SaleItemDraft.service(productName: bedLabel ?? line.name, quantity: line.quantity, unitPrice: line.unitPrice));
           break;
         case 'drug':
           final override = byItem[line.itemId];
@@ -573,5 +644,242 @@ class ClinicRepository {
       for (final r in rows)
         (id: (r['id'] as num).toInt(), name: ((r['full_name'] as String?)?.trim().isNotEmpty ?? false) ? (r['full_name'] as String).trim() : '${r['username']}'),
     ];
+  }
+
+  // ---------- المعمل الخارجي والتنويم ----------
+
+  /// الاستقبال سجّل نتيجة المعمل الخارجي: المريض بيرجع لطابور الطبيب كراجع.
+  Future<void> externalResultsBack(int visitId, {Map<int, String> results = const <int, String>{}}) async {
+    final visit = await _requireOpen(visitId);
+    if (visit.station != ClinicStation.external) throw const DataException('err_clinic_wrong_station');
+    final now = DateTime.now().toIso8601String();
+    await _db.transaction((txn) async {
+      for (final entry in results.entries) {
+        final clean = _clean(entry.value);
+        await txn.update('lab_orders', <String, Object?>{'result': clean, 'result_at': clean == null ? null : now, 'updated_at': now},
+            where: 'id = ? AND visit_id = ?', whereArgs: <Object?>[entry.key, visitId]);
+      }
+      await _moveTo(txn, visitId, ClinicStation.doctor, returning: true);
+    });
+    _changed();
+  }
+
+  /// خروج المريض المنوَّم: بيروح للصيدلية والحساب، والفاتورة بعدد الليالي.
+  Future<void> discharge(int visitId, {DateTime? at}) async {
+    final visit = await _requireOpen(visitId);
+    if (visit.station != ClinicStation.admitted) throw const DataException('err_clinic_wrong_station');
+    await _moveTo(_db, visitId, ClinicStation.pharmacy, extra: <String, Object?>{'discharged_at': (at ?? DateTime.now()).toIso8601String()});
+    _changed();
+  }
+
+  /// الطبيب بيشوف المريض المنوَّم تاني (مرور): بيرجع لطابوره كراجع.
+  Future<void> admittedToDoctor(int visitId) async {
+    final visit = await _requireOpen(visitId);
+    if (visit.station != ClinicStation.admitted) throw const DataException('err_clinic_wrong_station');
+    await _moveTo(_db, visitId, ClinicStation.doctor, returning: true);
+    _changed();
+  }
+
+  Future<List<ClinicVisit>> atStation(String station, {int? branchId}) async {
+    final all = await openVisits(branchId: branchId);
+    return all.where((v) => v.station == station).toList()..sort((a, b) => a.stationSince.compareTo(b.stationSince));
+  }
+
+  // ---------- الأطباء ----------
+
+  /// كل الأطباء (مستخدمين بدور طبيب) ببياناتهم في العيادة. الطبيب اللي لسه
+  /// ما اتسجلتش بياناته بيظهر باسمه بس.
+  Future<List<DoctorProfile>> doctorProfiles({bool activeOnly = true}) async {
+    final rows = await _db.rawQuery(
+      "SELECT u.id AS uid, COALESCE(NULLIF(TRIM(u.full_name), ''), u.username) AS uname, p.* "
+      'FROM users u LEFT JOIN doctor_profiles p ON p.user_id = u.id AND p.deleted_at IS NULL '
+      "WHERE u.role = 'doctor' AND u.is_active = 1 AND u.deleted_at IS NULL "
+      'ORDER BY uname COLLATE NOCASE',
+    );
+    final out = <DoctorProfile>[];
+    for (final r in rows) {
+      final map = Map<String, dynamic>.from(r);
+      map['user_id'] = r['uid'];
+      final display = (r['display_name'] as String?)?.trim();
+      map['display_name'] = (display == null || display.isEmpty) ? r['uname'] : display;
+      final p = DoctorProfile.fromMap(map);
+      if (activeOnly && !p.isActive) continue;
+      out.add(p);
+    }
+    return out;
+  }
+
+  Future<DoctorProfile?> doctorProfile(int userId) async {
+    for (final p in await doctorProfiles(activeOnly: false)) {
+      if (p.userId == userId) return p;
+    }
+    return null;
+  }
+
+  Future<void> saveDoctorProfile(DoctorProfile p) async {
+    if (p.consultFee < 0 || p.followupFee < 0) throw const DataException('err_price_negative');
+    if (p.name.trim().isEmpty) throw const DataException('err_appt_customer_required');
+    final now = DateTime.now().toIso8601String();
+    final values = <String, Object?>{
+      'display_name': p.name.trim(),
+      'specialty': _clean(p.specialty),
+      'room': _clean(p.room),
+      'shift_start': _clean(p.shiftStart),
+      'shift_end': _clean(p.shiftEnd),
+      'work_days': (p.workDays.toList()..sort()).join(','),
+      'consult_fee': p.consultFee,
+      'followup_fee': p.followupFee,
+      'is_active': p.isActive ? 1 : 0,
+      'updated_at': now,
+    };
+    final existing = await _db.query('doctor_profiles', columns: <String>['id'], where: 'user_id = ?', whereArgs: <Object?>[p.userId], limit: 1);
+    if (existing.isEmpty) {
+      await _db.insert('doctor_profiles', <String, Object?>{'user_id': p.userId, ...values, 'created_at': now});
+    } else {
+      await _db.update('doctor_profiles', <String, Object?>{...values, 'deleted_at': null}, where: 'id = ?', whereArgs: <Object?>[existing.first['id']]);
+    }
+    AppEvents.instance.notifyDataChanged('doctor_profiles');
+  }
+
+  /// الطبيب وصل (حضور الشيفت) أو مشي.
+  Future<void> doctorCheck(int userId, {required bool checkIn, DateTime? at}) async {
+    final profile = await doctorProfile(userId);
+    if (profile == null) throw const DataException('err_clinic_doctor_unknown');
+    if (profile.id == null) await saveDoctorProfile(profile);
+    final when = (at ?? DateTime.now()).toIso8601String();
+    await _db.update(
+      'doctor_profiles',
+      <String, Object?>{checkIn ? 'checked_in_at' : 'checked_out_at': when, 'updated_at': DateTime.now().toIso8601String()},
+      where: 'user_id = ?',
+      whereArgs: <Object?>[userId],
+    );
+    AppEvents.instance.notifyDataChanged('doctor_profiles');
+  }
+
+  /// سعر الكشف أو الإعادة للطبيب (أو السعر العام لو مالوش سعر).
+  Future<double> feeFor(int? doctorUserId, String visitType) async {
+    if (doctorUserId != null) {
+      final p = await doctorProfile(doctorUserId);
+      if (p != null) {
+        final fee = visitType == ClinicVisitType.followup ? p.followupFee : p.consultFee;
+        if (fee > 0) return fee;
+      }
+    }
+    return defaultConsultFee();
+  }
+
+  // ---------- سجل المرضى ----------
+
+  /// رقم ملف جديد بالترتيب.
+  Future<String> _nextFileNo(DatabaseExecutor db) async {
+    final rows = await db.rawQuery("SELECT MAX(CAST(file_no AS INTEGER)) AS m FROM patient_profiles WHERE file_no GLOB '[0-9]*'");
+    final next = ((rows.first['m'] as num?) ?? 0).toInt() + 1;
+    return next.toString().padLeft(5, '0');
+  }
+
+  /// المرضى المسجلين (بحث بالاسم أو التليفون أو رقم الملف).
+  Future<List<PatientRecord>> patients({String? search, int limit = 100}) async {
+    final where = <String>['s.deleted_at IS NULL', 'p.deleted_at IS NULL'];
+    final args = <Object?>[];
+    final t = _clean(search);
+    if (t != null) {
+      where.add('(s.name LIKE ? OR s.phone LIKE ? OR p.file_no LIKE ?)');
+      args.addAll(<Object?>['%$t%', '%$t%', '%$t%']);
+    }
+    final rows = await _db.rawQuery(
+      'SELECT s.id AS subscriber_id, s.name, s.phone, p.file_no, p.gender, p.birth_date, p.source, p.address '
+      'FROM patient_profiles p JOIN subscribers s ON s.id = p.subscriber_id '
+      'WHERE ${where.join(' AND ')} ORDER BY p.id DESC LIMIT ?',
+      <Object?>[...args, limit],
+    );
+    return rows.map(PatientRecord.fromMap).toList();
+  }
+
+  /// مريض بنفس رقم التليفون (عشان ما يتسجلش مرتين).
+  Future<PatientRecord?> patientByPhone(String phone) async {
+    final p = _clean(phone);
+    if (p == null) return null;
+    final rows = await _db.rawQuery(
+      'SELECT s.id AS subscriber_id, s.name, s.phone, p.file_no, p.gender, p.birth_date, p.source, p.address '
+      'FROM patient_profiles p JOIN subscribers s ON s.id = p.subscriber_id '
+      'WHERE s.deleted_at IS NULL AND p.deleted_at IS NULL AND s.phone = ? LIMIT 1',
+      <Object?>[p],
+    );
+    return rows.isEmpty ? null : PatientRecord.fromMap(rows.first);
+  }
+
+  Future<PatientRecord?> patientById(int subscriberId) async {
+    final rows = await _db.rawQuery(
+      'SELECT s.id AS subscriber_id, s.name, s.phone, p.file_no, p.gender, p.birth_date, p.source, p.address '
+      'FROM subscribers s LEFT JOIN patient_profiles p ON p.subscriber_id = s.id AND p.deleted_at IS NULL '
+      'WHERE s.id = ? LIMIT 1',
+      <Object?>[subscriberId],
+    );
+    if (rows.isEmpty) return null;
+    final map = Map<String, dynamic>.from(rows.first);
+    map['file_no'] ??= '';
+    return PatientRecord.fromMap(map);
+  }
+
+  /// تسجيل مريض جديد (حضور أو مكالمة). المريض بيتسجل كعميل من غير اشتراك ولا
+  /// دفع، وبياخد رقم ملف. لو التليفون مسجّل قبل كده بيرجع الملف القديم.
+  Future<PatientRecord> registerPatient({
+    required String name,
+    String? phone,
+    String? gender,
+    DateTime? birthDate,
+    String source = PatientSource.walkIn,
+    String? address,
+    int? branchId,
+  }) async {
+    if (name.trim().isEmpty) throw const DataException('err_appt_customer_required');
+    final existing = await patientByPhone(phone ?? '');
+    if (existing != null) return existing;
+    final now = DateTime.now();
+    final iso = now.toIso8601String();
+    final subscriberId = await _db.transaction<int>((txn) async {
+      final sid = await txn.insert('subscribers', <String, Object?>{
+        'name': name.trim(),
+        'phone': _clean(phone),
+        'status': 'active',
+        'subscription_amount': 0,
+        'registration_date': iso,
+        'debts': 0,
+        'branch_id': BranchScope.resolveWritableBranch(branchId),
+        'created_at': iso,
+        'updated_at': iso,
+      });
+      await txn.insert('patient_profiles', <String, Object?>{
+        'subscriber_id': sid,
+        'file_no': await _nextFileNo(txn),
+        'gender': _clean(gender),
+        'birth_date': birthDate == null ? null : _dayKey(birthDate),
+        'source': PatientSource.all.contains(source) ? source : PatientSource.walkIn,
+        'address': _clean(address),
+        'created_at': iso,
+        'updated_at': iso,
+      });
+      return sid;
+    });
+    AppEvents.instance.notifyDataChanged('subscribers');
+    return (await patientById(subscriberId))!;
+  }
+
+  /// عميل قديم (اتسجل قبل سجل المرضى) بياخد رقم ملف.
+  Future<PatientRecord> ensurePatientFile(int subscriberId, {String source = PatientSource.walkIn}) async {
+    final current = await patientById(subscriberId);
+    if (current == null) throw const DataException('err_clinic_visit_not_found');
+    if (current.fileNo.isNotEmpty) return current;
+    final iso = DateTime.now().toIso8601String();
+    await _db.transaction((txn) async {
+      await txn.insert('patient_profiles', <String, Object?>{
+        'subscriber_id': subscriberId,
+        'file_no': await _nextFileNo(txn),
+        'source': source,
+        'created_at': iso,
+        'updated_at': iso,
+      });
+    });
+    return (await patientById(subscriberId))!;
   }
 }

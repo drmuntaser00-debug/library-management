@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../data/repositories/order_repository.dart';
 import '../data/repositories/restaurant_table_repository.dart';
 import '../l10n/app_strings.dart';
+import '../l10n/activity_ui_strings.dart';
 import '../l10n/erp_strings.dart';
 import '../l10n/saas_strings.dart';
 import '../models/models.dart';
@@ -44,6 +45,9 @@ class _KitchenDisplayScreenState extends State<KitchenDisplayScreen>
   Map<int, List<SaleItem>> _items = <int, List<SaleItem>>{};
   Map<int, String> _tableNames = <int, String>{};
   int? _branchFilter;
+
+  /// محطة التحضير المعروضة (null = كل المحطات).
+  String? _station;
   bool _initialLoadDone = false;
   Set<int> _knownIds = <int>{};
   Timer? _pollTimer;
@@ -205,7 +209,13 @@ class _KitchenDisplayScreenState extends State<KitchenDisplayScreen>
 
   Widget _orderCard(AppStrings strings, AppColors colors, Sale order, bool showPrices) {
     final id = order.id ?? 0;
-    final items = _items[id] ?? <SaleItem>[];
+    final allItems = _items[id] ?? <SaleItem>[];
+    final items = _station == null ? allItems : allItems.where((i) => (i.kitchenStation ?? '') == _station).toList();
+    final typeColor = switch (order.orderType) {
+      'delivery' => colors.accent,
+      'takeaway' => colors.warning,
+      _ => colors.info,
+    };
     final tableName = order.tableId == null ? null : _tableNames[order.tableId];
     final place = tableName != null
         ? saasFormat(strings, 'kitchen_table', <String, Object>{'table': tableName})
@@ -277,28 +287,77 @@ class _KitchenDisplayScreenState extends State<KitchenDisplayScreen>
             ],
           ),
           const SizedBox(height: 2),
-          Text(
-            Formatters.dateTime(order.saleDate),
-            style: TextStyle(color: colors.muted, fontSize: 12),
+          Wrap(
+            spacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(color: typeColor.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
+                child: Text(
+                  activityUiText(strings, 'kds_type_${order.orderType}'),
+                  style: TextStyle(color: typeColor, fontWeight: FontWeight.w800, fontSize: 12),
+                ),
+              ),
+              if ((order.customerName ?? '').isNotEmpty) Text(order.customerName!, style: TextStyle(color: colors.muted, fontSize: 12)),
+              Text(Formatters.dateTime(order.saleDate), style: TextStyle(color: colors.muted, fontSize: 12)),
+            ],
           ),
           const Divider(height: AppSpacing.lg),
           for (final item in items)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      item.productName,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                      overflow: TextOverflow.ellipsis,
+            InkWell(
+              // ضغطة على الصنف: المحطة خلّصته (لما كل الأصناف تجهز الطلب كله بيبقى جاهز).
+              onTap: (_busy || item.id == null || item.kitchenStatus == null)
+                  ? null
+                  : () => _toggleItem(item),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    if (item.kitchenStatus != null)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 6, top: 2),
+                        child: Icon(
+                          item.kitchenStatus == 'ready' ? Icons.check_circle : Icons.radio_button_unchecked,
+                          size: 20,
+                          color: item.kitchenStatus == 'ready' ? colors.success : colors.muted,
+                        ),
+                      ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            item.productName,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              decoration: item.kitchenStatus == 'ready' ? TextDecoration.lineThrough : null,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if ((item.note ?? '').isNotEmpty)
+                            Text(item.note!, style: TextStyle(color: colors.warning, fontWeight: FontWeight.w700, fontSize: 14)),
+                          if (_station == null && (item.kitchenStation ?? '').isNotEmpty)
+                            Text(item.kitchenStation!, style: TextStyle(color: colors.muted, fontSize: 12)),
+                        ],
+                      ),
                     ),
-                  ),
-                  Text(
-                    '× ${item.quantity.toStringAsFixed(0)}',
-                    style: TextStyle(fontWeight: FontWeight.w900, color: statusColor, fontSize: 16),
-                  ),
-                ],
+                    Text(
+                      '× ${item.quantity.toStringAsFixed(0)}',
+                      style: TextStyle(fontWeight: FontWeight.w900, color: statusColor, fontSize: 16),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (order.orderType == 'delivery' && ((order.deliveryAddress ?? '').isNotEmpty || (order.deliveryPhone ?? '').isNotEmpty))
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              child: Text(
+                <String>[if ((order.deliveryPhone ?? '').isNotEmpty) order.deliveryPhone!, if ((order.deliveryAddress ?? '').isNotEmpty) order.deliveryAddress!].join(' · '),
+                style: TextStyle(color: colors.muted, fontSize: 12),
               ),
             ),
           if ((order.notes ?? '').trim().isNotEmpty)
@@ -369,8 +428,31 @@ class _KitchenDisplayScreenState extends State<KitchenDisplayScreen>
     );
   }
 
+  Future<void> _toggleItem(SaleItem item) async {
+    setState(() => _busy = true);
+    try {
+      await context.read<OrderRepository>().setItemKitchenStatus(item.id!, item.kitchenStatus == 'ready' ? 'preparing' : 'ready');
+      await _load(silent: true);
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// المحطات اللي عليها أصناف دلوقتي.
+  List<String> get _stations => <String>{
+        for (final list in _items.values)
+          for (final i in list)
+            if ((i.kitchenStation ?? '').isNotEmpty) i.kitchenStation!,
+      }.toList()
+        ..sort();
+
   Widget _column(AppStrings strings, AppColors colors, String status, bool showPrices) {
-    final list = _orders.where((o) => o.orderStatus == status).toList();
+    final list = _orders.where((o) {
+      if (o.orderStatus != status) return false;
+      if (_station == null) return true;
+      return (_items[o.id ?? 0] ?? const <SaleItem>[]).any((i) => (i.kitchenStation ?? '') == _station);
+    }).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -446,6 +528,16 @@ class _KitchenDisplayScreenState extends State<KitchenDisplayScreen>
               _load();
             },
           ),
+          if (_stations.isNotEmpty)
+            DropdownButton<String?>(
+              value: _stations.contains(_station) ? _station : null,
+              hint: Text(activityUiText(strings, 'kds_all_stations')),
+              items: <DropdownMenuItem<String?>>[
+                DropdownMenuItem<String?>(value: null, child: Text(activityUiText(strings, 'kds_all_stations'))),
+                for (final st in _stations) DropdownMenuItem<String?>(value: st, child: Text(st)),
+              ],
+              onChanged: (v) => setState(() => _station = v),
+            ),
           FilterChip(
             avatar: Icon(
               _soundEnabled ? Icons.volume_up_outlined : Icons.volume_off_outlined,
@@ -469,6 +561,7 @@ class _KitchenDisplayScreenState extends State<KitchenDisplayScreen>
             erpFormat(strings, 'kitchen_auto_refresh', <String, Object>{'sec': _pollSeconds}),
             style: TextStyle(color: colors.muted, fontSize: 12),
           ),
+          Text(activityUiText(strings, 'kds_tap_item_hint'), style: TextStyle(color: colors.muted, fontSize: 12)),
         ],
       ),
     );

@@ -31,10 +31,20 @@ class Sale {
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
+    this.deliveryAddress,
+    this.deliveryPhone,
+    this.deliveryDriver,
+    this.deliveryFee = 0,
   });
 
   final int? id;
   final String invoiceNumber;
+
+  /// طلب التوصيل: العنوان والتليفون والمندوب ورسوم التوصيل.
+  final String? deliveryAddress;
+  final String? deliveryPhone;
+  final String? deliveryDriver;
+  final double deliveryFee;
   final int? subscriberId;
   final String? customerName;
   final double subtotal;
@@ -116,6 +126,10 @@ class Sale {
       createdAt: createdAt,
       updatedAt: parseDate(map['updated_at']) ?? createdAt,
       deletedAt: parseDate(map['deleted_at']),
+      deliveryAddress: map['delivery_address'] as String?,
+      deliveryPhone: map['delivery_phone'] as String?,
+      deliveryDriver: map['delivery_driver'] as String?,
+      deliveryFee: parseDouble(map['delivery_fee']),
     );
   }
 
@@ -190,10 +204,22 @@ class SaleItem {
     this.discount = 0,
     this.discountPercent = 0,
     required this.createdAt,
+    this.kitchenStatus,
+    this.kitchenStation,
+    this.note,
   });
 
   final int? id;
   final int saleId;
+
+  /// حالة البند في المطبخ: new | preparing | ready (null = مش للمطبخ).
+  final String? kitchenStatus;
+
+  /// محطة التحضير (مشويات، مشروبات...).
+  final String? kitchenStation;
+
+  /// ملاحظة البند للمطبخ.
+  final String? note;
   final int? productId;
   final String productName;
   final double quantity;
@@ -224,6 +250,9 @@ class SaleItem {
       discount: parseDouble(map['discount']),
       discountPercent: parseDouble(map['discount_percent']),
       createdAt: parseDate(map['created_at']) ?? DateTime.now(),
+      kitchenStatus: map['kitchen_status'] as String?,
+      kitchenStation: map['kitchen_station'] as String?,
+      note: map['item_note'] as String?,
     );
   }
 }
@@ -239,6 +268,7 @@ class SaleItemDraft {
     this.amountDiscount = 0,
     this.taxExempt = false,
     this.isService = false,
+    this.note,
   });
 
   /// بند خدمة بدون صنف في المخزون (موعد، أجر عمالة، ليلة غرفة...).
@@ -250,6 +280,7 @@ class SaleItemDraft {
     this.percentDiscount = 0,
     this.amountDiscount = 0,
     this.taxExempt = false,
+    this.note,
   })  : productId = 0,
         isService = true;
 
@@ -257,8 +288,15 @@ class SaleItemDraft {
   final String productName;
   final bool isService;
 
+  /// ملاحظة البند للمطبخ (بدون بصل، زيادة صوص...).
+  final String? note;
+
   /// وحدات الأصناف اللي بتتباع كخدمة من غير مخزون.
   static const Set<String> serviceUnits = <String>{'خدمة', 'service', 'اشتراك', 'membership'};
+
+  /// الوحدة الافتراضية للخدمة والقطعة.
+  static const String serviceUnit = 'خدمة';
+  static const String pieceUnit = 'قطعة';
   final double quantity;
   final double unitPrice;
 

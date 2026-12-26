@@ -8,6 +8,7 @@ import '../../data/repositories/product_repository.dart';
 import '../../data/repositories/sales_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../l10n/store_strings.dart';
+import '../../models/product.dart';
 import '../../services/cloud/cloud_account_service.dart';
 import '../../services/store/store_config.dart';
 import '../../services/store/store_service.dart';
@@ -326,9 +327,75 @@ class _OnlineStoreScreenState extends State<OnlineStoreScreen> {
           onChanged: (v) => setState(() => _enabled = v),
         ),
         Text(stt('st_publish_hint'), style: theme.textTheme.bodySmall),
+        const SizedBox(height: AppSpacing.sm),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _StoreItemsPage())),
+          icon: const Icon(Icons.checklist),
+          label: Text(stt('st_pick_items')),
+        ),
         const SizedBox(height: AppSpacing.md),
         FilledButton.icon(onPressed: _busy ? null : _publish, icon: const Icon(Icons.cloud_upload_outlined), label: Text(stt('st_publish'))),
       ],
+    );
+  }
+}
+
+/// اختيار الأصناف اللي تظهر في المتجر. الأدوية مخفية لحد ما المحل يختارها،
+/// ودواء الروشتة ما بيظهرش للبيع أبدًا.
+class _StoreItemsPage extends StatefulWidget {
+  const _StoreItemsPage();
+
+  @override
+  State<_StoreItemsPage> createState() => _StoreItemsPageState();
+}
+
+class _StoreItemsPageState extends State<_StoreItemsPage> {
+  List<Product> _items = const <Product>[];
+  String _search = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final list = await context.read<ProductRepository>().list(branchId: context.read<BranchState>().currentBranchId);
+    if (mounted) setState(() => _items = list.where((p) => p.sellPrice > 0).toList());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _search.trim().toLowerCase();
+    final list = _items.where((p) => t.isEmpty || p.name.toLowerCase().contains(t)).toList();
+    return Scaffold(
+      appBar: AppBar(title: Text(stt('st_pick_items'))),
+      body: ListView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        children: <Widget>[
+          Text(stt('st_pick_items_hint'), style: Theme.of(context).textTheme.bodySmall),
+          TextField(
+            decoration: InputDecoration(prefixIcon: const Icon(Icons.search), labelText: stt('st_search_items')),
+            onChanged: (v) => setState(() => _search = v),
+          ),
+          for (final p in list)
+            SwitchListTile(
+              value: p.publishOnline,
+              title: Text(p.name),
+              subtitle: Text(
+                p.requiresPrescription
+                    ? stt('st_item_rx')
+                    : (p.isMedicine && p.onlineVisible == null ? stt('st_item_medicine_hidden') : Formatters.money(p.sellPrice)),
+              ),
+              onChanged: p.requiresPrescription
+                  ? null
+                  : (v) async {
+                      await context.read<ProductRepository>().setOnlineVisible(p.id!, v);
+                      await _load();
+                    },
+            ),
+        ],
+      ),
     );
   }
 }

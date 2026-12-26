@@ -1,12 +1,19 @@
 import '../../models/user.dart';
 import 'hub_client_mode.dart';
 
+/// منفذ سيرفر الشبكة الافتراضي.
+const int kDefaultHubPort = 8090;
+
 String normalizeHubUrl(String? raw) {
   var text = (raw ?? '').trim();
   if (text.isEmpty) return '';
-  if (!text.contains('://')) text = 'http://$text';
-  final uri = Uri.tryParse(text);
+  final typedScheme = text.contains('://');
+  if (!typedScheme) text = 'http://$text';
+  var uri = Uri.tryParse(text);
   if (uri == null || uri.host.isEmpty) return '';
+  // اللي كتب العنوان بس (زي 192.168.1.20) يقصد منفذ السيرفر الافتراضي 8090،
+  // مش منفذ 80 بتاع المتصفح.
+  if (!typedScheme && !uri.hasPort) uri = uri.replace(port: kDefaultHubPort);
   if (uri.scheme != 'http' && uri.scheme != 'https') return '';
   var path = uri.path.replaceAll(RegExp(r'/+$'), '');
   // لو المستخدم لصق رابط صفحة الربط /join?pin=... ناخد عنوان السيرفر بس.

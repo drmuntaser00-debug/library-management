@@ -11,14 +11,18 @@ import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
 import 'product_repository.dart';
+import 'recipe_stock.dart';
 import '../../services/security/current_actor.dart';
 import '../../l10n/ui_strings.dart';
 
 class OrderItemInput {
-  const OrderItemInput({required this.productId, required this.quantity});
+  const OrderItemInput({required this.productId, required this.quantity, this.note});
 
   final int productId;
   final double quantity;
+
+  /// ملاحظة للمطبخ على الصنف.
+  final String? note;
 }
 
 /// طلبات الزبائن من الشبكة المحلية: إنشاء، قراءة، تغيير حالة.
@@ -36,6 +40,12 @@ class OrderRepository {
     String? notes,
     required List<OrderItemInput> items,
     String orderType = 'dine_in',
+    String? deliveryAddress,
+    String? deliveryPhone,
+    double deliveryFee = 0,
+    int? subscriberId,
+    // تذكرة مطبخ بس (البوفيه في مكتبة المذاكرة): الحساب على فاتورة تانية.
+    bool kitchenTicketOnly = false,
   }) async {
     if (items.isEmpty) throw const DataException('ORDER_EMPTY');
     final scopedBranchId = BranchScope.resolveWritableBranch(branchId);
@@ -61,12 +71,15 @@ class OrderRepository {
           'product_id': product.id,
           'product_name': product.name,
           'quantity': item.quantity,
-          'unit_price': product.sellPrice,
-          'total': lineTotal,
+          'unit_price': kitchenTicketOnly ? 0.0 : product.sellPrice,
+          'total': kitchenTicketOnly ? 0.0 : lineTotal,
+          'kitchen_status': 'new',
+          'kitchen_station': product.kitchenStation,
+          if ((item.note ?? '').trim().isNotEmpty) 'item_note': item.note!.trim(),
         });
       }
       if (lines.isEmpty) throw const DataException('ORDER_EMPTY');
-      final total = round2(subtotal);
+      final total = kitchenTicketOnly ? 0.0 : round2(subtotal + (deliveryFee > 0 ? deliveryFee : 0));
       final countRows = await txn.rawQuery('SELECT COALESCE(MAX(id), 0) AS c FROM sales');
       final nextNumber = ((countRows.first['c'] as int?) ?? 0) + 1;
       final stamp = '${nowDate.year}'
@@ -78,7 +91,6 @@ class OrderRepository {
       final saleId = await txn.insert('sales', <String, Object?>{
         ...CurrentActor.columns,
         'invoice_number': invoiceNumber,
-        'subscriber_id': null,
         'customer_name': cleanName.isEmpty ? tr('customer_default') : cleanName,
         'subtotal': total,
         'discount': 0.0,
@@ -87,7 +99,12 @@ class OrderRepository {
         'paid_amount': 0.0,
         'remaining_amount': total,
         'payment_method': 'cash',
-        'status': 'pending',
+        // تذكرة المطبخ ما بتتحسبش في المبيعات (الحساب على تاب الطالب).
+        'status': kitchenTicketOnly ? 'kitchen_ticket' : 'pending',
+        'subscriber_id': subscriberId,
+        'delivery_address': (deliveryAddress ?? '').trim().isEmpty ? null : deliveryAddress!.trim(),
+        'delivery_phone': (deliveryPhone ?? '').trim().isEmpty ? null : deliveryPhone!.trim(),
+        'delivery_fee': deliveryFee > 0 ? deliveryFee : 0,
         'table_id': tableId,
         'order_type': orderType,
         'order_status': 'new',
@@ -170,7 +187,8 @@ class OrderRepository {
       );
       final previous = prevRows.isEmpty ? null : prevRows.first;
       final wasCompleted = previous?['status'] == 'completed';
-      if (status == 'served' && !wasCompleted) {
+      final wasTicket = previous?['status'] == 'kitchen_ticket';
+      if (status == 'served' && !wasCompleted && !wasTicket) {
         final items = await txn.query(
           'sale_items',
           where: 'sale_id = ?',
@@ -183,6 +201,17 @@ class OrderRepository {
           if (productId == null || qty <= 0) continue;
           final branch = parseIntOrNull(previous?['branch_id']) ??
               await ProductRepository.defaultBranchId(txn);
+          if (await RecipeStock.hasRecipe(txn, productId)) {
+            await RecipeStock.consume(
+              txn,
+              productId: productId,
+              quantity: qty,
+              branchId: branch,
+              note: tr('note_order', <String, Object>{'n': invoice}),
+              now: now,
+            );
+            continue;
+          }
           final stockRows = await txn.query(
             'product_stock',
             columns: <String>['quantity'],
@@ -251,13 +280,91 @@ class OrderRepository {
           });
         }
       }
+      // الفاتورة المدفوعة (من الكاشير) بتفضل مدفوعة وهي بتتحضر، وتذكرة البوفيه بتفضل تذكرة.
+      final keepStatus = (wasCompleted || wasTicket) && status != 'cancelled';
       await txn.update(
         'sales',
-        <String, Object?>{'order_status': status, 'status': saleStatus, 'updated_at': now},
+        <String, Object?>{
+          'order_status': status,
+          if (!keepStatus) 'status': saleStatus,
+          'updated_at': now,
+        },
         where: 'id = ?',
         whereArgs: <Object?>[orderId],
       );
+      // كل الأصناف بتمشي مع حالة الطلب.
+      if (status == 'preparing' || status == 'ready' || status == 'served') {
+        final itemStatus = status == 'preparing' ? 'preparing' : 'ready';
+        await txn.rawUpdate(
+          "UPDATE sale_items SET kitchen_status = ? WHERE sale_id = ? AND kitchen_status IS NOT NULL AND (kitchen_status <> 'ready' OR ? = 'ready')",
+          <Object?>[itemStatus, orderId, itemStatus],
+        );
+      }
     });
+    AppEvents.instance.notifyDataChanged('orders');
+  }
+
+  /// حالة صنف واحد في المطبخ (كل محطة بتجهز أصنافها). لما كل الأصناف تجهز
+  /// الطلب كله بيبقى جاهز.
+  Future<void> setItemKitchenStatus(int itemId, String status) async {
+    if (!const <String>{'new', 'preparing', 'ready'}.contains(status)) throw const DataException('ORDER_BAD_STATUS');
+    final rows = await _db.query('sale_items', columns: <String>['sale_id'], where: 'id = ?', whereArgs: <Object?>[itemId], limit: 1);
+    if (rows.isEmpty) return;
+    final saleId = parseIntOrNull(rows.first['sale_id'])!;
+    await _db.update('sale_items', <String, Object?>{'kitchen_status': status}, where: 'id = ?', whereArgs: <Object?>[itemId]);
+    final left = await _db.rawQuery(
+      "SELECT COUNT(*) AS c FROM sale_items WHERE sale_id = ? AND kitchen_status IS NOT NULL AND kitchen_status <> 'ready'",
+      <Object?>[saleId],
+    );
+    final order = await getOrder(saleId);
+    if (order != null) {
+      final pending = parseIntOrNull(left.first['c']) ?? 0;
+      if (pending == 0 && order.orderStatus != 'ready') {
+        await updateOrderStatus(saleId, 'ready');
+        return;
+      }
+      if (status == 'preparing' && order.orderStatus == 'new') {
+        await _db.update('sales', <String, Object?>{'order_status': 'preparing', 'updated_at': isoNow()}, where: 'id = ?', whereArgs: <Object?>[saleId]);
+      }
+    }
+    AppEvents.instance.notifyDataChanged('orders');
+  }
+
+  /// طلبات التوصيل (المفتوحة أو بتاعة اليوم).
+  Future<List<Sale>> deliveryOrders({int? branchId, DateTime? day}) async {
+    final d = day ?? DateTime.now();
+    final start = DateTime(d.year, d.month, d.day).toIso8601String();
+    final end = DateTime(d.year, d.month, d.day).add(const Duration(days: 1)).toIso8601String();
+    final where = <String>[
+      'deleted_at IS NULL',
+      "order_type = 'delivery'",
+      "(order_status IN ('new','preparing','ready','out') OR (sale_date >= ? AND sale_date < ?))",
+    ];
+    final args = <Object?>[start, end];
+    final effectiveBranch = BranchScope.effectiveBranchId(branchId);
+    if (effectiveBranch != null) {
+      where.add('(branch_id = ? OR branch_id IS NULL)');
+      args.add(effectiveBranch);
+    }
+    final rows = await _db.query('sales', where: where.join(' AND '), whereArgs: args, orderBy: 'sale_date DESC', limit: 200);
+    return rows.map(Sale.fromMap).toList();
+  }
+
+  /// المندوب خرج بالطلب، أو بيانات التوصيل اتعدلت.
+  Future<void> setDelivery(int saleId, {String? driver, String? address, String? phone, bool outForDelivery = false}) async {
+    String? clean(String? v) => (v == null || v.trim().isEmpty) ? null : v.trim();
+    await _db.update(
+      'sales',
+      <String, Object?>{
+        if (driver != null) 'delivery_driver': clean(driver),
+        if (address != null) 'delivery_address': clean(address),
+        if (phone != null) 'delivery_phone': clean(phone),
+        if (outForDelivery) 'order_status': 'out',
+        'updated_at': isoNow(),
+      },
+      where: 'id = ?',
+      whereArgs: <Object?>[saleId],
+    );
     AppEvents.instance.notifyDataChanged('orders');
   }
 }

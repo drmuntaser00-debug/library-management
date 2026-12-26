@@ -85,6 +85,16 @@ class HubPermissions {
     'prescription_items': <AppPermission>{AppPermission.viewMedical, AppPermission.dispenseMedicine},
     // الفحوصات ونتائجها: الطبيب والمعمل.
     'lab_orders': <AppPermission>{AppPermission.viewMedical, AppPermission.labWork},
+    // الأطباء وشيفتاتهم: كل أجهزة العيادة (الاستقبال بيحجز على الطبيب).
+    'doctor_profiles': <AppPermission>{AppPermission.clinicQueue, AppPermission.viewReports},
+    // بيانات المريض الأساسية: الاستقبال والطبيب.
+    'patient_profiles': <AppPermission>{AppPermission.clinicQueue, AppPermission.manageSubscribers},
+    'product_recipes': <AppPermission>{
+      AppPermission.manageProducts,
+      AppPermission.manageInventory,
+      AppPermission.manageSales,
+      AppPermission.viewKitchen,
+    },
   };
 
   static const Map<String, Set<AppPermission>> _write = <String, Set<AppPermission>>{
@@ -112,6 +122,10 @@ class HubPermissions {
     'medical_records': <AppPermission>{AppPermission.viewMedical},
     'prescription_items': <AppPermission>{AppPermission.viewMedical, AppPermission.dispenseMedicine},
     'lab_orders': <AppPermission>{AppPermission.viewMedical, AppPermission.labWork},
+    // الطبيب بيسجل حضوره من جهازه، والإدارة بتعدّل الشيفت.
+    'doctor_profiles': <AppPermission>{AppPermission.clinicQueue, AppPermission.manageUsers},
+    'patient_profiles': <AppPermission>{AppPermission.clinicQueue, AppPermission.manageSubscribers},
+    'product_recipes': <AppPermission>{AppPermission.manageProducts, AppPermission.manageInventory},
   };
 
   /// أعمدة المستخدمين اللي بتروح لأجهزة العيادة (أسماء الأطباء بس).

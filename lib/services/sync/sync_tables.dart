@@ -28,6 +28,9 @@ class SyncTables {
     'medical_records',
     'prescription_items',
     'lab_orders',
+    'doctor_profiles',
+    'patient_profiles',
+    'product_recipes',
   ];
 
   /// بيانات طبية بتتزامن على شبكة المحل بس (السيرفر بيطبّق صلاحية كل موظف)،
@@ -37,5 +40,7 @@ class SyncTables {
     'medical_records',
     'prescription_items',
     'lab_orders',
+    // تاريخ الميلاد والنوع بيفضلوا على شبكة العيادة.
+    'patient_profiles',
   };
 }

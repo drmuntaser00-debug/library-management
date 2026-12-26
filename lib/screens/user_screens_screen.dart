@@ -186,10 +186,10 @@ class _UserScreensScreenState extends State<UserScreensScreen> {
                 padding: const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.xs),
                 child: Row(
                   children: <Widget>[
-                    Icon(group.group.icon, size: 18, color: colors.muted),
+                    Icon(group.icon, size: 18, color: colors.muted),
                     const SizedBox(width: AppSpacing.sm),
                     Text(
-                      strings.t(group.group.titleKey),
+                      strings.t(group.titleKey),
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(color: colors.muted),
                     ),
                   ],

@@ -13,6 +13,7 @@ import '../services/sync/hub_join_link.dart';
 import '../services/sync/hub_login_flow.dart';
 import '../services/sync/sync_realtime.dart';
 import '../state/app_settings_state.dart';
+import '../state/license_controller.dart';
 import '../state/auth_state.dart';
 import '../state/branch_state.dart';
 import '../state/hub_mode_state.dart';
@@ -137,7 +138,14 @@ class _HubLoginScreenState extends State<HubLoginScreen> {
       if (urls.length == 1) _urlController.text = urls.first;
     });
     if (urls.isEmpty) {
-      showAppSnackBar(context, featureText(strings, 'hub_login_search_none'), type: AppSnackType.warning);
+      final detail = _state.lastDiscovery;
+      final key = (detail?.localNetworkBlocked ?? false)
+          ? 'hub_login_search_blocked'
+          : (detail?.noWifi ?? false)
+              ? 'hub_login_search_no_network'
+              : 'hub_login_search_none';
+      setState(() => _inlineError = featureText(strings, key));
+      showAppSnackBar(context, featureText(strings, key), type: AppSnackType.warning);
     } else {
       showAppSnackBar(
         context,
@@ -183,7 +191,7 @@ class _HubLoginScreenState extends State<HubLoginScreen> {
     final authState = context.read<AuthState>();
     final hubService = context.read<HubClientService>();
     final okay = await _state.login(
-      hubUrl: url,
+      hubUrl: normalizeHubUrl(url),
       username: username,
       password: password,
       deviceId: lanSync.deviceId,
@@ -210,6 +218,13 @@ class _HubLoginScreenState extends State<HubLoginScreen> {
         await hubService.pushBusiness(appSettings.business.id);
       }
       await authState.signInWithHubSession(session);
+      // الاتصال نجح، بس الجهاز لسه مقفول لأن السيرفر ما بعتش اشتراك (السيرفر
+      // نفسه مش مفعّل أو نسخته أقدم من 3.0): نقول ده بوضوح بدل ما يبان إنه ما اتصلش.
+      if (!mounted) return;
+      final license = context.read<LicenseController>();
+      if (license.isLocked && (session.license == null || session.license!.isEmpty)) {
+        setState(() => _inlineError = featureText(strings, 'hub_login_server_no_license'));
+      }
       // تشغيل المزامنة اللحظية فور الدخول.
       try {
         await context.read<SyncRealtime>().start(
@@ -295,11 +310,13 @@ class _HubLoginScreenState extends State<HubLoginScreen> {
                 AppTextField(
                   controller: _urlController,
                   label: featureText(strings, 'hub_login_hub_url'),
-                  hint: 'http://192.168.1.20:8090',
+                  hint: '192.168.1.20',
                   icon: Icons.link,
                   keyboardType: TextInputType.url,
                   enabled: !_submitting,
                 ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(featureText(strings, 'hub_login_url_hint_text'), style: Theme.of(context).textTheme.bodySmall),
                 const SizedBox(height: AppSpacing.sm),
                 AppTextField(
                   controller: _pinController,

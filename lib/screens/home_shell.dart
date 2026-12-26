@@ -11,6 +11,7 @@ import '../l10n/platform_strings.dart';
 import '../l10n/feature_strings.dart';
 import '../l10n/saas_strings.dart';
 import '../models/user.dart';
+import '../domain/verticals/activity_layout.dart';
 import '../navigation/app_nav.dart';
 import '../navigation/attendance_shortcut_nav.dart';
 import '../navigation/home_section.dart';
@@ -362,7 +363,7 @@ class _HomeShellState extends State<HomeShell> {
     if (branchState.scopeDenied) {
       return Scaffold(
         appBar: AppBar(
-          title: Text(strings.t('app_name'), maxLines: 1, overflow: TextOverflow.ellipsis),
+          title: Text(strings.t(activityAppTitleKey(settings.business.id)), maxLines: 1, overflow: TextOverflow.ellipsis),
           actions: <Widget>[
             IconButton(tooltip: strings.t('logout'), icon: const Icon(Icons.logout), onPressed: _logout),
           ],
@@ -385,7 +386,7 @@ class _HomeShellState extends State<HomeShell> {
     if (sections.isEmpty) {
       return Scaffold(
         appBar: AppBar(
-          title: Text(strings.t('app_name'), maxLines: 1, overflow: TextOverflow.ellipsis),
+          title: Text(strings.t(activityAppTitleKey(settings.business.id)), maxLines: 1, overflow: TextOverflow.ellipsis),
           actions: <Widget>[
             IconButton(tooltip: strings.t('logout'), icon: const Icon(Icons.logout), onPressed: _logout),
           ],
@@ -613,11 +614,11 @@ class _NavList extends StatelessWidget {
         ),
         child: Row(
           children: <Widget>[
-            Icon(group.group.icon, size: 15, color: scheme.primary),
+            Icon(group.icon, size: 15, color: scheme.primary),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                strings.t(group.group.titleKey),
+                strings.t(group.titleKey),
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w800,

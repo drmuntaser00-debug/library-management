@@ -11,6 +11,8 @@ import '../services/backup/public_backup_service.dart';
 import '../services/notifications/notification_navigation.dart';
 import '../services/security/app_lock_service.dart';
 import '../services/sync/hub_deep_link_service.dart';
+import '../domain/verticals/activity_layout.dart';
+import '../state/app_settings_state.dart';
 import '../state/auth_state.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_snackbar.dart';
@@ -183,7 +185,7 @@ class _SplashScreenState extends State<SplashScreen>
                 ),
                 const SizedBox(height: 24),
                 Text(
-                  strings.t('app_name'),
+                  strings.t(activityAppTitleKey(context.watch<AppSettingsState>().business.id)),
                   style: TextStyle(
                     color: scheme.onPrimary,
                     fontSize: 24,

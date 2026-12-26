@@ -363,6 +363,16 @@ class LanSyncHub {
         await _writeJson(request, 403, <String, dynamic>{'error': 'NETWORK_NOT_ALLOWED'});
         return;
       }
+      // تعريف السيرفر للبحث على الشبكة من غير broadcast (الآيفون ما بيبعتش
+      // broadcast من غير تصريح خاص من Apple، فبيدوّر بطلب عادي على كل عنوان).
+      if (path == '/api/hub/hello' && request.method == 'GET') {
+        await _writeJson(request, 200, <String, dynamic>{
+          'type': 'LIBHUB',
+          'url': 'http://${request.requestedUri.host}:$_port',
+          'name': _deviceName,
+        });
+        return;
+      }
       if ((path == '/join' || path == '/join/') && request.method == 'GET') {
         await _serveJoin(request);
         return;

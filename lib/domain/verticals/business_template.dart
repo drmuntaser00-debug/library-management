@@ -718,7 +718,8 @@ Map<AppModule, bool> modulesForTemplate(BusinessTemplate template) {
     map[AppModule.plans] = true;
   }
   if (template.id == BusinessTemplate.studyCafe.id) {
-    map[AppModule.kitchen] = false;
+    // البوفيه والمطبخ (شاي وقهوة وفطور) جزء من مكتبة المذاكرة.
+    map[AppModule.kitchen] = true;
     map[AppModule.tables] = false;
   }
   if (template.id == BusinessTemplate.autoWorkshop.id) {

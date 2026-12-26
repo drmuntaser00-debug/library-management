@@ -55,3 +55,19 @@ List<ReceiptLine> buildPrescriptionLines({
   }
   return lines;
 }
+
+/// خطاب التحويل لعيادة أو طبيب برّه: الجهة والملاحظة، من غير التشخيص.
+List<ReceiptLine> buildReferralLines({
+  required ClinicVisit visit,
+  String shopName = '',
+  DateTime? now,
+}) {
+  final lines = _header(clt('cl_print_referral_title'), shopName, visit, now ?? DateTime.now());
+  if ((visit.referralTo ?? '').trim().isNotEmpty) {
+    lines.add(ReceiptLine(clt('cl_print_referral_to', <String, Object>{'to': visit.referralTo!.trim()}), bold: true));
+  }
+  if ((visit.referralNote ?? '').trim().isNotEmpty) lines.add(ReceiptLine(visit.referralNote!.trim()));
+  lines.add(const ReceiptLine('--------------------------------'));
+  lines.add(ReceiptLine(clt('cl_print_signature')));
+  return lines;
+}

@@ -1,3 +1,4 @@
+import 'clinic_more_strings.dart';
 import 'current_locale.dart';
 
 /// نصوص مسار المرضى في العيادة (عربي فصحى وإنجليزي).
@@ -237,4 +238,7 @@ const Map<String, String> _en = <String, String>{
 
 /// نص من نصوص العيادة حسب لغة الواجهة.
 String clt(String key, [Map<String, Object> args = const <String, Object>{}]) =>
-    CurrentStrings.pick(_ar, _en, key, args);
+    CurrentStrings.pick(_arAll, _enAll, key, args);
+
+final Map<String, String> _arAll = <String, String>{..._ar, ...clinicMoreAr};
+final Map<String, String> _enAll = <String, String>{..._en, ...clinicMoreEn};

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import 'activity_strings.dart';
 import 'nav_strings.dart';
 import 'role_strings.dart';
 import 'strings_ar.dart';
@@ -20,6 +21,7 @@ class AppStrings {
       _values[key] ??
       roleString(key, english: identical(this, AppStringsEn)) ??
       (identical(this, AppStringsEn) ? kNavStringsEn[key] : kNavStringsAr[key]) ??
+      (identical(this, AppStringsEn) ? kActivityStringsEn[key] : kActivityStringsAr[key]) ??
       key;
 
   /// نص مع استبدال المتغيرات: f('hello', {'name': 'Ali'}) مع مفتاح "hello": "مرحباً {name}".

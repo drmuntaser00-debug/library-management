@@ -30,6 +30,9 @@ class SyncTriggers {
     'medical_records',
     'prescription_items',
     'lab_orders',
+    'doctor_profiles',
+    'patient_profiles',
+    'product_recipes',
   ];
 
   static Future<void> ensure(DatabaseExecutor db) async {

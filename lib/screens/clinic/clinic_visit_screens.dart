@@ -22,6 +22,7 @@ import '../../widgets/app_snackbar.dart';
 import '../../widgets/payment_method_dialog.dart';
 import '../../widgets/surface_card.dart';
 import 'clinic_screen.dart';
+import 'clinic_setup_screens.dart';
 
 double? _num(String text) => double.tryParse(text.trim().replaceAll(',', '.'));
 
@@ -158,8 +159,16 @@ class _ConsultScreenState extends State<ConsultScreen> {
   final TextEditingController _notes = TextEditingController();
   final List<_DrugRow> _drugs = <_DrugRow>[];
   final List<_TestRow> _tests = <_TestRow>[];
-  bool _resultsToDoctor = false;
+  bool _resultsToDoctor = true;
   bool _busy = false;
+
+  /// وجهة المريض بعد الكشف (ClinicDisposition).
+  String _disposition = ClinicDisposition.pharmacy;
+  final TextEditingController _externalLab = TextEditingController();
+  final TextEditingController _referralTo = TextEditingController();
+  final TextEditingController _referralNote = TextEditingController();
+  final TextEditingController _bed = TextEditingController();
+  final TextEditingController _bedRate = TextEditingController();
 
   @override
   void initState() {
@@ -169,7 +178,7 @@ class _ConsultScreenState extends State<ConsultScreen> {
 
   @override
   void dispose() {
-    for (final c in <TextEditingController>[_complaint, _vitals, _diagnosis, _notes]) {
+    for (final c in <TextEditingController>[_complaint, _vitals, _diagnosis, _notes, _externalLab, _referralTo, _referralNote, _bed, _bedRate]) {
       c.dispose();
     }
     for (final r in _drugs) {
@@ -211,7 +220,9 @@ class _ConsultScreenState extends State<ConsultScreen> {
       optionsBuilder: (value) {
         final term = value.text.trim().toLowerCase();
         if (term.isEmpty) return const <Product>[];
-        return _products.where((p) => p.isService == services && p.name.toLowerCase().contains(term)).take(8);
+        return _products
+            .where((p) => p.isService == services && (p.name.toLowerCase().contains(term) || (p.genericName ?? '').toLowerCase().contains(term)))
+            .take(8);
       },
       onSelected: onPick,
       fieldViewBuilder: (context, ctl, focus, onSubmit) {
@@ -233,6 +244,8 @@ class _ConsultScreenState extends State<ConsultScreen> {
     setState(() => _busy = true);
     try {
       final newTests = _tests.where((t) => t.name.text.trim().isNotEmpty).map((t) => t.toOrder()).toList();
+      var disposition = _disposition;
+      if (newTests.isNotEmpty && disposition == ClinicDisposition.pharmacy) disposition = ClinicDisposition.lab;
       final next = await _repo.finishConsult(
         widget.visitId,
         complaint: _complaint.text,
@@ -244,14 +257,37 @@ class _ConsultScreenState extends State<ConsultScreen> {
         resultsToDoctor: _resultsToDoctor,
         doctorId: widget.doctorId,
         doctorName: widget.doctorName,
+        disposition: disposition,
+        externalLab: _externalLab.text,
+        referralTo: _referralTo.text,
+        referralNote: _referralNote.text,
+        bedLabel: _bed.text,
+        bedRate: _num(_bedRate.text) ?? 0,
       );
       if (!mounted) return;
-      if (newTests.isNotEmpty) {
-        await printLabRequest(context, _repo, widget.visitId);
-        if (!mounted) return;
-        showAppSnackBar(context, clt('cl_finished_lab'), type: AppSnackType.success);
-      } else {
-        showAppSnackBar(context, clt('cl_finished_pharmacy'), type: AppSnackType.success);
+      switch (disposition) {
+        case ClinicDisposition.lab:
+          await printLabRequest(context, _repo, widget.visitId);
+          if (!mounted) return;
+          showAppSnackBar(context, clt('cl_finished_lab'), type: AppSnackType.success);
+        case ClinicDisposition.externalLab:
+          // الطلب بيتطبع عند الطبيب عشان المريض ياخده للمعمل الخارجي.
+          final visit = await _repo.getVisit(widget.visitId);
+          final tests = await _repo.labOrders(widget.visitId);
+          if (!mounted || visit == null) return;
+          await printAtStation(context, 'doctor', (shop) async => buildLabRequestLines(visit: visit, tests: tests, shopName: shop));
+          if (!mounted) return;
+          showAppSnackBar(context, clt('cl_finished_external'), type: AppSnackType.success);
+        case ClinicDisposition.referral:
+          final visit = await _repo.getVisit(widget.visitId);
+          if (!mounted || visit == null) return;
+          await printAtStation(context, 'doctor', (shop) async => buildReferralLines(visit: visit, shopName: shop));
+          if (!mounted) return;
+          showAppSnackBar(context, clt('cl_finished_referral'), type: AppSnackType.success);
+        case ClinicDisposition.admission:
+          showAppSnackBar(context, clt('cl_finished_admission'), type: AppSnackType.success);
+        default:
+          showAppSnackBar(context, clt('cl_finished_pharmacy'), type: AppSnackType.success);
       }
       if (next != null && mounted) {
         showAppSnackBar(context, clt('cl_next_called', <String, Object>{'n': next.ticket}), type: AppSnackType.info);
@@ -364,10 +400,29 @@ class _ConsultScreenState extends State<ConsultScreen> {
                     ),
                   Align(
                     alignment: AlignmentDirectional.centerStart,
-                    child: TextButton.icon(
-                      onPressed: () => setState(() => _drugs.add(_DrugRow())),
-                      icon: const Icon(Icons.add),
-                      label: Text(clt('cl_add_drug')),
+                    child: Wrap(
+                      spacing: AppSpacing.sm,
+                      children: <Widget>[
+                        FilledButton.tonalIcon(
+                          onPressed: () async {
+                            final p = await pickMedicine(context, _products);
+                            if (p == null || !mounted) return;
+                            setState(() {
+                              final row = _DrugRow();
+                              row.name.text = <String>[p.name, if ((p.strength ?? '').isNotEmpty) p.strength!].join(' ');
+                              row.productId = p.id;
+                              _drugs.add(row);
+                            });
+                          },
+                          icon: const Icon(Icons.medication_outlined),
+                          label: Text(clt('cl_pick_from_pharmacy')),
+                        ),
+                        TextButton.icon(
+                          onPressed: () => setState(() => _drugs.add(_DrugRow())),
+                          icon: const Icon(Icons.add),
+                          label: Text(clt('cl_add_drug')),
+                        ),
+                      ],
                     ),
                   ),
                 ]),
@@ -418,8 +473,43 @@ class _ConsultScreenState extends State<ConsultScreen> {
                       contentPadding: EdgeInsets.zero,
                       value: _resultsToDoctor,
                       title: Text(clt('cl_results_to_doctor')),
-                      onChanged: (v) => setState(() => _resultsToDoctor = v ?? false),
+                      subtitle: Text(clt('cl_results_to_doctor_hint')),
+                      onChanged: (v) => setState(() => _resultsToDoctor = v ?? true),
                     ),
+                ]),
+                _section(context, clt('cl_next_step'), <Widget>[
+                  Text(clt('cl_next_step_hint'), style: theme.textTheme.bodySmall),
+                  for (final d in ClinicDisposition.all)
+                    RadioListTile<String>(
+                      contentPadding: EdgeInsets.zero,
+                      value: d,
+                      groupValue: (hasNewTests && _disposition == ClinicDisposition.pharmacy) ? ClinicDisposition.lab : _disposition,
+                      title: Text(clt('cl_disp_$d')),
+                      subtitle: Text(clt('cl_disp_${d}_hint')),
+                      onChanged: (v) => setState(() => _disposition = v ?? _disposition),
+                    ),
+                  if (_disposition == ClinicDisposition.externalLab)
+                    TextField(controller: _externalLab, decoration: InputDecoration(labelText: clt('cl_external_lab_name'))),
+                  if (_disposition == ClinicDisposition.referral) ...<Widget>[
+                    TextField(controller: _referralTo, decoration: InputDecoration(labelText: clt('cl_referral_to'))),
+                    TextField(controller: _referralNote, maxLines: null, decoration: InputDecoration(labelText: clt('cl_referral_note'))),
+                  ],
+                  if (_disposition == ClinicDisposition.admission)
+                    Row(
+                      children: <Widget>[
+                        Expanded(child: TextField(controller: _bed, decoration: InputDecoration(labelText: clt('cl_bed')))),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: TextField(
+                            controller: _bedRate,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            decoration: InputDecoration(labelText: clt('cl_bed_rate')),
+                          ),
+                        ),
+                      ],
+                    ),
+                  if ((_disposition == ClinicDisposition.lab || _disposition == ClinicDisposition.externalLab) && !hasNewTests)
+                    Text(clt('cl_add_tests_first'), style: theme.textTheme.bodySmall?.copyWith(color: AppColors.of(context).warning)),
                 ]),
                 _section(context, clt('cl_history'), <Widget>[
                   if (_history.isEmpty) Text(clt('cl_no_history'), style: theme.textTheme.bodySmall),
@@ -439,8 +529,8 @@ class _ConsultScreenState extends State<ConsultScreen> {
                 const SizedBox(height: AppSpacing.sm),
                 FilledButton.icon(
                   onPressed: _busy ? null : _finish,
-                  icon: Icon(hasNewTests ? Icons.biotech_outlined : Icons.medication_outlined),
-                  label: Text(hasNewTests ? clt('cl_finish_to_lab') : clt('cl_finish_to_pharmacy')),
+                  icon: const Icon(Icons.check_circle_outline),
+                  label: Text(clt('cl_finish_consult')),
                 ),
               ],
             ),
@@ -656,6 +746,7 @@ class _PharmacyVisitScreenState extends State<PharmacyVisitScreen> {
             if (l.itemId != null) DispenseLine(itemId: l.itemId!, productId: l.productId, quantity: _num(_qty[l.itemId!]?.text ?? '') ?? l.quantity),
         ],
         consultLabel: clt('cl_consult_line'),
+        bedLabel: clt('cl_bed_line'),
         paymentMethod: method,
       );
       if (!mounted) return;
@@ -705,7 +796,13 @@ class _PharmacyVisitScreenState extends State<PharmacyVisitScreen> {
                   for (final l in _lines)
                     Row(
                       children: <Widget>[
-                        Expanded(child: Text(l.kind == 'consult' ? clt('cl_consult_line') : l.name)),
+                        Expanded(
+                          child: Text(switch (l.kind) {
+                            'consult' => clt('cl_consult_line'),
+                            'bed' => clt('cl_bed_bill_line', <String, Object>{'bed': l.name, 'n': Formatters.number(l.quantity)}),
+                            _ => l.name,
+                          }),
+                        ),
                         if (l.itemId != null)
                           SizedBox(
                             width: 80,

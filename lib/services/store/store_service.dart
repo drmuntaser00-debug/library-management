@@ -194,7 +194,8 @@ class StoreService {
     return result;
   }
 
-  /// ينشر المتجر: كل الأصناف اللي ليها سعر بيع، بالكمية المتاحة (الخدمات بلا حد).
+  /// ينشر المتجر: الأصناف اللي المحل اختار يعرضها (الأدوية مخفية لحد ما
+  /// المحل يختار، ودواء الروشتة ما بيتنشرش أبدًا)، بالكمية المتاحة.
   Future<int> publish(StoreProfile profile, {int? branchId}) async {
     final slug = profile.slug.trim().toLowerCase();
     if (!slugPattern.hasMatch(slug) || slug.contains('--')) throw const StoreException('BAD_SLUG');
@@ -202,7 +203,7 @@ class StoreService {
     final items = await _products.list(branchId: branchId);
     final payload = <Map<String, Object?>>[
       for (final p in items)
-        if (p.id != null && p.sellPrice > 0)
+        if (p.id != null && p.publishOnline)
           <String, Object?>{
             'key': '${p.id}',
             'name': p.name,

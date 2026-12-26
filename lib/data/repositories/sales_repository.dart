@@ -14,6 +14,7 @@ import '../database/id_ranges.dart';
 import '../database/app_database.dart';
 import '../database/id_ranges.dart';
 import 'product_repository.dart';
+import 'recipe_stock.dart';
 import '../../services/security/current_actor.dart';
 import '../../l10n/ui_strings.dart';
 
@@ -39,8 +40,15 @@ class SalesRepository {
     int? tableId,
     String orderType = 'dine_in',
     String? idempotencyKey,
+    bool sendToKitchen = false,
+    String? deliveryAddress,
+    String? deliveryPhone,
+    String? deliveryDriver,
+    double deliveryFee = 0,
   }) async {
     if (items.isEmpty) throw const DataException('err_cart_empty');
+    if (deliveryFee < 0) throw const DataException('err_price_negative');
+    String? cleanText(String? v) => (v == null || v.trim().isEmpty) ? null : v.trim();
     for (final item in items) {
       if (item.quantity <= 0) throw const DataException('err_qty_positive');
       if (item.unitPrice < 0) throw const DataException('err_price_negative');
@@ -95,6 +103,7 @@ class SalesRepository {
       final availableByProduct = <int, double>{};
       // أصناف الخدمات (وحدة «خدمة» أو «اشتراك») بتتباع من غير مخزون.
       final serviceProducts = <int>{};
+      final recipeProducts = <int>{};
       for (final productId in requiredByProduct.keys) {
         final rows = await txn.query(
           'products',
@@ -110,6 +119,13 @@ class SalesRepository {
         final itemBranch = scopedBranchId ?? product.branchId ?? await ProductRepository.defaultBranchId(txn);
         if (SaleItemDraft.serviceUnits.contains(product.unit.trim())) {
           serviceProducts.add(productId);
+          productsById[productId] = product;
+          branchByProduct[productId] = itemBranch;
+          continue;
+        }
+        // الوجبة اللي ليها وصفة بتتعمل عند الطلب: المكونات هي اللي بتتخصم.
+        if (await RecipeStock.hasRecipe(txn, productId)) {
+          recipeProducts.add(productId);
           productsById[productId] = product;
           branchByProduct[productId] = itemBranch;
           continue;
@@ -177,16 +193,32 @@ class SalesRepository {
         'status': 'completed',
         'table_id': tableId,
         'order_type': orderType,
-        'order_status': 'completed',
+        // المطعم: الفاتورة المدفوعة بتروح للمطبخ كطلب جديد.
+        'order_status': sendToKitchen ? 'new' : 'completed',
         'notes': notes,
         'sale_date': now,
         'branch_id': resolvedBranchId,
+        'delivery_address': cleanText(deliveryAddress),
+        'delivery_phone': cleanText(deliveryPhone),
+        'delivery_driver': cleanText(deliveryDriver),
+        'delivery_fee': deliveryFee,
         'created_at': now,
         'updated_at': now,
       });
 
+      Map<String, Object?> kitchenCols(SaleItemDraft item) {
+        if (!sendToKitchen || item.isService || serviceProducts.contains(item.productId)) {
+          return <String, Object?>{if (cleanText(item.note) != null) 'item_note': cleanText(item.note)};
+        }
+        return <String, Object?>{
+          'kitchen_status': 'new',
+          'kitchen_station': productsById[item.productId]?.kitchenStation,
+          if (cleanText(item.note) != null) 'item_note': cleanText(item.note),
+        };
+      }
+
       for (final item in items) {
-        if (item.isService || serviceProducts.contains(item.productId)) {
+        if (item.isService || serviceProducts.contains(item.productId) || recipeProducts.contains(item.productId)) {
           await txn.insert('sale_items', <String, Object?>{
             'sale_id': saleId,
             'product_id': item.isService ? null : item.productId,
@@ -196,8 +228,19 @@ class SalesRepository {
             'total': item.total,
             'discount': item.discount,
             'discount_percent': item.percentDiscount,
+            ...kitchenCols(item),
             'created_at': now,
           });
+          if (recipeProducts.contains(item.productId)) {
+            await RecipeStock.consume(
+              txn,
+              productId: item.productId,
+              quantity: item.quantity,
+              branchId: branchByProduct[item.productId]!,
+              note: tr('note_sale_invoice', <String, Object>{'n': invoiceNumber}),
+              now: now,
+            );
+          }
           continue;
         }
         final itemBranch = branchByProduct[item.productId]!;
@@ -213,6 +256,7 @@ class SalesRepository {
           'total': item.total,
           'discount': item.discount,
           'discount_percent': item.percentDiscount,
+          ...kitchenCols(item),
           'created_at': now,
         });
         await txn.update(
@@ -319,10 +363,14 @@ class SalesRepository {
         status: 'completed',
         tableId: tableId,
         orderType: orderType,
-        orderStatus: 'completed',
+        orderStatus: sendToKitchen ? 'new' : 'completed',
         notes: notes,
         saleDate: nowDate,
         branchId: resolvedBranchId,
+        deliveryAddress: cleanText(deliveryAddress),
+        deliveryPhone: cleanText(deliveryPhone),
+        deliveryDriver: cleanText(deliveryDriver),
+        deliveryFee: deliveryFee,
         userId: CurrentActor.userId,
         userName: CurrentActor.userName,
         createdAt: nowDate,

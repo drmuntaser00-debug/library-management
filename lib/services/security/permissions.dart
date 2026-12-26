@@ -1,3 +1,4 @@
+import '../../domain/verticals/activity_layout.dart';
 import '../../domain/verticals/app_module.dart';
 import '../../domain/verticals/business_template.dart';
 import '../../domain/verticals/job_titles.dart';
@@ -473,6 +474,9 @@ Set<HomeSection>? focusedSectionsForRole(UserRole role) {
 bool canAccessSection(User? user, HomeSection section, BusinessTemplate template) {
   if (user == null || !user.isActive) return false;
   if (kServerOnlySections.contains(section) && !isServerAccount(user)) return false;
+  // النشاط اللي ليه تطبيق مخصص: أي قسم مش في تصميمه مقفول (مثلًا المطبخ في العيادة).
+  final layout = activityLayoutFor(template.id);
+  if (layout != null && !layout.sections.contains(section)) return false;
   if (usesCustomScreens(user)) {
     // المدير حدد للموظف ده شاشاته بنفسه: القائمة هي اللي بتحكم.
     if (!screenGranted(user, section.name)) return false;

@@ -51,12 +51,17 @@ class HubModeState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// نتيجة آخر بحث (عشان نقول للمستخدم لو صلاحية الشبكة المحلية مقفولة).
+  HubDiscoveryResult? lastDiscovery;
+
   Future<List<String>> discover() async {
     busy = true;
     error = null;
     notifyListeners();
     try {
-      return await HubDiscovery.discover();
+      final result = await HubDiscovery.discoverDetailed();
+      lastDiscovery = result;
+      return result.urls;
     } catch (e) {
       error = '$e';
       return const <String>[];

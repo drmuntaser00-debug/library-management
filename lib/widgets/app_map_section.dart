@@ -88,7 +88,7 @@ class _GroupCard extends StatelessWidget {
                   color: groupColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
                 ),
-                child: Icon(group.group.icon, color: groupColor, size: 20),
+                child: Icon(group.icon, color: groupColor, size: 20),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
@@ -96,12 +96,12 @@ class _GroupCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      strings.t(group.group.titleKey),
+                      strings.t(group.titleKey),
                       style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      strings.t(group.group.descKey),
+                      strings.t(group.descKey),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall,

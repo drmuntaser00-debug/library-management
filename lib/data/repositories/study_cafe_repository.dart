@@ -5,6 +5,7 @@ import '../../services/study_cafe/study_cafe_rules.dart';
 import '../../utils/type_parsers.dart';
 import '../data_exception.dart';
 import '../database/app_database.dart';
+import 'order_repository.dart';
 import 'product_repository.dart';
 import '../../services/security/current_actor.dart';
 import '../../l10n/ui_strings.dart';
@@ -462,6 +463,7 @@ class StudyCafeRepository {
     double quantity = 1,
     int? visitId,
     int? branchId,
+    String? kitchenNote,
   }) async {
     if (quantity <= 0) throw const DataException('err_qty_positive');
     final tab = await openOrCreateTab(memberId: memberId, visitId: visitId, branchId: branchId);
@@ -481,6 +483,10 @@ class StudyCafeRepository {
       'UPDATE study_tabs SET total = total + ?, updated_at = ? WHERE id = ?',
       <Object?>[total, now.toIso8601String(), tab.id],
     );
+    // المشروبات والفطار بتروح للمطبخ كتذكرة (الحساب على تاب الطالب).
+    if (productId != null) {
+      await _sendToKitchen(memberId: memberId, productId: productId, quantity: quantity, note: kitchenNote, branchId: tab.branchId);
+    }
     return StudyTabItem(
       id: itemId,
       tabId: tab.id!,
@@ -491,6 +497,32 @@ class StudyCafeRepository {
       unitPrice: unitPrice,
       total: total,
       createdAt: now,
+    );
+  }
+
+  /// أنواع الخدمات اللي بتتحضر في المطبخ.
+  static const Set<String> kitchenServiceKinds = <String>{'drinks', 'breakfast'};
+
+  Future<void> _sendToKitchen({required int memberId, required int productId, required double quantity, String? note, int? branchId}) async {
+    final rows = await _db.query('products',
+        columns: <String>['service_kind', 'kitchen_station'], where: 'id = ? AND deleted_at IS NULL', whereArgs: <Object?>[productId], limit: 1);
+    if (rows.isEmpty) return;
+    final kind = rows.first['service_kind'] as String?;
+    final station = (rows.first['kitchen_station'] as String?)?.trim() ?? '';
+    if (!kitchenServiceKinds.contains(kind) && station.isEmpty) return;
+    final member = await _db.query('subscribers', columns: <String>['name'], where: 'id = ?', whereArgs: <Object?>[memberId], limit: 1);
+    final seat = await _db.rawQuery(
+      "SELECT COALESCE(s.name, s.code) AS label FROM study_seats s JOIN study_visits v ON v.seat_id = s.id WHERE v.member_id = ? AND v.status = 'open' ORDER BY v.id DESC LIMIT 1",
+      <Object?>[memberId],
+    ).catchError((_) => <Map<String, Object?>>[]);
+    final seatLabel = seat.isEmpty ? null : seat.first['label'] as String?;
+    await OrderRepository(_appDatabase).createCustomerOrder(
+      branchId: branchId,
+      customerName: <String>[if (member.isNotEmpty) '${member.first['name']}', if (seatLabel != null) seatLabel].join(' · '),
+      items: <OrderItemInput>[OrderItemInput(productId: productId, quantity: quantity, note: note)],
+      orderType: 'study',
+      subscriberId: memberId,
+      kitchenTicketOnly: true,
     );
   }
 

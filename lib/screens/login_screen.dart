@@ -7,6 +7,8 @@ import '../l10n/app_strings.dart';
 import '../l10n/feature_strings.dart';
 import '../services/sync/hub_client_mode.dart';
 import '../services/sync/hub_login_flow.dart';
+import '../domain/verticals/activity_layout.dart';
+import '../state/app_settings_state.dart';
 import '../state/auth_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -173,7 +175,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     Text(
-                      strings.t('app_name'),
+                      strings.t(activityAppTitleKey(context.watch<AppSettingsState>().business.id)),
                       style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
                       textAlign: TextAlign.center,
                     ),

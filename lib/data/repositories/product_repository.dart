@@ -47,9 +47,9 @@ class ProductRepository {
     final args = <Object?>[];
     if (!includeDeleted) where.add('deleted_at IS NULL');
     if (search != null && search.trim().isNotEmpty) {
-      where.add('(name LIKE ? OR barcode LIKE ? OR category LIKE ?)');
+      where.add('(name LIKE ? OR barcode LIKE ? OR category LIKE ? OR generic_name LIKE ?)');
       final term = '%${search.trim()}%';
-      args.addAll(<Object?>[term, term, term]);
+      args.addAll(<Object?>[term, term, term, term]);
     }
     if (category != null && category.isNotEmpty) {
       where.add('category = ?');
@@ -152,8 +152,14 @@ class ProductRepository {
     int? branchId,
     bool taxExempt = false,
     String? shelfCode,
+    String? genericName,
+    String? dosageForm,
+    String? strength,
+    String? kitchenStation,
+    String? serviceKind,
   }) async {
     final trimmedName = name.trim();
+    String? clean(String? v) => (v == null || v.trim().isEmpty) ? null : v.trim();
     if (trimmedName.isEmpty) throw const DataException('err_product_name_required');
     if (buyPrice < 0 || sellPrice < 0) throw const DataException('err_price_negative');
     if (stock < 0) throw const DataException('err_qty_negative');
@@ -178,6 +184,11 @@ class ProductRepository {
         'branch_id': targetBranch,
         'tax_exempt': taxExempt ? 1 : 0,
         'shelf_code': cleanShelf,
+        'generic_name': clean(genericName),
+        'dosage_form': clean(dosageForm),
+        'strength': clean(strength),
+        'kitchen_station': clean(kitchenStation),
+        'service_kind': clean(serviceKind),
         'created_at': now,
         'updated_at': now,
       });
@@ -219,6 +230,11 @@ class ProductRepository {
         branchId: targetBranch,
         taxExempt: taxExempt,
         shelfCode: cleanShelf,
+        genericName: clean(genericName),
+        dosageForm: clean(dosageForm),
+        strength: clean(strength),
+        kitchenStation: clean(kitchenStation),
+        serviceKind: clean(serviceKind),
         createdAt: nowDate,
         updatedAt: nowDate,
       );
@@ -235,6 +251,18 @@ class ProductRepository {
     data['updated_at'] = isoNow();
     await _db.update('products', data, where: 'id = ?', whereArgs: <Object?>[id]);
     return product.copyWith(updatedAt: DateTime.now());
+  }
+
+  /// اختيار المحل: الصنف يظهر في المتجر الأونلاين ولا لأ.
+  Future<void> setOnlineVisible(int id, bool visible) async {
+    await _db.update('products', <String, Object?>{'online_visible': visible ? 1 : 0, 'updated_at': isoNow()},
+        where: 'id = ?', whereArgs: <Object?>[id]);
+  }
+
+  /// دواء بروشتة (بيتشال من المتجر الأونلاين تلقائيًا).
+  Future<void> setRequiresPrescription(int id, bool value) async {
+    await _db.update('products', <String, Object?>{'requires_prescription': value ? 1 : 0, 'updated_at': isoNow()},
+        where: 'id = ?', whereArgs: <Object?>[id]);
   }
 
   Future<void> softDelete(int id) async {

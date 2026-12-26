@@ -30,6 +30,8 @@ import '../widgets/sale_receipt_dialog.dart';
 import '../widgets/surface_card.dart';
 import '../widgets/weight_entry_dialog.dart';
 import 'daily_summary_screen.dart';
+import '../domain/verticals/activity_layout.dart';
+import '../l10n/activity_ui_strings.dart';
 import '../l10n/ui_strings.dart';
 
 /// بند في سلة البيع مع خصمه الخاص (نسبة و/أو مبلغ).
@@ -45,6 +47,9 @@ class _CartLine {
   double quantity;
   double percentDiscount;
   double amountDiscount;
+
+  /// ملاحظة للمطبخ (بدون بصل...).
+  String? note;
 
   double get gross => lineGrossOf(quantity, product.sellPrice);
 
@@ -90,6 +95,12 @@ class _PosScreenState extends State<PosScreen> {
   final TextEditingController _barcodeController = TextEditingController();
   final TextEditingController _discountController = TextEditingController(text: '0');
   final TextEditingController _paidController = TextEditingController();
+  final TextEditingController _deliveryAddress = TextEditingController();
+  final TextEditingController _deliveryPhone = TextEditingController();
+  final TextEditingController _deliveryDriver = TextEditingController();
+
+  /// النشاط فيه مطبخ: الفاتورة بتروح للمطبخ كطلب.
+  bool _sendsToKitchen = false;
   int? _selectedSubscriberId;
   int? _tableId;
   String _orderType = 'dine_in';
@@ -128,6 +139,9 @@ class _PosScreenState extends State<PosScreen> {
     _barcodeController.dispose();
     _discountController.dispose();
     _paidController.dispose();
+    _deliveryAddress.dispose();
+    _deliveryPhone.dispose();
+    _deliveryDriver.dispose();
     super.dispose();
   }
 
@@ -137,6 +151,7 @@ class _PosScreenState extends State<PosScreen> {
     try {
       final branchId = context.read<BranchState>().currentBranchId;
       final tracksTables = context.read<AppSettingsState>().business.tracksTables;
+      _sendsToKitchen = sendsToKitchen(context.read<AppSettingsState>().business);
       final products = await context.read<ProductRepository>().list(branchId: branchId);
       var subscribers = <Subscriber>[];
       try {
@@ -367,6 +382,43 @@ class _PosScreenState extends State<PosScreen> {
   }
 
   /// تعديل خصم بند واحد: نسبة % و/أو مبلغ ثابت.
+  Future<void> _editLineNote(int index) async {
+    if (index < 0 || index >= _cart.length) return;
+    final strings = context.s;
+    final ctl = TextEditingController(text: _cart[index].note ?? '');
+    final quick = activityUiText(strings, 'pos_note_quick').split('|');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(activityUiText(strings, 'pos_item_note')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            TextField(controller: ctl, autofocus: true, decoration: InputDecoration(hintText: activityUiText(strings, 'pos_item_note_hint'))),
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.xs,
+              children: <Widget>[
+                for (final q in quick)
+                  ActionChip(
+                    label: Text(q),
+                    onPressed: () => ctl.text = ctl.text.trim().isEmpty ? q : '${ctl.text.trim()} + $q',
+                  ),
+              ],
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(MaterialLocalizations.of(context).cancelButtonLabel)),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(MaterialLocalizations.of(context).okButtonLabel)),
+        ],
+      ),
+    );
+    if (ok == true && mounted) setState(() => _cart[index].note = ctl.text.trim().isEmpty ? null : ctl.text.trim());
+    ctl.dispose();
+  }
+
   Future<void> _editLineDiscount(int index) async {
     if (index < 0 || index >= _cart.length) return;
     final strings = context.s;
@@ -485,6 +537,7 @@ class _PosScreenState extends State<PosScreen> {
             percentDiscount: line.percentDiscount,
             amountDiscount: line.amountDiscount,
             taxExempt: line.product.taxExempt,
+            note: line.note,
           ),
         )
         .toList();
@@ -511,6 +564,10 @@ class _PosScreenState extends State<PosScreen> {
         tableId: tableId,
         orderType: _tracksTables ? _orderType : 'dine_in',
         idempotencyKey: idempotencyKey,
+        sendToKitchen: _sendsToKitchen && drafts.any((d) => !d.isService),
+        deliveryAddress: _orderType == 'delivery' ? _deliveryAddress.text : null,
+        deliveryPhone: _orderType == 'delivery' ? _deliveryPhone.text : null,
+        deliveryDriver: _orderType == 'delivery' ? _deliveryDriver.text : null,
       );
       if (tableId != null) {
         try {
@@ -557,6 +614,9 @@ class _PosScreenState extends State<PosScreen> {
         _discountController.text = '0';
         _paymentMethod = 'cash';
         _orderType = 'dine_in';
+        _deliveryAddress.clear();
+        _deliveryPhone.clear();
+        _deliveryDriver.clear();
         _redeemPoints = false;
         _subscriberPoints = 0;
       });
@@ -897,6 +957,13 @@ class _PosScreenState extends State<PosScreen> {
             ),
           ],
         ),
+        if (_orderType == 'delivery') ...<Widget>[
+          const SizedBox(height: AppSpacing.sm),
+          TextField(controller: _deliveryPhone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: activityUiText(strings, 'pos_delivery_phone'))),
+          TextField(controller: _deliveryAddress, maxLines: null, decoration: InputDecoration(labelText: activityUiText(strings, 'pos_delivery_address'))),
+          TextField(controller: _deliveryDriver, decoration: InputDecoration(labelText: activityUiText(strings, 'pos_delivery_driver'))),
+          Text(activityUiText(strings, 'pos_delivery_fee_hint'), style: TextStyle(color: colors.muted, fontSize: 12)),
+        ],
         if (dineIn) ...<Widget>[
           const SizedBox(height: AppSpacing.sm),
           if (_tables.isEmpty)
@@ -958,6 +1025,11 @@ class _PosScreenState extends State<PosScreen> {
                       '${Formatters.money(product.sellPrice)} × ${_qtyLabel(line.quantity, product.unit)} ${product.unit}',
                       style: TextStyle(fontSize: 12, color: colors.muted),
                     ),
+                    if ((line.note ?? '').isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text('📝 ${line.note}', style: TextStyle(fontSize: 12, color: colors.muted)),
+                      ),
                     if (hasDiscount)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
@@ -973,6 +1045,13 @@ class _PosScreenState extends State<PosScreen> {
                   ],
                 ),
               ),
+              if (_sendsToKitchen)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: activityUiText(strings, 'pos_item_note'),
+                  icon: Icon(Icons.sticky_note_2_outlined, size: 18, color: (line.note ?? '').isNotEmpty ? colors.accent : colors.muted),
+                  onPressed: () => _editLineNote(index),
+                ),
               IconButton(
                 visualDensity: VisualDensity.compact,
                 tooltip: posV2Text(strings, 'line_discount'),

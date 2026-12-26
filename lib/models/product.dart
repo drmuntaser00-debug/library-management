@@ -18,6 +18,13 @@ class Product {
     this.branchId,
     this.taxExempt = false,
     this.shelfCode,
+    this.genericName,
+    this.dosageForm,
+    this.strength,
+    this.kitchenStation,
+    this.serviceKind,
+    this.onlineVisible,
+    this.requiresPrescription = false,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -46,6 +53,34 @@ class Product {
 
   /// كود الرف في المخزن (اختياري) — يظهر على بطاقة المنتج في نقطة البيع.
   final String? shelfCode;
+
+  /// الدواء: الاسم العلمي (المادة الفعالة) والشكل (أقراص، شراب...) والتركيز.
+  final String? genericName;
+  final String? dosageForm;
+  final String? strength;
+
+  /// المطعم: محطة التحضير في المطبخ (مشويات، مشروبات...).
+  final String? kitchenStation;
+
+  /// مكتبة المذاكرة: نوع الخدمة (wifi، drinks، breakfast، other).
+  final String? serviceKind;
+
+  /// اختيار المحل للمتجر الأونلاين: true يظهر، false مخفي، null حسب النوع.
+  final bool? onlineVisible;
+
+  /// دواء بروشتة: ما بيظهرش للبيع أونلاين.
+  final bool requiresPrescription;
+
+  /// دواء (ليه اسم علمي أو شكل دوائي).
+  bool get isMedicine => (genericName ?? '').trim().isNotEmpty || (dosageForm ?? '').trim().isNotEmpty || requiresPrescription;
+
+  /// هل الصنف يتنشر في المتجر الأونلاين؟ الأدوية مخفية لحد ما المحل يختار،
+  /// ودواء الروشتة ما بيتنشرش أبدًا.
+  bool get publishOnline {
+    if (requiresPrescription) return false;
+    if (sellPrice <= 0) return false;
+    return onlineVisible ?? !isMedicine;
+  }
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -72,6 +107,13 @@ class Product {
       branchId: parseIntOrNull(map['branch_id']),
       taxExempt: parseBool(map['tax_exempt']),
       shelfCode: map['shelf_code'] as String?,
+      genericName: map['generic_name'] as String?,
+      dosageForm: map['dosage_form'] as String?,
+      strength: map['strength'] as String?,
+      kitchenStation: map['kitchen_station'] as String?,
+      serviceKind: map['service_kind'] as String?,
+      onlineVisible: map['online_visible'] == null ? null : parseBool(map['online_visible']),
+      requiresPrescription: parseBool(map['requires_prescription']),
       createdAt: createdAt,
       updatedAt: parseDate(map['updated_at']) ?? createdAt,
       deletedAt: parseDate(map['deleted_at']),
@@ -93,6 +135,13 @@ class Product {
         'branch_id': branchId,
         'tax_exempt': taxExempt ? 1 : 0,
         'shelf_code': shelfCode,
+        'generic_name': genericName,
+        'dosage_form': dosageForm,
+        'strength': strength,
+        'kitchen_station': kitchenStation,
+        'service_kind': serviceKind,
+        'online_visible': onlineVisible == null ? null : (onlineVisible! ? 1 : 0),
+        'requires_prescription': requiresPrescription ? 1 : 0,
         'created_at': createdAt.toIso8601String(),
         'updated_at': updatedAt.toIso8601String(),
         'deleted_at': isoOrNull(deletedAt),
@@ -112,6 +161,13 @@ class Product {
     int? branchId,
     bool? taxExempt,
     String? shelfCode,
+    String? genericName,
+    String? dosageForm,
+    String? strength,
+    String? kitchenStation,
+    String? serviceKind,
+    bool? onlineVisible,
+    bool? requiresPrescription,
     DateTime? updatedAt,
   }) {
     return Product(
@@ -129,6 +185,13 @@ class Product {
       branchId: branchId ?? this.branchId,
       taxExempt: taxExempt ?? this.taxExempt,
       shelfCode: shelfCode ?? this.shelfCode,
+      genericName: genericName ?? this.genericName,
+      dosageForm: dosageForm ?? this.dosageForm,
+      strength: strength ?? this.strength,
+      kitchenStation: kitchenStation ?? this.kitchenStation,
+      serviceKind: serviceKind ?? this.serviceKind,
+      onlineVisible: onlineVisible ?? this.onlineVisible,
+      requiresPrescription: requiresPrescription ?? this.requiresPrescription,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt,
