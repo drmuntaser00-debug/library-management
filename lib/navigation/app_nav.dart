@@ -19,6 +19,7 @@ import '../screens/extras/stocktake_screen.dart';
 import '../screens/extras/supplier_docs_screen.dart';
 import '../screens/extras/tv_dashboard_screen.dart';
 import '../screens/kiosk_screen.dart';
+import '../screens/kpi/kpi_dashboard_screen.dart';
 import '../screens/licensing/plan_license_screen.dart';
 import '../screens/notifications_screen.dart';
 import '../screens/orders_screen.dart';
@@ -352,6 +353,14 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       permission: AppPermission.viewReports,
       gatedBySection: HomeSection.reports,
       builder: (_) => const AccountingScreen(),
+    ),
+    AppNavEntry.page(
+      id: 'kpis',
+      titleKey: 'nav_kpis',
+      icon: Icons.monitor_heart_outlined,
+      permission: AppPermission.viewReports,
+      gatedBySection: HomeSection.reports,
+      builder: (_) => const KpiDashboardScreen(),
     ),
     AppNavEntry.section(
       id: 'reports',

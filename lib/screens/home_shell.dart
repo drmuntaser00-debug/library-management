@@ -23,6 +23,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/backup_reminder_banner.dart';
+import '../widgets/kpi_alert_banner.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/no_access_view.dart';
 import '../widgets/notifications_button.dart';
@@ -373,6 +374,9 @@ class _HomeShellState extends State<HomeShell> {
       );
     }
     final sections = visibleSectionsFor(user, settings.business);
+    final kpisVisible = kAppNavGroups
+        .expand((g) => g.entries)
+        .any((e) => e.id == 'kpis' && e.isVisible(user, sections, settings.business));
     if (sections.isEmpty) {
       return Scaffold(
         appBar: AppBar(
@@ -418,6 +422,7 @@ class _HomeShellState extends State<HomeShell> {
         body: Column(
           children: <Widget>[
             const BackupReminderBanner(),
+            KpiAlertBanner(enabled: kpisVisible),
             if (!serverAccount)
               StaffIdentityHeader(
                 name: user.displayName,
@@ -543,6 +548,7 @@ class _HomeShellState extends State<HomeShell> {
       body: Column(
         children: <Widget>[
           const BackupReminderBanner(),
+            KpiAlertBanner(enabled: kpisVisible),
           if (!serverAccount)
             StaffIdentityHeader(
               name: user.displayName,
