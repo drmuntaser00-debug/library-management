@@ -16,7 +16,7 @@ const Map<String, String> _userActivityAr = <String, String>{
   'ua_recent': 'أحدث العمليات',
   'ua_empty': 'لا توجد عمليات مسجلة بعد',
   'ua_period_all': 'كل الفترات',
-  'ua_period_today': 'النهارده',
+  'ua_period_today': 'اليوم',
   'ua_period_week': 'آخر 7 أيام',
   'ua_period_month': 'هذا الشهر',
   'by_label': 'بواسطة',
