@@ -177,6 +177,7 @@ class KpiRepository {
     final visits = await _visits(from, to, branch);
     final appointments = await _appointments(from, to, branch);
     final workshop = await _workshop(from, to, branch);
+    final hotel = await _hotel(start, end, branch);
 
     return KpiPeriodData(
       start: start,
@@ -211,6 +212,7 @@ class KpiRepository {
       activeMembers: visits?.members,
       appointments: appointments,
       workshop: workshop,
+      hotel: hotel,
     );
   }
 
@@ -367,6 +369,33 @@ class KpiRepository {
       comebacks: ((r['comebacks'] as num?) ?? 0).toInt(),
       availableHours: techs * days * hours,
     );
+  }
+
+  Future<HotelCounts?> _hotel(DateTime start, DateTime end, int? branch) async {
+    final roomArgs = <Object?>[];
+    final rb = _branchClause('branch_id', branch, roomArgs);
+    final rooms = await _sum('SELECT COUNT(*) FROM hotel_rooms WHERE deleted_at IS NULL$rb', roomArgs);
+    if (rooms <= 0) return null;
+    final from = DateTime(start.year, start.month, start.day);
+    // آخر يوم داخل الفترة: الليلة اللي بتبدأ فيه محسوبة.
+    var to = DateTime(end.year, end.month, end.day);
+    if (end.isAfter(to)) to = to.add(const Duration(days: 1));
+    final days = to.difference(from).inDays;
+    if (days <= 0) return null;
+    final f = from.toIso8601String();
+    final t = to.toIso8601String();
+    final args = <Object?>[t, f, t, f];
+    final b = _branchClause('branch_id', branch, args);
+    final rows = await _rows(
+      'SELECT COALESCE(SUM(n), 0) AS nights, COALESCE(SUM(n * rate), 0) AS revenue FROM ('
+      'SELECT rate, julianday(MIN(check_out, ?)) - julianday(MAX(check_in, ?)) AS n FROM room_bookings '
+      "WHERE deleted_at IS NULL AND status IN ('checked_in', 'checked_out') AND check_in < ? AND check_out > ?$b) "
+      'WHERE n > 0',
+      args,
+    );
+    final nights = rows.isEmpty ? 0.0 : ((rows.first['nights'] as num?) ?? 0).toDouble();
+    final revenue = rows.isEmpty ? 0.0 : ((rows.first['revenue'] as num?) ?? 0).toDouble();
+    return HotelCounts(availableNights: rooms * days, soldNights: nights, roomRevenue: revenue);
   }
 
   Future<_VisitCounts?> _visits(String from, String to, int? branch) async {

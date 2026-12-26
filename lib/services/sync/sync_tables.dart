@@ -22,5 +22,7 @@ class SyncTables {
     'appointments',
     'work_orders',
     'work_order_items',
+    'hotel_rooms',
+    'room_bookings',
   ];
 }

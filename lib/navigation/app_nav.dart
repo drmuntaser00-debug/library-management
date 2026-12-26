@@ -19,6 +19,7 @@ import '../screens/extras/shifts_screen.dart';
 import '../screens/extras/stocktake_screen.dart';
 import '../screens/extras/supplier_docs_screen.dart';
 import '../screens/extras/tv_dashboard_screen.dart';
+import '../screens/hotel/hotel_screen.dart';
 import '../screens/kiosk_screen.dart';
 import '../screens/kpi/kpi_dashboard_screen.dart';
 import '../screens/licensing/plan_license_screen.dart';
@@ -207,6 +208,14 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       permission: AppPermission.manageSales,
       when: (t) => t.usesWorkOrders,
       builder: (_) => const WorkOrdersScreen(),
+    ),
+    AppNavEntry.page(
+      id: 'hotel_rooms',
+      titleKey: 'nav_hotel_rooms',
+      icon: Icons.hotel_outlined,
+      permission: AppPermission.manageSales,
+      when: (t) => t.usesRooms,
+      builder: (_) => const HotelScreen(),
     ),
     AppNavEntry.page(
       id: 'daily_summary',

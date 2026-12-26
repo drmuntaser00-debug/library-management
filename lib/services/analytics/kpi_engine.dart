@@ -28,6 +28,7 @@ class KpiPeriodData {
     this.activeMembers,
     this.appointments,
     this.workshop,
+    this.hotel,
   });
 
   final DateTime start;
@@ -67,6 +68,9 @@ class KpiPeriodData {
 
   /// أرقام أوامر الشغل المسلّمة في الفترة (للورش).
   final WorkshopCounts? workshop;
+
+  /// ليالي الغرف المتاحة والمباعة وإيرادها (للفنادق).
+  final HotelCounts? hotel;
 
   int get days {
     final d = end.difference(start).inHours / 24;
@@ -124,6 +128,15 @@ class WorkshopCounts {
   final double postedRateHours;
   final int comebacks;
   final double availableHours;
+}
+
+/// ليالي الغرف في فترة.
+class HotelCounts {
+  const HotelCounts({required this.availableNights, required this.soldNights, required this.roomRevenue});
+
+  final double availableNights;
+  final double soldNights;
+  final double roomRevenue;
 }
 
 /// نتيجة مؤشر واحد في فترة.
@@ -270,6 +283,19 @@ double? computeKpi(KpiDefinition kpi, KpiPeriodData d) {
     case 'ws_comeback':
       final w = d.workshop;
       return w == null || w.delivered == 0 ? null : w.comebacks / w.delivered * 100;
+    case 'hotel_occupancy':
+      final h = d.hotel;
+      return h == null || h.availableNights <= 0 ? null : h.soldNights / h.availableNights * 100;
+    case 'hotel_adr':
+      final h = d.hotel;
+      return h == null || h.soldNights <= 0 ? null : h.roomRevenue / h.soldNights;
+    case 'hotel_revpar':
+      final h = d.hotel;
+      return h == null || h.availableNights <= 0 ? null : h.roomRevenue / h.availableNights;
+    case 'hotel_goppar':
+      final h = d.hotel;
+      if (h == null || h.availableNights <= 0 || d.revenue <= 0) return null;
+      return (d.revenue - d.cogs - d.totalExpenses) / h.availableNights;
     case 'visits_per_member':
       final members = d.activeMembers;
       if (members == null || members <= 0 || d.visits == null) return null;

@@ -39,6 +39,7 @@ class BusinessTemplate {
   static const Set<String> appointmentBusinesses = <String>{'salon', 'clinic', 'services', 'training', 'gym'};
   bool get usesAppointments => appointmentBusinesses.contains(id);
   bool get usesWorkOrders => id == 'auto_workshop';
+  bool get usesRooms => id == 'hotel';
 
   String label(String languageCode) => languageCode == 'en' ? labelEn : labelAr;
 
@@ -476,6 +477,35 @@ class BusinessTemplate {
     defaultUnit: 'قطعة',
   );
 
+  static const BusinessTemplate hotel = BusinessTemplate(
+    id: 'hotel',
+    labelAr: 'فندق / شقق فندقية',
+    labelEn: 'Hotel / serviced apartments',
+    descriptionAr: 'لوحة الغرف، الحجوزات والوصول والمغادرة، فاتورة الإقامة، والإشغال وسعر الغرفة.',
+    descriptionEn: 'Room board, bookings, check-in and check-out, stay invoices, occupancy and room rate.',
+    icon: Icons.hotel_outlined,
+    termOverrides: <String, String>{
+      'nav_clients': 'النزلاء',
+      'nav_products': 'الخدمات والأصناف',
+      'nav_pos': 'بيع خدمة / صنف',
+      'nav_debts': 'حسابات النزلاء',
+      'add_product': 'إضافة خدمة / صنف',
+      'product_name': 'اسم الخدمة / الصنف',
+      'pos_cart': 'الفاتورة',
+    },
+    termOverridesEn: <String, String>{
+      'nav_clients': 'Guests',
+      'nav_products': 'Services and items',
+      'nav_pos': 'Sell service / item',
+      'nav_debts': 'Guest accounts',
+      'add_product': 'Add service / item',
+      'product_name': 'Service / item name',
+      'pos_cart': 'Invoice',
+    },
+    sampleCategories: <String>['مشروبات', 'وجبات', 'غسيل وكي', 'خدمات إضافية'],
+    defaultUnit: 'قطعة',
+  );
+
   static const BusinessTemplate training = BusinessTemplate(
     id: 'training',
     labelAr: 'مركز تدريب ودروس',
@@ -581,6 +611,7 @@ class BusinessTemplate {
     salon,
     clinic,
     autoWorkshop,
+    hotel,
     training,
     services,
     wholesale,
@@ -653,6 +684,11 @@ Map<AppModule, bool> modulesForTemplate(BusinessTemplate template) {
     map[AppModule.tables] = false;
   }
   if (template.id == BusinessTemplate.autoWorkshop.id) {
+    map[AppModule.kitchen] = false;
+    map[AppModule.tables] = false;
+    map[AppModule.plans] = false;
+  }
+  if (template.id == BusinessTemplate.hotel.id) {
     map[AppModule.kitchen] = false;
     map[AppModule.tables] = false;
     map[AppModule.plans] = false;

@@ -346,6 +346,36 @@ class KpiCatalog {
     defaults: <String, KpiRange>{'auto_workshop': KpiRange(max: 2, source: KpiSource.us)},
   );
 
+  static const KpiDefinition hotelOccupancy = KpiDefinition(
+    id: 'hotel_occupancy',
+    unit: KpiUnit.percent,
+    higherIsBetter: true,
+    businessTypes: <String>{'hotel'},
+    defaults: <String, KpiRange>{'hotel': KpiRange(min: 55, max: 80, source: KpiSource.us)},
+  );
+
+  static const KpiDefinition hotelAdr = KpiDefinition(
+    id: 'hotel_adr',
+    unit: KpiUnit.money,
+    higherIsBetter: true,
+    businessTypes: <String>{'hotel'},
+  );
+
+  static const KpiDefinition hotelRevpar = KpiDefinition(
+    id: 'hotel_revpar',
+    unit: KpiUnit.money,
+    higherIsBetter: true,
+    businessTypes: <String>{'hotel'},
+  );
+
+  static const KpiDefinition hotelGoppar = KpiDefinition(
+    id: 'hotel_goppar',
+    unit: KpiUnit.money,
+    higherIsBetter: true,
+    businessTypes: <String>{'hotel'},
+    defaults: <String, KpiRange>{'hotel': KpiRange(min: 0, source: KpiSource.rule)},
+  );
+
   static const KpiDefinition visitsPerMember = KpiDefinition(
     id: 'visits_per_member',
     unit: KpiUnit.count,
@@ -366,6 +396,10 @@ class KpiCatalog {
     shrinkPct,
     inventoryTurnover,
     nearExpiry,
+    hotelOccupancy,
+    hotelRevpar,
+    hotelAdr,
+    hotelGoppar,
     wsElr,
     wsTechUtilization,
     wsHoursPerRo,

@@ -122,6 +122,26 @@ const Map<String, String> _ar = <String, String>{
   'kpi_visits_per_member_low': 'الحضور قليل: العضو الذي يقل حضوره أقرب لعدم التجديد.',
   'kpi_visits_per_member_high': 'حضور مرتفع.',
 
+  'kpi_hotel_occupancy': 'نسبة الإشغال',
+  'kpi_hotel_occupancy_formula': 'الليالي المباعة ÷ ليالي الغرف المتاحة',
+  'kpi_hotel_occupancy_low': 'الإشغال منخفض: راجع التسعير أو أن هذا موسم هادئ.',
+  'kpi_hotel_occupancy_high': 'فوق 80% ضغط على الخدمة؛ قد يحتمل السوق سعرًا أعلى.',
+
+  'kpi_hotel_adr': 'متوسط سعر الغرفة المباعة',
+  'kpi_hotel_adr_formula': 'إيراد الغرف ÷ الليالي المباعة',
+  'kpi_hotel_adr_low': 'السعر ينزل: لو نزل مع الإشغال فهذه حرب أسعار تأكل الربح.',
+  'kpi_hotel_adr_high': 'سعر الغرفة مرتفع.',
+
+  'kpi_hotel_revpar': 'الإيراد لكل غرفة متاحة',
+  'kpi_hotel_revpar_formula': 'إيراد الغرف ÷ ليالي الغرف المتاحة',
+  'kpi_hotel_revpar_low': 'لو نزل والإشغال ثابت فالمشكلة في السعر لا في الطلب.',
+  'kpi_hotel_revpar_high': 'إيراد جيد لكل غرفة.',
+
+  'kpi_hotel_goppar': 'الربح التشغيلي لكل غرفة متاحة',
+  'kpi_hotel_goppar_formula': '(كل المبيعات − تكلفة البضاعة − المصروفات) ÷ ليالي الغرف المتاحة',
+  'kpi_hotel_goppar_low': 'التشغيل خاسر: لو الإيراد يزيد والربح ثابت فالتكاليف تأكل الزيادة، والرواتب أول ما يُراجع.',
+  'kpi_hotel_goppar_high': 'الربح التشغيلي جيد.',
+
   'kpi_ws_aro': 'متوسط قيمة أمر الشغل',
   'kpi_ws_aro_formula': 'إيراد أوامر الشغل المسلّمة ÷ عددها',
   'kpi_ws_aro_low': 'قيمة الأمر منخفضة: غالبًا الفحص سطحي وفرص شغل لم تُكتشف.',
@@ -313,6 +333,26 @@ const Map<String, String> _en = <String, String>{
   'kpi_visits_per_member_formula': 'Visits this month ÷ members who visited',
   'kpi_visits_per_member_low': 'Low attendance: members who come less often are less likely to renew.',
   'kpi_visits_per_member_high': 'High attendance.',
+
+  'kpi_hotel_occupancy': 'Occupancy',
+  'kpi_hotel_occupancy_formula': 'Room nights sold ÷ available room nights',
+  'kpi_hotel_occupancy_low': 'Occupancy is low: review pricing, or this is a quiet season.',
+  'kpi_hotel_occupancy_high': 'Above 80% service is stretched; the market may accept a higher rate.',
+
+  'kpi_hotel_adr': 'Average daily rate',
+  'kpi_hotel_adr_formula': 'Room revenue ÷ room nights sold',
+  'kpi_hotel_adr_low': 'The rate is falling: if it falls with occupancy, a price war is eating profit.',
+  'kpi_hotel_adr_high': 'The room rate is high.',
+
+  'kpi_hotel_revpar': 'Revenue per available room',
+  'kpi_hotel_revpar_formula': 'Room revenue ÷ available room nights',
+  'kpi_hotel_revpar_low': 'If it falls while occupancy holds, the problem is price, not demand.',
+  'kpi_hotel_revpar_high': 'Good revenue per room.',
+
+  'kpi_hotel_goppar': 'Operating profit per available room',
+  'kpi_hotel_goppar_formula': '(All sales − cost of goods − expenses) ÷ available room nights',
+  'kpi_hotel_goppar_low': 'Operations are losing money: if revenue grows and profit does not, costs eat the gain, and wages are the first thing to review.',
+  'kpi_hotel_goppar_high': 'Operating profit is good.',
 
   'kpi_ws_aro': 'Average repair order',
   'kpi_ws_aro_formula': 'Revenue of delivered work orders ÷ their number',

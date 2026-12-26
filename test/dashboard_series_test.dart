@@ -103,7 +103,7 @@ void main() {
           .entries
           .map((e) => e.id)
           .toList();
-      expect(salesIds, <String>['pos', 'tables', 'orders', 'sales', 'appointments', 'work_orders', 'daily_summary']);
+      expect(salesIds, <String>['pos', 'tables', 'orders', 'sales', 'appointments', 'work_orders', 'hotel_rooms', 'daily_summary']);
       final financeIds = kAppNavGroups
           .firstWhere((g) => g.group == AppNavGroup.finance)
           .entries
