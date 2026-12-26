@@ -41,6 +41,13 @@ class BusinessTemplate {
   bool get usesWorkOrders => id == 'auto_workshop';
   bool get usesRooms => id == 'hotel';
 
+  /// الأنشطة اللي ممكن يكون ليها متجر أونلاين بأصنافها.
+  static const Set<String> onlineStoreBusinesses = <String>{
+    'online_store', 'retail', 'fashion', 'electronics', 'supermarket', 'pharmacy',
+    'bakery', 'restaurant', 'library', 'wholesale',
+  };
+  bool get usesOnlineStore => onlineStoreBusinesses.contains(id);
+
   String label(String languageCode) => languageCode == 'en' ? labelEn : labelAr;
 
   /// الوحدة الافتراضية للأصناف حسب اللغة.
@@ -506,6 +513,35 @@ class BusinessTemplate {
     defaultUnit: 'قطعة',
   );
 
+  static const BusinessTemplate onlineStore = BusinessTemplate(
+    id: 'online_store',
+    labelAr: 'متجر إلكتروني',
+    labelEn: 'Online store',
+    descriptionAr: 'صفحة متجر برابط للعملاء، طلبات أونلاين مربوطة بالمخزون، توصيل وتحصيل.',
+    descriptionEn: 'A store page with a link for customers, online orders tied to stock, delivery and payment.',
+    icon: Icons.storefront_outlined,
+    termOverrides: <String, String>{
+      'nav_clients': 'العملاء',
+      'nav_products': 'المنتجات',
+      'nav_pos': 'بيع مباشر',
+      'nav_debts': 'الحسابات الآجلة',
+      'add_product': 'إضافة منتج',
+      'product_name': 'اسم المنتج',
+      'pos_cart': 'الفاتورة',
+    },
+    termOverridesEn: <String, String>{
+      'nav_clients': 'Customers',
+      'nav_products': 'Products',
+      'nav_pos': 'Direct sale',
+      'nav_debts': 'Credit accounts',
+      'add_product': 'Add product',
+      'product_name': 'Product name',
+      'pos_cart': 'Invoice',
+    },
+    sampleCategories: <String>['ملابس', 'إكسسوارات', 'إلكترونيات', 'هدايا'],
+    defaultUnit: 'قطعة',
+  );
+
   static const BusinessTemplate training = BusinessTemplate(
     id: 'training',
     labelAr: 'مركز تدريب ودروس',
@@ -612,6 +648,7 @@ class BusinessTemplate {
     clinic,
     autoWorkshop,
     hotel,
+    onlineStore,
     training,
     services,
     wholesale,
@@ -689,6 +726,11 @@ Map<AppModule, bool> modulesForTemplate(BusinessTemplate template) {
     map[AppModule.plans] = false;
   }
   if (template.id == BusinessTemplate.hotel.id) {
+    map[AppModule.kitchen] = false;
+    map[AppModule.tables] = false;
+    map[AppModule.plans] = false;
+  }
+  if (template.id == BusinessTemplate.onlineStore.id) {
     map[AppModule.kitchen] = false;
     map[AppModule.tables] = false;
     map[AppModule.plans] = false;

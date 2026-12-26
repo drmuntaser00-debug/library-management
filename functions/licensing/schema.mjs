@@ -40,6 +40,8 @@ async function createColumn(t, c) {
       return db.createBooleanColumn({ ...base, xdefault: def });
     case 'datetime':
       return db.createDatetimeColumn({ ...base, xdefault: def });
+    case 'float':
+      return db.createFloatColumn({ ...base, min: c.min, max: c.max, xdefault: def });
     case 'integer':
       return db.createIntegerColumn({ ...base, min: c.min, max: c.max, xdefault: def });
     default:

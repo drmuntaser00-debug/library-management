@@ -28,6 +28,7 @@ import '../screens/orders_screen.dart';
 import '../screens/public_backup_screen.dart';
 import '../screens/server_connection_screen.dart';
 import '../screens/settings/about_app_screen.dart';
+import '../screens/store/online_store_screen.dart';
 import '../screens/study_cafe/study_cafe_home_screen.dart';
 import '../screens/update_screen.dart';
 import '../screens/user_activity_report_screen.dart';
@@ -216,6 +217,14 @@ final List<AppNavGroupData> kAppNavGroups = <AppNavGroupData>[
       permission: AppPermission.manageSales,
       when: (t) => t.usesRooms,
       builder: (_) => const HotelScreen(),
+    ),
+    AppNavEntry.page(
+      id: 'online_store',
+      titleKey: 'nav_online_store',
+      icon: Icons.storefront_outlined,
+      permission: AppPermission.manageSales,
+      when: (t) => t.usesOnlineStore,
+      builder: (_) => const OnlineStoreScreen(),
     ),
     AppNavEntry.page(
       id: 'daily_summary',

@@ -1,7 +1,8 @@
 name: Appwrite setup
 
 # يجهّز مشروع Appwrite للاشتراكات مرة واحدة (وبيتعاد بأمان):
-# الجداول، فريق platform-admins، دالة licensing ومفاتيحها السرية، والمفتاح العام في التطبيق.
+# الجداول، فريق platform-admins، دالة licensing ومفاتيحها السرية، والمفتاح العام في التطبيق،
+# ودالة storefront لصفحة المتجر الأونلاين وعنوانها في التطبيق.
 # محتاج سر واحد في GitHub: APPWRITE_API_KEY (مفتاح API من كونسول Appwrite).
 # اختياري: APPWRITE_ADMIN_EMAIL عشان حسابك يتضاف لفريق مالكي المنصة.
 
@@ -73,19 +74,46 @@ jobs:
         run: |
           appwrite push function --function-id licensing --force 2>&1 | tee /tmp/deploy.log
           ! grep -q "Error" /tmp/deploy.log
+      - name: Storefront function settings
+        working-directory: functions/storefront
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          (cd "$GITHUB_WORKSPACE" && appwrite push function --function-id storefront --no-code --force 2>&1 | tee /tmp/push-store.log)
+          ! grep -q "Error" /tmp/push-store.log
+          STEP=vars node setup.mjs
+      - name: Deploy the storefront function
+        run: |
+          appwrite push function --function-id storefront --force 2>&1 | tee /tmp/deploy-store.log
+          ! grep -q "Error" /tmp/deploy-store.log
+      - name: Store page address
+        id: store
+        working-directory: functions/storefront
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          STEP: domain
+          CONFIG_FILE: ${{ github.workspace }}/lib/services/store/store_config.dart
+        run: node setup.mjs
+      - name: Smoke test the store page
+        working-directory: functions/storefront
+        env:
+          STORE_URL: ${{ steps.store.outputs.url }}
+        run: node smoke.mjs
       - name: Smoke test the live function
         if: steps.keys.outputs.keys_changed != 'true'
         working-directory: functions/licensing
         run: node smoke.mjs
-      - name: Put the public key in the apps and rebuild
-        if: steps.keys.outputs.keys_changed == 'true'
+      - name: Put the public key and store address in the apps and rebuild
+        if: steps.keys.outputs.keys_changed == 'true' || steps.store.outputs.url_changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/services/licensing/license_public_key.dart
-          git commit -m "chore(licensing): set the subscription public key"
+          git add lib/services/licensing/license_public_key.dart lib/services/store/store_config.dart
+          git commit -m "chore(platform): set the subscription public key and store page address"
           git push origin HEAD:main
           git push origin HEAD:feat/saas-platform || true
           gh workflow run release.yml --ref main

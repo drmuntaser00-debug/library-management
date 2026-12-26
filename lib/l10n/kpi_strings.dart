@@ -122,6 +122,21 @@ const Map<String, String> _ar = <String, String>{
   'kpi_visits_per_member_low': 'الحضور قليل: العضو الذي يقل حضوره أقرب لعدم التجديد.',
   'kpi_visits_per_member_high': 'حضور مرتفع.',
 
+  'kpi_online_conversion': 'نسبة التحويل في المتجر الأونلاين',
+  'kpi_online_conversion_formula': 'طلبات المتجر المسلّمة ÷ زيارات صفحة المتجر',
+  'kpi_online_conversion_low': 'أقل من نصف المعدل: المشكلة غالبًا في الصفحة أو السعر أو الجمهور لا في الإعلان.',
+  'kpi_online_conversion_high': 'نسبة تحويل مرتفعة.',
+
+  'kpi_online_aov': 'متوسط قيمة الطلب الأونلاين',
+  'kpi_online_aov_formula': 'مبيعات المتجر الأونلاين ÷ عدد طلباته',
+  'kpi_online_aov_low': 'قيمة الطلب منخفضة: فرص لعرض أصناف إضافية.',
+  'kpi_online_aov_high': 'قيمة الطلب مرتفعة؛ تأكد أن الأسعار لا تخفض التحويل.',
+
+  'kpi_online_share': 'نصيب المتجر الأونلاين من المبيعات',
+  'kpi_online_share_formula': 'مبيعات المتجر الأونلاين ÷ كل المبيعات',
+  'kpi_online_share_low': 'المتجر الأونلاين يساهم قليلًا: شارك رابطه مع عملائك.',
+  'kpi_online_share_high': 'المتجر الأونلاين جزء كبير من المبيعات.',
+
   'kpi_hotel_occupancy': 'نسبة الإشغال',
   'kpi_hotel_occupancy_formula': 'الليالي المباعة ÷ ليالي الغرف المتاحة',
   'kpi_hotel_occupancy_low': 'الإشغال منخفض: راجع التسعير أو أن هذا موسم هادئ.',
@@ -333,6 +348,21 @@ const Map<String, String> _en = <String, String>{
   'kpi_visits_per_member_formula': 'Visits this month ÷ members who visited',
   'kpi_visits_per_member_low': 'Low attendance: members who come less often are less likely to renew.',
   'kpi_visits_per_member_high': 'High attendance.',
+
+  'kpi_online_conversion': 'Online store conversion',
+  'kpi_online_conversion_formula': 'Delivered store orders ÷ store page visits',
+  'kpi_online_conversion_low': 'Under half the range: the problem is usually the page, the price or the audience, not the ads.',
+  'kpi_online_conversion_high': 'High conversion.',
+
+  'kpi_online_aov': 'Average online order',
+  'kpi_online_aov_formula': 'Online store sales ÷ number of its orders',
+  'kpi_online_aov_low': 'Orders are small: chances to suggest add-on items.',
+  'kpi_online_aov_high': 'Orders are large; make sure prices do not lower conversion.',
+
+  'kpi_online_share': 'Online share of sales',
+  'kpi_online_share_formula': 'Online store sales ÷ all sales',
+  'kpi_online_share_low': 'The online store adds little: share its link with your customers.',
+  'kpi_online_share_high': 'The online store is a large part of sales.',
 
   'kpi_hotel_occupancy': 'Occupancy',
   'kpi_hotel_occupancy_formula': 'Room nights sold ÷ available room nights',

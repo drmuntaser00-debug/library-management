@@ -376,6 +376,33 @@ class KpiCatalog {
     defaults: <String, KpiRange>{'hotel': KpiRange(min: 0, source: KpiSource.rule)},
   );
 
+  static const Set<String> _online = <String>{
+    'online_store', 'retail', 'fashion', 'electronics', 'supermarket', 'pharmacy',
+    'bakery', 'restaurant', 'library', 'wholesale',
+  };
+
+  static const KpiDefinition onlineConversion = KpiDefinition(
+    id: 'online_conversion',
+    unit: KpiUnit.percent,
+    higherIsBetter: true,
+    businessTypes: _online,
+    defaults: <String, KpiRange>{'*': KpiRange(min: 1.4, max: 4.9, source: KpiSource.us)},
+  );
+
+  static const KpiDefinition onlineAov = KpiDefinition(
+    id: 'online_aov',
+    unit: KpiUnit.money,
+    higherIsBetter: true,
+    businessTypes: _online,
+  );
+
+  static const KpiDefinition onlineShare = KpiDefinition(
+    id: 'online_share',
+    unit: KpiUnit.percent,
+    higherIsBetter: true,
+    businessTypes: _online,
+  );
+
   static const KpiDefinition visitsPerMember = KpiDefinition(
     id: 'visits_per_member',
     unit: KpiUnit.count,
@@ -396,6 +423,9 @@ class KpiCatalog {
     shrinkPct,
     inventoryTurnover,
     nearExpiry,
+    onlineConversion,
+    onlineAov,
+    onlineShare,
     hotelOccupancy,
     hotelRevpar,
     hotelAdr,

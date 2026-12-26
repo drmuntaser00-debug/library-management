@@ -29,6 +29,9 @@ class KpiPeriodData {
     this.appointments,
     this.workshop,
     this.hotel,
+    this.onlineOrders = 0,
+    this.onlineRevenue = 0,
+    this.storeViews,
   });
 
   final DateTime start;
@@ -71,6 +74,11 @@ class KpiPeriodData {
 
   /// ليالي الغرف المتاحة والمباعة وإيرادها (للفنادق).
   final HotelCounts? hotel;
+
+  /// فواتير المتجر الأونلاين في الفترة، وزيارات صفحة المتجر (لو معروفة).
+  final int onlineOrders;
+  final double onlineRevenue;
+  final int? storeViews;
 
   int get days {
     final d = end.difference(start).inHours / 24;
@@ -296,6 +304,13 @@ double? computeKpi(KpiDefinition kpi, KpiPeriodData d) {
       final h = d.hotel;
       if (h == null || h.availableNights <= 0 || d.revenue <= 0) return null;
       return (d.revenue - d.cogs - d.totalExpenses) / h.availableNights;
+    case 'online_conversion':
+      final views = d.storeViews;
+      return views == null || views <= 0 ? null : d.onlineOrders / views * 100;
+    case 'online_aov':
+      return d.onlineOrders == 0 ? null : d.onlineRevenue / d.onlineOrders;
+    case 'online_share':
+      return d.onlineOrders == 0 || d.revenue <= 0 ? null : d.onlineRevenue / d.revenue * 100;
     case 'visits_per_member':
       final members = d.activeMembers;
       if (members == null || members <= 0 || d.visits == null) return null;

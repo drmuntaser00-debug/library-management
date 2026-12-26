@@ -262,6 +262,305 @@
                     ]
                 }
             ]
+        },
+        {
+            "$id": "stores",
+            "$permissions": [],
+            "databaseId": "platform",
+            "name": "stores",
+            "enabled": true,
+            "rowSecurity": false,
+            "columns": [
+                {
+                    "key": "shop",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 36
+                },
+                {
+                    "key": "slug",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 40
+                },
+                {
+                    "key": "name",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 120
+                },
+                {
+                    "key": "phone",
+                    "type": "varchar",
+                    "required": false,
+                    "size": 20
+                },
+                {
+                    "key": "currency",
+                    "type": "varchar",
+                    "required": false,
+                    "size": 8
+                },
+                {
+                    "key": "enabled",
+                    "type": "boolean",
+                    "required": false,
+                    "default": true
+                }
+            ],
+            "indexes": [
+                {
+                    "key": "idx_slug",
+                    "type": "unique",
+                    "columns": [
+                        "slug"
+                    ],
+                    "orders": [
+                        "ASC"
+                    ]
+                },
+                {
+                    "key": "idx_shop",
+                    "type": "unique",
+                    "columns": [
+                        "shop"
+                    ],
+                    "orders": [
+                        "ASC"
+                    ]
+                }
+            ]
+        },
+        {
+            "$id": "store_products",
+            "$permissions": [],
+            "databaseId": "platform",
+            "name": "store_products",
+            "enabled": true,
+            "rowSecurity": false,
+            "columns": [
+                {
+                    "key": "shop",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 36
+                },
+                {
+                    "key": "pkey",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 24
+                },
+                {
+                    "key": "batch",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 16
+                },
+                {
+                    "key": "name",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 160
+                },
+                {
+                    "key": "price",
+                    "type": "float",
+                    "required": true
+                },
+                {
+                    "key": "category",
+                    "type": "varchar",
+                    "required": false,
+                    "size": 80
+                },
+                {
+                    "key": "qty",
+                    "type": "integer",
+                    "required": false,
+                    "default": -1
+                },
+                {
+                    "key": "unit",
+                    "type": "varchar",
+                    "required": false,
+                    "size": 30
+                },
+                {
+                    "key": "image",
+                    "type": "varchar",
+                    "required": false,
+                    "size": 500
+                }
+            ],
+            "indexes": [
+                {
+                    "key": "idx_shop_batch",
+                    "type": "key",
+                    "columns": [
+                        "shop",
+                        "batch"
+                    ],
+                    "orders": [
+                        "ASC",
+                        "ASC"
+                    ]
+                }
+            ]
+        },
+        {
+            "$id": "store_orders",
+            "$permissions": [],
+            "databaseId": "platform",
+            "name": "store_orders",
+            "enabled": true,
+            "rowSecurity": false,
+            "columns": [
+                {
+                    "key": "shop",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 36
+                },
+                {
+                    "key": "order_no",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 20
+                },
+                {
+                    "key": "customer",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 120
+                },
+                {
+                    "key": "phone",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 20
+                },
+                {
+                    "key": "address",
+                    "type": "text",
+                    "required": false
+                },
+                {
+                    "key": "note",
+                    "type": "text",
+                    "required": false
+                },
+                {
+                    "key": "items",
+                    "type": "longtext",
+                    "required": true
+                },
+                {
+                    "key": "total",
+                    "type": "float",
+                    "required": true
+                },
+                {
+                    "key": "status",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 20
+                },
+                {
+                    "key": "ip_hash",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 64
+                },
+                {
+                    "key": "invoice",
+                    "type": "varchar",
+                    "required": false,
+                    "size": 40
+                }
+            ],
+            "indexes": [
+                {
+                    "key": "idx_shop_created",
+                    "type": "key",
+                    "columns": [
+                        "shop",
+                        "$createdAt"
+                    ],
+                    "orders": [
+                        "ASC",
+                        "ASC"
+                    ]
+                },
+                {
+                    "key": "idx_shop_ip",
+                    "type": "key",
+                    "columns": [
+                        "shop",
+                        "ip_hash",
+                        "$createdAt"
+                    ],
+                    "orders": [
+                        "ASC",
+                        "ASC",
+                        "ASC"
+                    ]
+                },
+                {
+                    "key": "idx_shop_status",
+                    "type": "key",
+                    "columns": [
+                        "shop",
+                        "status"
+                    ],
+                    "orders": [
+                        "ASC",
+                        "ASC"
+                    ]
+                }
+            ]
+        },
+        {
+            "$id": "store_visits",
+            "$permissions": [],
+            "databaseId": "platform",
+            "name": "store_visits",
+            "enabled": true,
+            "rowSecurity": false,
+            "columns": [
+                {
+                    "key": "shop",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 36
+                },
+                {
+                    "key": "day",
+                    "type": "varchar",
+                    "required": true,
+                    "size": 10
+                },
+                {
+                    "key": "views",
+                    "type": "integer",
+                    "required": false,
+                    "default": 0
+                }
+            ],
+            "indexes": [
+                {
+                    "key": "idx_shop_day",
+                    "type": "key",
+                    "columns": [
+                        "shop",
+                        "day"
+                    ],
+                    "orders": [
+                        "ASC",
+                        "ASC"
+                    ]
+                }
+            ]
         }
     ],
     "functions": [
@@ -289,6 +588,31 @@
             "commands": "npm install --omit=dev",
             "ignore": "node_modules\ntest\nsetup.mjs\nschema.mjs\nsmoke.mjs\nkeygen.js",
             "path": "functions/licensing"
+        },
+        {
+            "$id": "storefront",
+            "name": "storefront",
+            "enabled": true,
+            "logging": true,
+            "runtime": "node-22",
+            "buildSpecification": "s-2vcpu-2gb",
+            "runtimeSpecification": "s-2vcpu-2gb",
+            "deploymentRetention": 7,
+            "execute": [
+                "any"
+            ],
+            "scopes": [
+                "rows.read",
+                "rows.write",
+                "teams.read"
+            ],
+            "events": [],
+            "schedule": "",
+            "timeout": 15,
+            "entrypoint": "src/main.js",
+            "commands": "npm install --omit=dev",
+            "ignore": "node_modules\ntest\nsetup.mjs\nsmoke.mjs",
+            "path": "functions/storefront"
         }
     ],
     "teams": [

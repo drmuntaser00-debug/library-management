@@ -122,6 +122,7 @@ const Map<String, AppPermission> kPageScreenPermissions = <String, AppPermission
   'appointments': AppPermission.manageSales,
   'work_orders': AppPermission.manageSales,
   'hotel_rooms': AppPermission.manageSales,
+  'online_store': AppPermission.manageSales,
   'product_images': AppPermission.manageProducts,
   'stocktake': AppPermission.manageInventory,
   'supplier_docs': AppPermission.managePurchases,

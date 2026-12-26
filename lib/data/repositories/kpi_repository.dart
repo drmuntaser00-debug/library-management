@@ -178,6 +178,16 @@ class KpiRepository {
     final appointments = await _appointments(from, to, branch);
     final workshop = await _workshop(from, to, branch);
     final hotel = await _hotel(start, end, branch);
+    final onlineArgs = <Object?>[from, to];
+    final ob = _branchClause('branch_id', branch, onlineArgs);
+    final online = await _rows(
+      'SELECT COUNT(*) AS n, COALESCE(SUM(total_amount - tax_amount), 0) AS v FROM sales '
+      "WHERE deleted_at IS NULL AND status = 'completed' AND order_type = 'online' AND sale_date >= ? AND sale_date < ?$ob",
+      onlineArgs,
+    );
+    final viewsRaw = await _settings.getString(
+      'store_views_${start.year}-${start.month.toString().padLeft(2, '0')}',
+    );
 
     return KpiPeriodData(
       start: start,
@@ -213,6 +223,9 @@ class KpiRepository {
       appointments: appointments,
       workshop: workshop,
       hotel: hotel,
+      onlineOrders: online.isEmpty ? 0 : ((online.first['n'] as num?) ?? 0).toInt(),
+      onlineRevenue: online.isEmpty ? 0 : ((online.first['v'] as num?) ?? 0).toDouble(),
+      storeViews: int.tryParse(viewsRaw),
     );
   }
 

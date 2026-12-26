@@ -1,0 +1,13 @@
+{
+  "name": "storefront",
+  "version": "1.0.0",
+  "description": "Public online store page and orders for shops on the SaaS platform",
+  "type": "module",
+  "main": "src/main.js",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "node-appwrite": "^33.1.0"
+  }
+}
