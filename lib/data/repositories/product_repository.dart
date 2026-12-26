@@ -63,7 +63,17 @@ class ProductRepository {
       whereArgs: args,
       orderBy: 'name ASC',
     );
-    final products = rows.map(Product.fromMap).toList();
+    final withRecipe = <int>{
+      for (final r in await _db.rawQuery('SELECT DISTINCT product_id FROM product_recipes WHERE deleted_at IS NULL'))
+        parseInteger(r['product_id']),
+    };
+    final products = <Product>[
+      for (final row in rows)
+        if (withRecipe.contains(parseIntOrNull(row['id'])))
+          Product.fromMap(row).copyWith(hasRecipe: true)
+        else
+          Product.fromMap(row),
+    ];
     final effectiveBranch = BranchScope.effectiveBranchId(branchId);
     if (effectiveBranch == null) return products;
     final stockMap = await _stockMapForBranch(effectiveBranch);
@@ -500,6 +510,7 @@ class ProductRepository {
     final outOfStockProducts = <Product>[];
 
     for (final product in products) {
+      if (!product.tracksStock) continue;
       totalValue += product.stock * product.buyPrice;
       if (product.stock <= 0) {
         outOfStockCount++;

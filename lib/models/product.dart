@@ -23,6 +23,7 @@ class Product {
     this.strength,
     this.kitchenStation,
     this.serviceKind,
+    this.hasRecipe = false,
     this.onlineVisible,
     this.requiresPrescription = false,
     required this.createdAt,
@@ -65,6 +66,9 @@ class Product {
   /// مكتبة المذاكرة: نوع الخدمة (wifi، drinks، breakfast، other).
   final String? serviceKind;
 
+  /// وجبة ليها وصفة: المخزون بيتخصم من مكوناتها، مش منها هي.
+  final bool hasRecipe;
+
   /// اختيار المحل للمتجر الأونلاين: true يظهر، false مخفي، null حسب النوع.
   final bool? onlineVisible;
 
@@ -87,8 +91,10 @@ class Product {
 
   /// الخدمات (وحدة «خدمة» أو «اشتراك») بتتباع من غير مخزون.
   bool get isService => SaleItemDraft.serviceUnits.contains(unit.trim());
-  bool get isOutOfStock => !isService && stock <= 0;
-  bool get isLowStock => !isService && stock > 0 && stock <= minStock;
+  /// له مخزون يتعد؟ الخدمات والفحوصات وخدمات المذاكرة (واي فاي، طباعة) لأ.
+  bool get tracksStock => !isService && !hasRecipe && (serviceKind ?? '').trim().isEmpty;
+  bool get isOutOfStock => tracksStock && stock <= 0;
+  bool get isLowStock => tracksStock && stock > 0 && stock <= minStock;
 
   factory Product.fromMap(Map<String, dynamic> map) {
     final createdAt = parseDate(map['created_at']) ?? DateTime.now();
@@ -112,6 +118,7 @@ class Product {
       strength: map['strength'] as String?,
       kitchenStation: map['kitchen_station'] as String?,
       serviceKind: map['service_kind'] as String?,
+      hasRecipe: parseIntOrNull(map['has_recipe']) == 1,
       onlineVisible: map['online_visible'] == null ? null : parseBool(map['online_visible']),
       requiresPrescription: parseBool(map['requires_prescription']),
       createdAt: createdAt,
@@ -168,6 +175,7 @@ class Product {
     String? serviceKind,
     bool? onlineVisible,
     bool? requiresPrescription,
+    bool? hasRecipe,
     DateTime? updatedAt,
   }) {
     return Product(
@@ -192,6 +200,7 @@ class Product {
       serviceKind: serviceKind ?? this.serviceKind,
       onlineVisible: onlineVisible ?? this.onlineVisible,
       requiresPrescription: requiresPrescription ?? this.requiresPrescription,
+      hasRecipe: hasRecipe ?? this.hasRecipe,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt,

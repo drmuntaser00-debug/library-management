@@ -409,7 +409,7 @@ class _ConsultScreenState extends State<ConsultScreen> {
                             if (p == null || !mounted) return;
                             setState(() {
                               final row = _DrugRow();
-                              row.name.text = <String>[p.name, if ((p.strength ?? '').isNotEmpty) p.strength!].join(' ');
+                              row.name.text = <String>[p.name, if ((p.strength ?? '').isNotEmpty && !p.name.contains(p.strength!)) p.strength!].join(' ');
                               row.productId = p.id;
                               _drugs.add(row);
                             });

@@ -30,7 +30,13 @@ const String kLabTestCategory = 'lab_test';
 /// أشكال الدواء الشائعة (للفلترة والاختيار).
 const List<String> kDosageForms = <String>['tablet', 'capsule', 'syrup', 'injection', 'drops', 'cream', 'inhaler', 'suppository', 'sachet', 'other'];
 
-String dosageFormLabel(String? form) => (form == null || form.isEmpty) ? '' : clt('cl_form_$form');
+/// اسم شكل الدواء. لو الشكل مكتوب بإيد (من استيراد أو مزامنة) بيظهر زي ما هو.
+String dosageFormLabel(String? form) {
+  if (form == null || form.trim().isEmpty) return '';
+  final key = 'cl_form_${form.trim()}';
+  final label = clt(key);
+  return label == key ? form.trim() : label;
+}
 
 /// شاشة بتحدّث نفسها لما البيانات تتغير (من الجهاز ده أو من السيرفر).
 mixin _Live<T extends StatefulWidget> on State<T> {
@@ -718,7 +724,19 @@ class _ClinicMedicinesScreenState extends State<ClinicMedicinesScreen> with _Liv
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Text(<String>[p.name, if ((p.strength ?? '').isNotEmpty) p.strength!].join(' '), style: theme.textTheme.titleSmall),
+                          Wrap(
+                            spacing: AppSpacing.xs,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: <Widget>[
+                              Text(<String>[p.name, if ((p.strength ?? '').isNotEmpty && !p.name.contains(p.strength!)) p.strength!].join(' '), style: theme.textTheme.titleSmall),
+                              if (p.requiresPrescription)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                  decoration: BoxDecoration(color: colors.warning.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(6)),
+                                  child: Text(clt('cl_rx_badge'), style: TextStyle(color: colors.warning, fontSize: 11, fontWeight: FontWeight.w700)),
+                                ),
+                            ],
+                          ),
                           Text(
                             <String>[
                               if ((p.genericName ?? '').isNotEmpty) p.genericName!,
@@ -1029,7 +1047,7 @@ class _MedicinePickerState extends State<_MedicinePicker> {
                       final p = list[i];
                       return ListTile(
                         leading: const Icon(Icons.medication_outlined),
-                        title: Text(<String>[p.name, if ((p.strength ?? '').isNotEmpty) p.strength!].join(' ')),
+                        title: Text(<String>[p.name, if ((p.strength ?? '').isNotEmpty && !p.name.contains(p.strength!)) p.strength!].join(' ')),
                         subtitle: Text(<String>[
                           if ((p.genericName ?? '').isNotEmpty) p.genericName!,
                           if ((p.dosageForm ?? '').isNotEmpty) dosageFormLabel(p.dosageForm),

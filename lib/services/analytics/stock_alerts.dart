@@ -19,6 +19,7 @@ class StockAlert {
 List<StockAlert> analyzeStock(List<Product> products) {
   final alerts = <StockAlert>[];
   for (final product in products) {
+    if (!product.tracksStock) continue;
     if (product.stock <= 0) {
       alerts.add(
         StockAlert(

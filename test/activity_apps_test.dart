@@ -17,6 +17,7 @@ import 'package:library_management/models/sale.dart';
 import 'package:library_management/models/user.dart';
 import 'package:library_management/navigation/app_nav.dart';
 import 'package:library_management/navigation/home_section.dart';
+import 'package:library_management/services/analytics/stock_alerts.dart';
 import 'package:library_management/services/security/permissions.dart';
 import 'package:library_management/services/store/store_service.dart';
 import 'package:library_management/services/sync/hub_discovery.dart';
@@ -223,6 +224,19 @@ void main() {
       );
       return p.id!;
     }
+
+    test('dishes with a recipe, services and study extras are not out of stock', () async {
+      final bread = await product('Bread', stock: 10);
+      final burger = await product('Burger', price: 80, station: 'Grill');
+      await product('Tea', price: 10, unit: SaleItemDraft.serviceUnit);
+      await product('Wi-Fi', price: 5, kind: 'wifi');
+      await RecipeStock.save(database.db, burger, <RecipeLine>[RecipeLine(ingredientId: bread, quantity: 1)]);
+      await product('Cola', price: 20);
+      final all = await ProductRepository(database).list();
+      expect(all.firstWhere((p) => p.name == 'Burger').hasRecipe, isTrue);
+      final out = analyzeStock(all).where((a) => a.level == StockAlertLevel.out).map((a) => a.product.name);
+      expect(out, <String>['Cola']);
+    });
 
     test('a paid cashier order goes to the kitchen and stays paid', () async {
       final burger = await product('Burger', price: 80, stock: 10, station: 'Grill');
