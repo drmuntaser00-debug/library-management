@@ -2,6 +2,9 @@ import 'sale.dart';
 import '../utils/type_parsers.dart';
 import '../l10n/ui_strings.dart';
 
+/// نوع الصنف اللي بيتعمل عند الطلب (وجبة): بيتباع من غير مخزون ويروح المطبخ.
+const String kMadeToOrder = 'made_to_order';
+
 class Product {
   const Product({
     this.id,
@@ -91,6 +94,9 @@ class Product {
 
   /// الخدمات (وحدة «خدمة» أو «اشتراك») بتتباع من غير مخزون.
   bool get isService => SaleItemDraft.serviceUnits.contains(unit.trim());
+  /// صنف بيتعمل عند الطلب (وجبة في المطعم): بيتباع من غير مخزون.
+  bool get madeToOrder => serviceKind == kMadeToOrder;
+
   /// له مخزون يتعد؟ الخدمات والفحوصات وخدمات المذاكرة (واي فاي، طباعة) لأ.
   bool get tracksStock => !isService && !hasRecipe && (serviceKind ?? '').trim().isEmpty;
   bool get isOutOfStock => tracksStock && stock <= 0;

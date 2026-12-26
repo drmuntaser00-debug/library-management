@@ -82,6 +82,12 @@ class ProductRepository {
         .toList();
   }
 
+  /// الأصناف اللي داخلة كمكونات في وصفة وجبة.
+  Future<Set<int>> recipeIngredientIds() async => <int>{
+        for (final r in await _db.rawQuery('SELECT DISTINCT ingredient_id FROM product_recipes WHERE deleted_at IS NULL'))
+          parseInteger(r['ingredient_id']),
+      };
+
   Future<Map<int, double>> _stockMapForBranch(int branchId) async {
     final rows = await _db.query(
       'product_stock',

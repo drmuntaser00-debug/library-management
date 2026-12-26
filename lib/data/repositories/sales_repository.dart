@@ -117,7 +117,7 @@ class SalesRepository {
         }
         final product = Product.fromMap(rows.first);
         final itemBranch = scopedBranchId ?? product.branchId ?? await ProductRepository.defaultBranchId(txn);
-        if (SaleItemDraft.serviceUnits.contains(product.unit.trim())) {
+        if (SaleItemDraft.serviceUnits.contains(product.unit.trim()) || (product.serviceKind ?? '').trim().isNotEmpty) {
           serviceProducts.add(productId);
           productsById[productId] = product;
           branchByProduct[productId] = itemBranch;
@@ -207,7 +207,10 @@ class SalesRepository {
       });
 
       Map<String, Object?> kitchenCols(SaleItemDraft item) {
-        if (!sendToKitchen || item.isService || serviceProducts.contains(item.productId)) {
+        // الخدمة اللي ليها محطة (شاي، وجبة بتتعمل عند الطلب) بتروح المطبخ برضو.
+        final station = productsById[item.productId]?.kitchenStation;
+        final noStation = (station ?? '').trim().isEmpty;
+        if (!sendToKitchen || item.isService || (serviceProducts.contains(item.productId) && noStation)) {
           return <String, Object?>{if (cleanText(item.note) != null) 'item_note': cleanText(item.note)};
         }
         return <String, Object?>{

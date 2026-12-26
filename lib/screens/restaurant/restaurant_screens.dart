@@ -289,6 +289,7 @@ class _RecipeDialog extends StatefulWidget {
 
 class _RecipeDialogState extends State<_RecipeDialog> {
   late final TextEditingController _station = TextEditingController(text: widget.dish.kitchenStation ?? '');
+  late bool _madeToOrder = widget.dish.serviceKind == kMadeToOrder || (widget.dish.serviceKind == null && widget.dish.stock <= 0 && widget.dish.minStock <= 0 && !widget.dish.isService);
   late final List<({int? id, TextEditingController qty})> _rows = <({int? id, TextEditingController qty})>[
     for (final l in widget.lines) (id: l.ingredientId, qty: TextEditingController(text: Formatters.number(l.quantity))),
   ];
@@ -308,7 +309,8 @@ class _RecipeDialogState extends State<_RecipeDialog> {
       final repo = context.read<ProductRepository>();
       final db = context.read<AppDatabase>().db;
       final station = _station.text.trim();
-      if ((widget.dish.kitchenStation ?? '') != station) {
+      final kind = _madeToOrder ? kMadeToOrder : (widget.dish.serviceKind == kMadeToOrder ? null : widget.dish.serviceKind);
+      if ((widget.dish.kitchenStation ?? '') != station || kind != widget.dish.serviceKind) {
         await repo.update(Product(
           id: widget.dish.id,
           name: widget.dish.name,
@@ -328,7 +330,7 @@ class _RecipeDialogState extends State<_RecipeDialog> {
           dosageForm: widget.dish.dosageForm,
           strength: widget.dish.strength,
           kitchenStation: station.isEmpty ? null : station,
-          serviceKind: widget.dish.serviceKind,
+          serviceKind: kind,
           onlineVisible: widget.dish.onlineVisible,
           requiresPrescription: widget.dish.requiresPrescription,
           createdAt: widget.dish.createdAt,
@@ -371,7 +373,14 @@ class _RecipeDialogState extends State<_RecipeDialog> {
                   spacing: AppSpacing.xs,
                   children: <Widget>[for (final st in stations) ActionChip(label: Text(st), onPressed: () => _station.text = st)],
                 ),
-              const SizedBox(height: AppSpacing.md),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _madeToOrder,
+                title: Text(_a(context, 'rc_made_to_order')),
+                subtitle: Text(_a(context, 'rc_made_to_order_hint')),
+                onChanged: (v) => setState(() => _madeToOrder = v),
+              ),
+              const SizedBox(height: AppSpacing.sm),
               Text(_a(context, 'rc_ingredients'), style: Theme.of(context).textTheme.titleSmall),
               Text(_a(context, 'rc_ingredients_hint'), style: Theme.of(context).textTheme.bodySmall),
               for (var i = 0; i < _rows.length; i++)

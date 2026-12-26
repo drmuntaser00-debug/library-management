@@ -13,6 +13,7 @@ import 'package:library_management/data/repositories/study_cafe_repository.dart'
 import 'package:library_management/domain/verticals/activity_layout.dart';
 import 'package:library_management/domain/verticals/business_template.dart';
 import 'package:library_management/models/clinic.dart';
+import 'package:library_management/models/product.dart';
 import 'package:library_management/models/sale.dart';
 import 'package:library_management/models/user.dart';
 import 'package:library_management/navigation/app_nav.dart';
@@ -236,6 +237,24 @@ void main() {
       expect(all.firstWhere((p) => p.name == 'Burger').hasRecipe, isTrue);
       final out = analyzeStock(all).where((a) => a.level == StockAlertLevel.out).map((a) => a.product.name);
       expect(out, <String>['Cola']);
+    });
+
+    test('a made-to-order dish sells with no stock and reaches its station', () async {
+      final shawarma = await product('Shawarma', price: 60, station: 'Grill', kind: kMadeToOrder);
+      final tea = await product('Tea', price: 10, unit: SaleItemDraft.serviceUnit, station: 'Drinks');
+      final all = await ProductRepository(database).list();
+      expect(all.firstWhere((p) => p.id == shawarma).tracksStock, isFalse);
+      final sale = await sales.createSale(
+        items: <SaleItemDraft>[
+          SaleItemDraft(productId: shawarma, productName: 'Shawarma', quantity: 3, unitPrice: 60),
+          SaleItemDraft(productId: tea, productName: 'Tea', quantity: 1, unitPrice: 10),
+        ],
+        paidAmount: 190,
+        sendToKitchen: true,
+      );
+      final items = await orders.itemsForOrder(sale.id!);
+      expect(items.map((i) => i.kitchenStation), <String?>['Grill', 'Drinks']);
+      expect(items.every((i) => i.kitchenStatus == 'new'), isTrue);
     });
 
     test('a paid cashier order goes to the kitchen and stays paid', () async {

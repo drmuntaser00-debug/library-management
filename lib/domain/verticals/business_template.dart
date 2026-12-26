@@ -153,6 +153,7 @@ class BusinessTemplate {
     descriptionEn: 'Meals and orders, tables and tabs and more.',
     icon: Icons.restaurant_menu_outlined,
     termOverrides: <String, String>{
+      'pos_customer': 'العميل (اختياري)',
       'nav_clients': 'العملاء',
       'nav_products': 'الوجبات',
       'nav_pos': 'الطلبات',
@@ -174,6 +175,7 @@ class BusinessTemplate {
       'recent_sales_title': 'أحدث الطلبات',
     },
     termOverridesEn: <String, String>{
+      'pos_customer': 'Customer (optional)',
       'nav_clients': 'Customers',
       'nav_products': 'Meals',
       'nav_pos': 'Orders',
@@ -269,6 +271,7 @@ class BusinessTemplate {
     descriptionEn: 'Seats, hourly visits, memberships, buffet tabs, cameras and reports.',
     icon: Icons.local_library_outlined,
     termOverrides: <String, String>{
+      'pos_customer': 'الطالب (اختياري)',
       'nav_clients': 'المشتركون',
       'nav_products': 'البوفيه والأصناف',
       'nav_pos': 'الكاشير / الطلبات',
@@ -285,6 +288,7 @@ class BusinessTemplate {
       'recent_sales_title': 'أحدث المبيعات',
     },
     termOverridesEn: <String, String>{
+      'pos_customer': 'Student (optional)',
       'nav_clients': 'Members',
       'nav_products': 'Buffet and items',
       'nav_pos': 'Cashier / orders',
@@ -434,6 +438,7 @@ class BusinessTemplate {
     descriptionEn: 'Appointments and visits, patient files, services and medicines, patient accounts.',
     icon: Icons.local_hospital_outlined,
     termOverrides: <String, String>{
+      'pos_customer': 'المريض (اختياري)',
       'nav_clients': 'المرضى',
       'nav_products': 'الخدمات والأصناف',
       'nav_pos': 'تسجيل كشف / بيع',
@@ -444,6 +449,7 @@ class BusinessTemplate {
       'pos_cart': 'الفاتورة',
     },
     termOverridesEn: <String, String>{
+      'pos_customer': 'Patient (optional)',
       'nav_clients': 'Patients',
       'nav_products': 'Services and items',
       'nav_pos': 'Record visit / sale',

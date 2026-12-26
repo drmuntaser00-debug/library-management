@@ -87,6 +87,9 @@ class PosScreen extends StatefulWidget {
 }
 
 class _PosScreenState extends State<PosScreen> {
+  /// نص بمصطلحات النشاط (الطلب بدل البيع في المطعم، والعميل بدل المشترك...).
+  String _pt(String key) => context.read<AppSettingsState>().term(context.s, key);
+
   List<Product> _products = <Product>[];
   List<Subscriber> _subscribers = <Subscriber>[];
   List<RestaurantTable> _tables = <RestaurantTable>[];
@@ -152,7 +155,14 @@ class _PosScreenState extends State<PosScreen> {
       final branchId = context.read<BranchState>().currentBranchId;
       final tracksTables = context.read<AppSettingsState>().business.tracksTables;
       _sendsToKitchen = sendsToKitchen(context.read<AppSettingsState>().business);
-      final products = await context.read<ProductRepository>().list(branchId: branchId);
+      final productRepo = context.read<ProductRepository>();
+      final allProducts = await productRepo.list(branchId: branchId);
+      // مكونات الوصفات اللي من غير سعر بيع (لحمة، عيش...) مش أصناف في المنيو.
+      final ingredients = await productRepo.recipeIngredientIds();
+      final products = <Product>[
+        for (final p in allProducts)
+          if (!(p.sellPrice <= 0 && ingredients.contains(p.id))) p,
+      ];
       var subscribers = <Subscriber>[];
       try {
         subscribers = await context.read<SubscriberRepository>().list(branchId: branchId);
@@ -337,7 +347,7 @@ class _PosScreenState extends State<PosScreen> {
 
   void _addQuantity(Product product, double quantity) {
     final strings = context.s;
-    if (product.isService) {
+    if (!product.tracksStock) {
       for (final line in _cart) {
         if (line.product.id == product.id) {
           setState(() => line.quantity += quantity);
@@ -353,17 +363,17 @@ class _PosScreenState extends State<PosScreen> {
         if (quantity <= allowed + 0.000001) {
           setState(() => line.quantity += quantity);
         } else {
-          showAppSnackBar(context, strings.t('pos_insufficient_stock'), type: AppSnackType.warning);
+          showAppSnackBar(context, _pt('pos_insufficient_stock'), type: AppSnackType.warning);
         }
         return;
       }
     }
     if (product.stock <= 0) {
-      showAppSnackBar(context, strings.t('pos_out_of_stock'), type: AppSnackType.warning);
+      showAppSnackBar(context, _pt('pos_out_of_stock'), type: AppSnackType.warning);
       return;
     }
     if (clampCartQuantity(requested: quantity, available: product.stock) == null) {
-      showAppSnackBar(context, strings.t('pos_insufficient_stock'), type: AppSnackType.warning);
+      showAppSnackBar(context, _pt('pos_insufficient_stock'), type: AppSnackType.warning);
       return;
     }
     setState(() => _cart.add(_CartLine(product: product, quantity: quantity)));
@@ -374,10 +384,10 @@ class _PosScreenState extends State<PosScreen> {
     final line = _cart[index];
     if (quantity <= 0) {
       setState(() => _cart.removeAt(index));
-    } else if (line.product.isService || canSetCartQuantity(quantity, line.product.stock)) {
+    } else if (!line.product.tracksStock || canSetCartQuantity(quantity, line.product.stock)) {
       setState(() => line.quantity = quantity);
     } else {
-      showAppSnackBar(context, strings.t('pos_insufficient_stock'), type: AppSnackType.warning);
+      showAppSnackBar(context, _pt('pos_insufficient_stock'), type: AppSnackType.warning);
     }
   }
 
@@ -507,11 +517,11 @@ class _PosScreenState extends State<PosScreen> {
   Future<void> _completeSale() async {
     final strings = context.s;
     if (_cart.isEmpty) {
-      showAppSnackBar(context, strings.t('pos_cart_empty'), type: AppSnackType.warning);
+      showAppSnackBar(context, _pt('pos_cart_empty'), type: AppSnackType.warning);
       return;
     }
     if (_paymentMethod == 'credit' && _selectedSubscriberId == null) {
-      showAppSnackBar(context, strings.t('pos_select_subscriber_credit'), type: AppSnackType.warning);
+      showAppSnackBar(context, _pt('pos_select_subscriber_credit'), type: AppSnackType.warning);
       return;
     }
     final totals = _quote.totals;
@@ -732,8 +742,8 @@ class _PosScreenState extends State<PosScreen> {
           children: <Widget>[
             const Icon(Icons.inventory_2_outlined, size: 48),
             const SizedBox(height: 8),
-            Text(strings.t('pos_no_products'), textAlign: TextAlign.center),
-            Text(strings.t('pos_no_products_desc'), textAlign: TextAlign.center),
+            Text(_pt('pos_no_products'), textAlign: TextAlign.center),
+            Text(_pt('pos_no_products_desc'), textAlign: TextAlign.center),
           ],
         ),
       );
@@ -757,7 +767,7 @@ class _PosScreenState extends State<PosScreen> {
         itemBuilder: (context, index) {
           final product = products[index];
           final out = product.isOutOfStock;
-          final low = !out && !product.isService && product.minStock > 0 && product.stock <= product.minStock;
+          final low = !out && product.tracksStock && product.minStock > 0 && product.stock <= product.minStock;
           final stockColor = out ? colors.danger : (low ? colors.warning : colors.success);
           return SurfaceCard(
             padding: const EdgeInsets.all(AppSpacing.sm),
@@ -822,6 +832,7 @@ class _PosScreenState extends State<PosScreen> {
                         ),
                       ),
                     ),
+                    if (product.tracksStock)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
@@ -864,7 +875,7 @@ class _PosScreenState extends State<PosScreen> {
                       controller: _searchController,
                       onChanged: (value) => setState(() => _query = value),
                       decoration: InputDecoration(
-                        hintText: strings.t('pos_search'),
+                        hintText: _pt('pos_search'),
                         prefixIcon: const Icon(Icons.search),
                         filled: true,
                         fillColor: colors.card,
@@ -928,19 +939,19 @@ class _PosScreenState extends State<PosScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Text(strings.t('pos_order_type'), style: TextStyle(color: colors.muted, fontSize: 12)),
+        Text(_pt('pos_order_type'), style: TextStyle(color: colors.muted, fontSize: 12)),
         const SizedBox(height: AppSpacing.xs),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: <Widget>[
             ChoiceChip(
-              label: Text(strings.t('pos_order_dine_in')),
+              label: Text(_pt('pos_order_dine_in')),
               selected: _orderType == 'dine_in',
               onSelected: (_) => setState(() => _orderType = 'dine_in'),
             ),
             ChoiceChip(
-              label: Text(strings.t('pos_order_takeaway')),
+              label: Text(_pt('pos_order_takeaway')),
               selected: _orderType == 'takeaway',
               onSelected: (_) => setState(() {
                 _orderType = 'takeaway';
@@ -948,7 +959,7 @@ class _PosScreenState extends State<PosScreen> {
               }),
             ),
             ChoiceChip(
-              label: Text(strings.t('pos_order_delivery')),
+              label: Text(_pt('pos_order_delivery')),
               selected: _orderType == 'delivery',
               onSelected: (_) => setState(() {
                 _orderType = 'delivery';
@@ -967,13 +978,13 @@ class _PosScreenState extends State<PosScreen> {
         if (dineIn) ...<Widget>[
           const SizedBox(height: AppSpacing.sm),
           if (_tables.isEmpty)
-            Text(strings.t('pos_no_tables'), style: TextStyle(color: colors.warning, fontSize: 12))
+            Text(_pt('pos_no_tables'), style: TextStyle(color: colors.warning, fontSize: 12))
           else
             DropdownButtonFormField<int?>(
               value: _tables.any((t) => t.id == _tableId) ? _tableId : null,
               isExpanded: true,
               items: <DropdownMenuItem<int?>>[
-                DropdownMenuItem<int?>(value: null, child: Text(strings.t('pos_no_table'))),
+                DropdownMenuItem<int?>(value: null, child: Text(_pt('pos_no_table'))),
                 for (final table in _tables)
                   DropdownMenuItem<int?>(
                     value: table.id,
@@ -981,7 +992,7 @@ class _PosScreenState extends State<PosScreen> {
                   ),
               ],
               onChanged: (value) => setState(() => _tableId = value),
-              decoration: InputDecoration(labelText: strings.t('pos_table')),
+              decoration: InputDecoration(labelText: _pt('pos_table')),
             ),
         ],
         const SizedBox(height: AppSpacing.md),
@@ -1109,12 +1120,12 @@ class _PosScreenState extends State<PosScreen> {
             value: _subscribers.any((s) => s.id == _selectedSubscriberId) ? _selectedSubscriberId : null,
             isExpanded: true,
             items: <DropdownMenuItem<int?>>[
-              DropdownMenuItem<int?>(value: null, child: Text(strings.t('pos_walk_in'))),
+              DropdownMenuItem<int?>(value: null, child: Text(_pt('pos_walk_in'))),
               for (final subscriber in _subscribers)
                 DropdownMenuItem<int?>(value: subscriber.id, child: Text(subscriber.name)),
             ],
             onChanged: _selectSubscriber,
-            decoration: InputDecoration(labelText: strings.t('pos_customer')),
+            decoration: InputDecoration(labelText: _pt('pos_customer')),
           ),
           if (_loyalty.enabled && _selectedSubscriberId != null) ...<Widget>[
             const SizedBox(height: AppSpacing.sm),
@@ -1159,9 +1170,9 @@ class _PosScreenState extends State<PosScreen> {
                 children: <Widget>[
                   Icon(Icons.shopping_cart_outlined, size: 48, color: colors.muted),
                   const SizedBox(height: 8),
-                  Text(strings.t('pos_cart_empty')),
+                  Text(_pt('pos_cart_empty')),
                   Text(
-                    strings.t('pos_cart_empty_hint'),
+                    _pt('pos_cart_empty_hint'),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: colors.muted, fontSize: 12),
                   ),
@@ -1181,7 +1192,7 @@ class _PosScreenState extends State<PosScreen> {
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
-                    labelText: strings.t('pos_discount'),
+                    labelText: _pt('pos_discount'),
                     prefixIcon: const Icon(Icons.local_offer_outlined, size: 18),
                     isDense: true,
                   ),
@@ -1191,24 +1202,24 @@ class _PosScreenState extends State<PosScreen> {
                   dense: true,
                   value: _includeTax,
                   onChanged: (value) => setState(() => _includeTax = value ?? true),
-                  title: Text('${strings.t('pos_include_tax')} (${_taxRate.toStringAsFixed(0)}%)'),
+                  title: Text('${_pt('pos_include_tax')} (${_taxRate.toStringAsFixed(0)}%)'),
                 ),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: <Widget>[
                     ChoiceChip(
-                      label: Text(strings.t('pos_pay_cash')),
+                      label: Text(_pt('pos_pay_cash')),
                       selected: _paymentMethod == 'cash',
                       onSelected: (_) => setState(() => _paymentMethod = 'cash'),
                     ),
                     ChoiceChip(
-                      label: Text(strings.t('pos_pay_card')),
+                      label: Text(_pt('pos_pay_card')),
                       selected: _paymentMethod == 'card',
                       onSelected: (_) => setState(() => _paymentMethod = 'card'),
                     ),
                     ChoiceChip(
-                      label: Text(strings.t('pos_pay_credit')),
+                      label: Text(_pt('pos_pay_credit')),
                       selected: _paymentMethod == 'credit',
                       onSelected: (_) => setState(() => _paymentMethod = 'credit'),
                     ),
@@ -1220,25 +1231,25 @@ class _PosScreenState extends State<PosScreen> {
                     controller: _paidController,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
-                      labelText: strings.t('pos_paid'),
+                      labelText: _pt('pos_paid'),
                       isDense: true,
                     ),
                   ),
                 ],
                 const SizedBox(height: AppSpacing.md),
-                _receiptRow(strings.t('pos_subtotal'), Formatters.money(totals.subtotal)),
+                _receiptRow(_pt('pos_subtotal'), Formatters.money(totals.subtotal)),
                 if (_lineDiscountTotal > 0)
                   _receiptRow(
                     posV2Text(strings, 'total_discounts'),
                     '- ${Formatters.money(_lineDiscountTotal)}',
                   ),
-                _receiptRow(strings.t('pos_discount'), '- ${Formatters.money(totals.discount)}'),
+                _receiptRow(_pt('pos_discount'), '- ${Formatters.money(totals.discount)}'),
                 if (_pointsDiscount > 0)
                   _receiptRow(
                     saasText(strings, 'loyalty_points_discount'),
                     '- ${Formatters.money(_pointsDiscount)}',
                   ),
-                _receiptRow(strings.t('pos_tax'), Formatters.money(_taxAmount)),
+                _receiptRow(_pt('pos_tax'), Formatters.money(_taxAmount)),
                 const Divider(height: 20),
                 _receiptRow(
                   strings.t('grand_total'),
@@ -1264,7 +1275,7 @@ class _PosScreenState extends State<PosScreen> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.point_of_sale),
-                  label: Text(strings.t('pos_complete_sale')),
+                  label: Text(_pt('pos_complete_sale')),
                 ),
               ],
             ),
